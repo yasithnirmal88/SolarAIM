@@ -1,9 +1,13 @@
 import os
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.config import Config
+from sqlalchemy.orm import Session
+
+from app.database.application import get_application_session_factory
 
 _BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -58,3 +62,15 @@ def telemetry_alembic_config() -> Config:
 @pytest.fixture(scope="session")
 def telemetry_database(telemetry_alembic_config: Config) -> None:
     command.upgrade(telemetry_alembic_config, "head")
+
+
+@pytest.fixture
+def application_session(application_database: None) -> Iterator[Session]:
+    session = get_application_session_factory()()
+    try:
+        yield session
+    finally:
+        try:
+            session.rollback()
+        finally:
+            session.close()
