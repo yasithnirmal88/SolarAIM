@@ -5,9 +5,12 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy.orm import Session
+from sqlalchemy import text
+from sqlalchemy.orm import Session, sessionmaker
 
+import app.models.application  # noqa: F401  registers every table on the metadata
 from app.database.application import get_application_session_factory
+from app.database.base import ApplicationBase
 from app.database.telemetry import get_telemetry_session_factory
 
 _BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -75,6 +78,19 @@ def application_session(application_database: None) -> Iterator[Session]:
             session.rollback()
         finally:
             session.close()
+
+
+@pytest.fixture
+def committed_application_sessions(
+    application_database: None,
+) -> Iterator[sessionmaker[Session]]:
+    """Session factory for tests that must commit; empties every table afterwards."""
+    factory = get_application_session_factory()
+    yield factory
+    tables = ", ".join(table.name for table in ApplicationBase.metadata.sorted_tables)
+    with factory() as session:
+        session.execute(text(f"TRUNCATE {tables} CASCADE"))
+        session.commit()
 
 
 @pytest.fixture
