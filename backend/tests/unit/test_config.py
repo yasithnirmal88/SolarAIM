@@ -1,0 +1,84 @@
+import pytest
+from pydantic import ValidationError
+
+from app.core.config import Settings
+
+
+def _settings(**overrides: object) -> Settings:
+    values: dict[str, object] = {
+        "application_database_url": (
+            "postgresql+psycopg://solaraim:solaraim@localhost:5432/solaraim_app"
+        ),
+        "telemetry_database_url": (
+            "postgresql+psycopg://solaraim:solaraim@localhost:5432/solaraim_telemetry"
+        ),
+        "jwt_secret": "test-jwt-secret",
+    }
+    values.update(overrides)
+    return Settings(_env_file=None, **values)
+
+
+def test_valid_settings_use_provisional_defaults(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in (
+        "APP_ENV",
+        "LOG_LEVEL",
+        "SOURCE_ADAPTER",
+        "SOURCE_BASE_URL",
+        "CYCLE_INTERVAL_MINUTES",
+        "JWT_ALGORITHM",
+        "JWT_EXPIRES_MINUTES",
+        "SCHEDULER_ENABLED",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    settings = _settings()
+
+    assert settings.app_env == "development"
+    assert settings.log_level == "INFO"
+    assert settings.source_adapter == "mock"
+    assert settings.source_base_url == "http://127.0.0.1:8001"
+    assert settings.cycle_interval_minutes == 10
+    assert settings.jwt_algorithm == "HS256"
+    assert settings.jwt_expires_minutes == 720
+    assert settings.scheduler_enabled is False
+    assert (
+        settings.application_database_url
+        == "postgresql+psycopg://solaraim:solaraim@localhost:5432/solaraim_app"
+    )
+
+
+def test_missing_required_values_fail(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in (
+        "APPLICATION_DATABASE_URL",
+        "TELEMETRY_DATABASE_URL",
+        "JWT_SECRET",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("application_database_url", "mysql://localhost/solaraim_app"),
+        ("application_database_url", "postgresql+psycopg://localhost"),
+        ("telemetry_database_url", "not-a-url"),
+        ("app_env", "staging"),
+        ("log_level", "verbose"),
+        ("source_adapter", "huawei"),
+        ("source_base_url", "not-a-url"),
+        ("cycle_interval_minutes", 0),
+        ("cycle_interval_minutes", -5),
+        ("jwt_secret", "   "),
+        ("jwt_algorithm", "none"),
+        ("jwt_algorithm", ""),
+        ("jwt_expires_minutes", 0),
+    ],
+)
+def test_invalid_values_fail(field: str, value: object) -> None:
+    with pytest.raises(ValidationError):
+        _settings(**{field: value})

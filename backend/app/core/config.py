@@ -1,0 +1,109 @@
+from urllib.parse import urlsplit
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Provisional until Phase 6 closes the JWT decision: HS256, 12-hour access token.
+_PROVISIONAL_JWT_ALGORITHM = "HS256"
+_PROVISIONAL_JWT_EXPIRES_MINUTES = 12 * 60
+
+_POSTGRES_SCHEMES = frozenset({"postgres", "postgresql", "postgresql+psycopg"})
+_APP_ENVS = frozenset({"development", "test", "production"})
+_LOG_LEVELS = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
+_SOURCE_ADAPTERS = frozenset({"mock", "northbound", "fake"})
+
+
+def _postgres_url(value: str) -> str:
+    parsed = urlsplit(value.strip())
+    if parsed.scheme not in _POSTGRES_SCHEMES:
+        raise ValueError("must be a postgresql URL")
+    if parsed.hostname is None:
+        raise ValueError("must include a host")
+    if not parsed.path.lstrip("/"):
+        raise ValueError("must include a database name")
+    return value.strip()
+
+
+def _http_url(value: str) -> str:
+    parsed = urlsplit(value.strip())
+    if parsed.scheme not in {"http", "https"} or parsed.hostname is None:
+        raise ValueError("must be an http(s) URL")
+    return value.strip()
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_env: str = "development"
+    log_level: str = "INFO"
+    application_database_url: str
+    telemetry_database_url: str
+    source_adapter: str = "mock"
+    source_base_url: str = "http://127.0.0.1:8001"
+    cycle_interval_minutes: int = Field(default=10, ge=1)
+    jwt_secret: SecretStr
+    jwt_algorithm: str = _PROVISIONAL_JWT_ALGORITHM
+    jwt_expires_minutes: int = Field(default=_PROVISIONAL_JWT_EXPIRES_MINUTES, ge=1)
+    scheduler_enabled: bool = False
+
+    @field_validator("app_env", mode="before")
+    @classmethod
+    def normalize_app_env(cls, value: object) -> object:
+        if isinstance(value, str):
+            value = value.strip().lower()
+        if value not in _APP_ENVS:
+            raise ValueError("must be development, test, or production")
+        return value
+
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def normalize_log_level(cls, value: object) -> object:
+        if isinstance(value, str):
+            value = value.strip().upper()
+        if value not in _LOG_LEVELS:
+            raise ValueError("must be a standard log level")
+        return value
+
+    @field_validator("source_adapter", mode="before")
+    @classmethod
+    def normalize_source_adapter(cls, value: object) -> object:
+        if isinstance(value, str):
+            value = value.strip().lower()
+        if value not in _SOURCE_ADAPTERS:
+            raise ValueError("must be mock, northbound, or fake")
+        return value
+
+    @field_validator("application_database_url", "telemetry_database_url")
+    @classmethod
+    def database_urls_must_be_postgresql(cls, value: str) -> str:
+        return _postgres_url(value)
+
+    @field_validator("source_base_url")
+    @classmethod
+    def source_base_url_must_be_http(cls, value: str) -> str:
+        return _http_url(value)
+
+    @field_validator("jwt_secret")
+    @classmethod
+    def jwt_secret_must_not_be_blank(cls, value: SecretStr) -> SecretStr:
+        if not value.get_secret_value().strip():
+            raise ValueError("must not be blank")
+        return value
+
+    @field_validator("jwt_algorithm", mode="before")
+    @classmethod
+    def jwt_algorithm_must_be_named(cls, value: object) -> object:
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("must be a named algorithm")
+        algorithm = value.strip()
+        if algorithm.lower() == "none":
+            raise ValueError("must be a named algorithm")
+        return algorithm.upper()
+
+
+def get_settings() -> Settings:
+    return Settings()
