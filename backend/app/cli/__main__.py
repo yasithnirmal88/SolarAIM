@@ -1,19 +1,34 @@
 import os
 import sys
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
 
 from app.cli.seed import SeedError, SeedSummary, seed_demo
 from app.database.application import get_application_session_factory
+
+_ALEMBIC_CONFIGS = ("alembic.app.ini", "alembic.telemetry.ini")
+_BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or args[0] in {"-h", "--help"}:
-        print("usage: python -m app.cli seed", file=sys.stderr)
+        print("usage: python -m app.cli {migrate,seed}", file=sys.stderr)
         return 2 if not args else 0
+    if args[0] == "migrate":
+        return run_migrate()
     if args[0] == "seed":
         return run_seed()
     print(f"unknown command: {args[0]}", file=sys.stderr)
     return 2
+
+
+def run_migrate() -> int:
+    for name in _ALEMBIC_CONFIGS:
+        command.upgrade(Config(str(_BACKEND_DIR / name)), "head")
+    return 0
 
 
 def run_seed() -> int:
