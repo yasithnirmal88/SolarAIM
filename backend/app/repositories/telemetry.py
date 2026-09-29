@@ -1,0 +1,222 @@
+import uuid
+from collections.abc import Callable, Sequence
+from datetime import datetime
+from enum import StrEnum
+
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import distinct_on
+from sqlalchemy.exc import IntegrityError
+
+from app.models.telemetry.readings import (
+    EnvironmentReading,
+    InverterReading,
+    StringReading,
+)
+from app.repositories.base import Repository, RepositoryError
+
+# A later cycle replaying the same measurements is already present.
+# ingestion_cycle_id and reading_id are not compared.
+_STRING_VALUES = ("current_a", "voltage_v", "quality", "source_record_id")
+_INVERTER_VALUES = (
+    "active_power_kw",
+    "status_text",
+    "status_norm",
+    "daily_energy_kwh",
+    "internal_temp_c",
+)
+_ENVIRONMENT_VALUES = (
+    "irradiance_w_m2",
+    "ambient_temp_c",
+    "module_temp_c",
+    "wind_speed_ms",
+)
+
+
+class InsertOutcome(StrEnum):
+    INSERTED = "inserted"
+    ALREADY_PRESENT = "already_present"
+    CONFLICT = "conflict"
+
+
+def _match(
+    existing: object, incoming: object, fields: tuple[str, ...]
+) -> InsertOutcome:
+    for name in fields:
+        if getattr(existing, name) != getattr(incoming, name):
+            return InsertOutcome.CONFLICT
+    return InsertOutcome.ALREADY_PRESENT
+
+
+class TelemetryRepository(Repository):
+    def insert_string_reading(self, reading: StringReading) -> InsertOutcome:
+        existing = self._string_by_identity(reading)
+        if existing is not None:
+            return _match(existing, reading, _STRING_VALUES)
+        if self._string_by_source_record(reading) is not None:
+            return InsertOutcome.CONFLICT
+        return self._persist_new(reading, lambda: self._recover_string(reading))
+
+    def insert_inverter_reading(self, reading: InverterReading) -> InsertOutcome:
+        existing = self._inverter_by_identity(reading)
+        if existing is not None:
+            return _match(existing, reading, _INVERTER_VALUES)
+        return self._persist_new(reading, lambda: self._recover_inverter(reading))
+
+    def insert_environment_reading(
+        self, reading: EnvironmentReading
+    ) -> InsertOutcome:
+        existing = self._environment_by_identity(reading)
+        if existing is not None:
+            return _match(existing, reading, _ENVIRONMENT_VALUES)
+        return self._persist_new(
+            reading, lambda: self._recover_environment(reading)
+        )
+
+    def latest_per_string(
+        self,
+        string_ids: Sequence[uuid.UUID],
+        *,
+        start: datetime | None = None,
+        end: datetime | None = None,
+    ) -> list[StringReading]:
+        if not string_ids:
+            return []
+        statement = select(StringReading).where(
+            StringReading.string_id.in_(tuple(string_ids))
+        )
+        if start is not None:
+            statement = statement.where(StringReading.observed_at >= start)
+        if end is not None:
+            statement = statement.where(StringReading.observed_at < end)
+        statement = statement.ext(distinct_on(StringReading.string_id)).order_by(
+            StringReading.string_id,
+            StringReading.observed_at.desc(),
+            StringReading.reading_id.desc(),
+        )
+        return list(self._session.scalars(statement).all())
+
+    def string_readings_in_range(
+        self, string_id: uuid.UUID, start: datetime, end: datetime
+    ) -> list[StringReading]:
+        statement = (
+            select(StringReading)
+            .where(
+                StringReading.string_id == string_id,
+                StringReading.observed_at >= start,
+                StringReading.observed_at < end,
+            )
+            .order_by(StringReading.observed_at, StringReading.reading_id)
+        )
+        return list(self._session.scalars(statement).all())
+
+    def inverter_readings_in_range(
+        self, inverter_id: uuid.UUID, start: datetime, end: datetime
+    ) -> list[InverterReading]:
+        statement = (
+            select(InverterReading)
+            .where(
+                InverterReading.inverter_id == inverter_id,
+                InverterReading.observed_at >= start,
+                InverterReading.observed_at < end,
+            )
+            .order_by(InverterReading.observed_at)
+        )
+        return list(self._session.scalars(statement).all())
+
+    def environment_readings_in_range(
+        self, plant_id: uuid.UUID, start: datetime, end: datetime
+    ) -> list[EnvironmentReading]:
+        statement = (
+            select(EnvironmentReading)
+            .where(
+                EnvironmentReading.plant_id == plant_id,
+                EnvironmentReading.observed_at >= start,
+                EnvironmentReading.observed_at < end,
+            )
+            .order_by(EnvironmentReading.observed_at)
+        )
+        return list(self._session.scalars(statement).all())
+
+    def _persist_new(
+        self,
+        reading: object,
+        recover: Callable[[], InsertOutcome | None],
+    ) -> InsertOutcome:
+        try:
+            with self._session.begin_nested():
+                self._session.add(reading)
+                self._session.flush()
+        except IntegrityError as exc:
+            if reading in self._session:
+                self._session.expunge(reading)
+            outcome = recover()
+            if outcome is not None:
+                return outcome
+            raise RepositoryError("record conflicts with an existing row") from exc
+        return InsertOutcome.INSERTED
+
+    def _recover_string(self, reading: StringReading) -> InsertOutcome | None:
+        existing = self._string_by_identity(reading)
+        if existing is not None:
+            return _match(existing, reading, _STRING_VALUES)
+        if self._string_by_source_record(reading) is not None:
+            return InsertOutcome.CONFLICT
+        return None
+
+    def _recover_inverter(self, reading: InverterReading) -> InsertOutcome | None:
+        existing = self._inverter_by_identity(reading)
+        if existing is None:
+            return None
+        return _match(existing, reading, _INVERTER_VALUES)
+
+    def _recover_environment(
+        self, reading: EnvironmentReading
+    ) -> InsertOutcome | None:
+        existing = self._environment_by_identity(reading)
+        if existing is None:
+            return None
+        return _match(existing, reading, _ENVIRONMENT_VALUES)
+
+    def _string_by_identity(self, reading: StringReading) -> StringReading | None:
+        return self._session.scalar(
+            select(StringReading).where(
+                StringReading.observed_at == reading.observed_at,
+                StringReading.source_key == reading.source_key,
+                StringReading.string_id == reading.string_id,
+            )
+        )
+
+    def _string_by_source_record(
+        self, reading: StringReading
+    ) -> StringReading | None:
+        if reading.source_record_id is None:
+            return None
+        return self._session.scalar(
+            select(StringReading).where(
+                StringReading.observed_at == reading.observed_at,
+                StringReading.source_key == reading.source_key,
+                StringReading.source_record_id == reading.source_record_id,
+            )
+        )
+
+    def _inverter_by_identity(
+        self, reading: InverterReading
+    ) -> InverterReading | None:
+        return self._session.scalar(
+            select(InverterReading).where(
+                InverterReading.observed_at == reading.observed_at,
+                InverterReading.source_key == reading.source_key,
+                InverterReading.inverter_id == reading.inverter_id,
+            )
+        )
+
+    def _environment_by_identity(
+        self, reading: EnvironmentReading
+    ) -> EnvironmentReading | None:
+        return self._session.scalar(
+            select(EnvironmentReading).where(
+                EnvironmentReading.observed_at == reading.observed_at,
+                EnvironmentReading.source_key == reading.source_key,
+                EnvironmentReading.plant_id == reading.plant_id,
+            )
+        )

@@ -1,0 +1,42 @@
+import uuid
+from datetime import datetime
+
+from sqlalchemy.exc import IntegrityError
+
+from app.models.application.ingestion import IngestionCycle
+from app.repositories.base import Repository, RepositoryError
+
+
+class IngestionCycleRepository(Repository):
+    def add(self, cycle: IngestionCycle) -> IngestionCycle:
+        self._persist(cycle)
+        return cycle
+
+    def get(self, cycle_id: uuid.UUID) -> IngestionCycle | None:
+        return self._session.get(IngestionCycle, cycle_id)
+
+    def close(
+        self,
+        cycle_id: uuid.UUID,
+        *,
+        status: str,
+        finished_at: datetime,
+        readings_received: int,
+        readings_stored: int,
+        readings_rejected: int,
+        error_summary: str | None = None,
+    ) -> IngestionCycle:
+        cycle = self.get(cycle_id)
+        if cycle is None:
+            raise RepositoryError("ingestion cycle does not exist")
+        cycle.status = status
+        cycle.finished_at = finished_at
+        cycle.readings_received = readings_received
+        cycle.readings_stored = readings_stored
+        cycle.readings_rejected = readings_rejected
+        cycle.error_summary = error_summary
+        try:
+            self._session.flush()
+        except IntegrityError as exc:
+            raise RepositoryError("record conflicts with an existing row") from exc
+        return cycle
