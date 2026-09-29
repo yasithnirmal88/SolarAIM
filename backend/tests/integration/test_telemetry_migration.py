@@ -12,6 +12,7 @@ from sqlalchemy.engine import Engine
 import app.models.telemetry  # noqa: F401
 from app.core.config import get_settings
 from app.database.base import TelemetryBase
+from app.database.telemetry import get_telemetry_engine
 
 TELEMETRY_TABLES = {"string_readings", "inverter_readings", "environment_readings"}
 
@@ -114,6 +115,8 @@ def test_upgrade_fails_clearly_without_timescaledb(
     finally:
         with engine.begin() as connection:
             connection.execute(text("CREATE EXTENSION IF NOT EXISTS timescaledb"))
+        # Pooled backends keep the dropped extension's catalog OIDs cached.
+        get_telemetry_engine().dispose()
 
     command.upgrade(telemetry_alembic_config, "head")
     assert _hypertables(engine) == {table: "observed_at" for table in TELEMETRY_TABLES}
