@@ -1,0 +1,61 @@
+import os
+import sys
+
+from app.cli.seed import SeedError, SeedSummary, seed_demo
+from app.database.application import get_application_session_factory
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    if not args or args[0] in {"-h", "--help"}:
+        print("usage: python -m app.cli seed", file=sys.stderr)
+        return 2 if not args else 0
+    if args[0] == "seed":
+        return run_seed()
+    print(f"unknown command: {args[0]}", file=sys.stderr)
+    return 2
+
+
+def run_seed() -> int:
+    password = os.environ.get("SEED_MASTER_PASSWORD", "")
+    if password.strip() == "":
+        print("SEED_MASTER_PASSWORD is required", file=sys.stderr)
+        return 1
+
+    session = get_application_session_factory()()
+    try:
+        summary = seed_demo(session, password)
+        session.commit()
+    except SeedError as exc:
+        session.rollback()
+        print(str(exc), file=sys.stderr)
+        return 1
+    except Exception as exc:
+        session.rollback()
+        print(f"seed failed: {_redact(str(exc), password)}", file=sys.stderr)
+        return 1
+    finally:
+        session.close()
+
+    print(_format_summary(summary))
+    return 0
+
+
+def _format_summary(summary: SeedSummary) -> str:
+    return (
+        f"plants_created={summary.plants_created} "
+        f"inverters_created={summary.inverters_created} "
+        f"strings_created={summary.strings_created} "
+        f"panels_created={summary.panels_created} "
+        f"users_created={summary.users_created}"
+    )
+
+
+def _redact(message: str, password: str) -> str:
+    if password and password in message:
+        return message.replace(password, "***")
+    return message
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

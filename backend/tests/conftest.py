@@ -46,6 +46,7 @@ TELEMETRY_DATABASE_URL = (
 os.environ["APPLICATION_DATABASE_URL"] = APPLICATION_DATABASE_URL
 os.environ["TELEMETRY_DATABASE_URL"] = TELEMETRY_DATABASE_URL
 os.environ.setdefault("JWT_SECRET", "test-jwt-secret")
+os.environ.setdefault("SEED_MASTER_PASSWORD", "test-master-password")
 
 
 @pytest.fixture(scope="session")
