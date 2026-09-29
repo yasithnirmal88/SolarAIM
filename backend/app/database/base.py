@@ -13,3 +13,7 @@ NAMING_CONVENTION = {
 
 class ApplicationBase(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+class TelemetryBase(DeclarativeBase):
+    metadata = MetaData(naming_convention=NAMING_CONVENTION)

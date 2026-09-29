@@ -48,3 +48,13 @@ def application_alembic_config() -> Config:
 @pytest.fixture(scope="session")
 def application_database(application_alembic_config: Config) -> None:
     command.upgrade(application_alembic_config, "head")
+
+
+@pytest.fixture(scope="session")
+def telemetry_alembic_config() -> Config:
+    return Config(str(_BACKEND_DIR / "alembic.telemetry.ini"))
+
+
+@pytest.fixture(scope="session")
+def telemetry_database(telemetry_alembic_config: Config) -> None:
+    command.upgrade(telemetry_alembic_config, "head")
