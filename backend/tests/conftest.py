@@ -1,6 +1,12 @@
 import os
 from pathlib import Path
 
+import pytest
+from alembic import command
+from alembic.config import Config
+
+_BACKEND_DIR = Path(__file__).resolve().parents[1]
+
 # Compose publishes 5432 unless infra/.env sets POSTGRES_PORT.
 _DEFAULT_PORT = "5432"
 
@@ -32,3 +38,13 @@ TELEMETRY_DATABASE_URL = (
 os.environ["APPLICATION_DATABASE_URL"] = APPLICATION_DATABASE_URL
 os.environ["TELEMETRY_DATABASE_URL"] = TELEMETRY_DATABASE_URL
 os.environ.setdefault("JWT_SECRET", "test-jwt-secret")
+
+
+@pytest.fixture(scope="session")
+def application_alembic_config() -> Config:
+    return Config(str(_BACKEND_DIR / "alembic.app.ini"))
+
+
+@pytest.fixture(scope="session")
+def application_database(application_alembic_config: Config) -> None:
+    command.upgrade(application_alembic_config, "head")
