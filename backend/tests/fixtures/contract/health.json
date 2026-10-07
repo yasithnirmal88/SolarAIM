@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Health",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["loaded_files", "row_counts", "date_coverage"],
+  "properties": {
+    "loaded_files": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "row_counts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "date_coverage": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/localDate"
+      }
+    }
+  },
+  "$defs": {
+    "localDate": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    }
+  }
+}

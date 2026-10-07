@@ -1,0 +1,19 @@
+{
+  "plant_id": "vallibel-dolahena-plant-1",
+  "source_time": "2026-09-28T14:00:00+05:30",
+  "from": "2026-09-28T13:00:00+05:30",
+  "to": "2026-09-28T13:10:00+05:30",
+  "strings": [
+    {
+      "id": "BN2531044120:PV5",
+      "observed_at": "2026-09-28T13:05:00+05:30",
+      "current_a": null,
+      "voltage_v": null,
+      "replayed": true
+    }
+  ],
+  "inverters": [],
+  "environment": [],
+  "plant": [],
+  "next": null
+}

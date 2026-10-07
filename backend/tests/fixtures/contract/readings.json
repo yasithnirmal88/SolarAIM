@@ -1,0 +1,237 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Readings",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "plant_id",
+    "source_time",
+    "from",
+    "to",
+    "strings",
+    "inverters",
+    "environment",
+    "plant",
+    "next"
+  ],
+  "properties": {
+    "plant_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_time": {
+      "$ref": "#/$defs/offsetDateTime"
+    },
+    "from": {
+      "$ref": "#/$defs/offsetDateTime"
+    },
+    "to": {
+      "$ref": "#/$defs/offsetDateTime"
+    },
+    "strings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/stringRow"
+      }
+    },
+    "inverters": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/inverterRow"
+      }
+    },
+    "environment": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/environmentRow"
+      }
+    },
+    "plant": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/plantRow"
+      }
+    },
+    "next": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^/api/v1/plants/[^/?]+/readings\\?from=[^&]+&to=[^&]+$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "offsetDateTime": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "nullableNumber": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "nullableString": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "stringRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "observed_at", "current_a", "voltage_v", "replayed"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "observed_at": {
+          "$ref": "#/$defs/offsetDateTime"
+        },
+        "current_a": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "voltage_v": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "replayed": {
+          "type": "boolean"
+        }
+      }
+    },
+    "inverterRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "observed_at",
+        "active_power_kw",
+        "status_text",
+        "daily_energy_kwh",
+        "internal_temp_c",
+        "replayed"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "observed_at": {
+          "$ref": "#/$defs/offsetDateTime"
+        },
+        "active_power_kw": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "status_text": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "daily_energy_kwh": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "internal_temp_c": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "replayed": {
+          "type": "boolean"
+        }
+      }
+    },
+    "environmentRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "observed_at",
+        "irradiance_w_m2",
+        "ambient_temp_c",
+        "module_temp_c",
+        "wind_speed_ms",
+        "wind_direction_deg",
+        "daily_irradiation_kwh_m2",
+        "status_text",
+        "replayed"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "observed_at": {
+          "$ref": "#/$defs/offsetDateTime"
+        },
+        "irradiance_w_m2": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "ambient_temp_c": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "module_temp_c": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "wind_speed_ms": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "wind_direction_deg": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "daily_irradiation_kwh_m2": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "status_text": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "replayed": {
+          "type": "boolean"
+        }
+      }
+    },
+    "plantRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "observed_at",
+        "active_power_kw",
+        "daily_yield_kwh",
+        "total_yield_kwh",
+        "replayed"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "observed_at": {
+          "$ref": "#/$defs/offsetDateTime"
+        },
+        "active_power_kw": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "daily_yield_kwh": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "total_yield_kwh": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "replayed": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

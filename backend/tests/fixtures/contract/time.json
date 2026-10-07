@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Time",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["now", "speed", "paused", "replay_start", "replay_end"],
+  "properties": {
+    "now": {
+      "$ref": "#/$defs/offsetDateTime"
+    },
+    "speed": {
+      "type": "integer",
+      "enum": [0, 1, 12, 60]
+    },
+    "paused": {
+      "type": "boolean"
+    },
+    "replay_start": {
+      "$ref": "#/$defs/offsetDateTime"
+    },
+    "replay_end": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/offsetDateTime"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "offsetDateTime": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    }
+  }
+}

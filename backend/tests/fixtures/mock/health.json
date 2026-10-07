@@ -1,0 +1,9 @@
+{
+  "loaded_files": 3,
+  "row_counts": {
+    "inverter": 165,
+    "emi": 165,
+    "smartlogger": 165
+  },
+  "date_coverage": ["2026-09-28"]
+}

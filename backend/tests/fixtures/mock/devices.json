@@ -1,0 +1,45 @@
+{
+  "plant_id": "vallibel-dolahena-plant-1",
+  "devices": [
+    {
+      "id": "logger-mdb1",
+      "code": "mdb1",
+      "type": "logger",
+      "name": "MDB 1 - Smart Logger",
+      "parent_id": "vallibel-dolahena-plant-1",
+      "monitored_hint": null
+    },
+    {
+      "id": "BN2531044120",
+      "code": "mdb1-inverter-01",
+      "type": "inverter",
+      "name": "MDB1 - Inverter-01",
+      "parent_id": "logger-mdb1",
+      "monitored_hint": null
+    },
+    {
+      "id": "BN2531044120:PV1",
+      "code": "mdb1-inverter-01-pv01",
+      "type": "string",
+      "name": "PV1",
+      "parent_id": "BN2531044120",
+      "monitored_hint": true
+    },
+    {
+      "id": "BN2531044120:PV5",
+      "code": "mdb1-inverter-01-pv05",
+      "type": "string",
+      "name": "PV5",
+      "parent_id": "BN2531044120",
+      "monitored_hint": false
+    },
+    {
+      "id": "emi-01",
+      "code": "emi-01",
+      "type": "emi",
+      "name": "EMI - 01",
+      "parent_id": "logger-mdb1",
+      "monitored_hint": null
+    }
+  ]
+}

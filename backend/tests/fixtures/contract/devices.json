@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Devices",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["plant_id", "devices"],
+  "properties": {
+    "plant_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "devices": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/device"
+      }
+    }
+  },
+  "$defs": {
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "code", "type", "name", "parent_id", "monitored_hint"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "enum": ["logger", "inverter", "string", "emi"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "parent_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "monitored_hint": {
+          "type": ["boolean", "null"]
+        }
+      },
+      "if": {
+        "properties": {
+          "type": {
+            "const": "string"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "monitored_hint": {
+            "type": "boolean"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "monitored_hint": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  }
+}

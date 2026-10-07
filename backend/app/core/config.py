@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     telemetry_database_url: str
     source_adapter: str = "mock"
     source_base_url: str = "http://127.0.0.1:8001"
+    # Provisional: HTTP timeout for the source adapter, in seconds.
+    source_timeout_seconds: float = Field(default=10, gt=0)
     cycle_interval_minutes: int = Field(default=10, ge=1)
     jwt_secret: SecretStr
     jwt_algorithm: str = _PROVISIONAL_JWT_ALGORITHM

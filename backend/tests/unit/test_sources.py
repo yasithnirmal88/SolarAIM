@@ -36,8 +36,8 @@ def test_registry_returns_fake_adapter_when_selected() -> None:
     assert client.source_key == "fake"
 
 
-@pytest.mark.parametrize("source_adapter", ["northbound", "mock"])
-def test_registry_raises_for_adapters_not_built_yet(source_adapter: str) -> None:
+def test_registry_raises_for_adapters_not_built_yet() -> None:
+    source_adapter = "northbound"
     with pytest.raises(NotImplementedError, match=source_adapter):
         get_source_client(_settings(source_adapter))
 

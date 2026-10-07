@@ -26,6 +26,7 @@ def test_valid_settings_use_provisional_defaults(
         "LOG_LEVEL",
         "SOURCE_ADAPTER",
         "SOURCE_BASE_URL",
+        "SOURCE_TIMEOUT_SECONDS",
         "CYCLE_INTERVAL_MINUTES",
         "JWT_ALGORITHM",
         "JWT_EXPIRES_MINUTES",
@@ -39,6 +40,7 @@ def test_valid_settings_use_provisional_defaults(
     assert settings.log_level == "INFO"
     assert settings.source_adapter == "mock"
     assert settings.source_base_url == "http://127.0.0.1:8001"
+    assert settings.source_timeout_seconds == 10
     assert settings.cycle_interval_minutes == 10
     assert settings.jwt_algorithm == "HS256"
     assert settings.jwt_expires_minutes == 720
@@ -71,6 +73,8 @@ def test_missing_required_values_fail(monkeypatch: pytest.MonkeyPatch) -> None:
         ("log_level", "verbose"),
         ("source_adapter", "huawei"),
         ("source_base_url", "not-a-url"),
+        ("source_timeout_seconds", 0),
+        ("source_timeout_seconds", -1),
         ("cycle_interval_minutes", 0),
         ("cycle_interval_minutes", -5),
         ("jwt_secret", "   "),

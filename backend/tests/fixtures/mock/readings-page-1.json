@@ -1,0 +1,51 @@
+{
+  "plant_id": "vallibel-dolahena-plant-1",
+  "source_time": "2026-09-28T14:00:00+05:30",
+  "from": "2026-09-28T13:00:00+05:30",
+  "to": "2026-09-28T13:10:00+05:30",
+  "strings": [
+    {
+      "id": "BN2531044120:PV1",
+      "observed_at": "2026-09-28T13:05:00+05:30",
+      "current_a": 8.52,
+      "voltage_v": 615.1,
+      "replayed": false
+    }
+  ],
+  "inverters": [
+    {
+      "id": "BN2531044120",
+      "observed_at": "2026-09-28T13:05:00+05:30",
+      "active_power_kw": 42.0,
+      "status_text": "Grid connected",
+      "daily_energy_kwh": 98.7,
+      "internal_temp_c": 44.8,
+      "replayed": false
+    }
+  ],
+  "environment": [
+    {
+      "id": "emi-01",
+      "observed_at": "2026-09-28T13:05:00+05:30",
+      "irradiance_w_m2": 795.0,
+      "ambient_temp_c": 30.6,
+      "module_temp_c": 48.1,
+      "wind_speed_ms": 2.1,
+      "wind_direction_deg": 180.0,
+      "daily_irradiation_kwh_m2": 4.2,
+      "status_text": "Connected",
+      "replayed": true
+    }
+  ],
+  "plant": [
+    {
+      "id": "logger-mdb1",
+      "observed_at": "2026-09-28T13:05:00+05:30",
+      "active_power_kw": 83.9,
+      "daily_yield_kwh": 197.3,
+      "total_yield_kwh": 51234.6,
+      "replayed": false
+    }
+  ],
+  "next": "/api/v1/plants/vallibel-dolahena-plant-1/readings?from=2026-09-28T13:00:00%2B05:30&to=2026-09-28T13:10:00%2B05:30"
+}
