@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ClockSpeed = Literal[0, 1, 12, 60]
@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     default_clock_speed: ClockSpeed = 1
     # Unset means the clock starts at the first covered local day at 00:00.
     replay_start: datetime | None = None
+    # Provisional: a string whose daylight peak current stays below this is
+    # hinted unmonitored.
+    unmonitored_hint_max_current_a: float = Field(default=1.0, ge=0)
 
     @field_validator("default_clock_speed", mode="before")
     @classmethod
