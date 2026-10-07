@@ -24,7 +24,8 @@ class SimulatedClock:
         self._zone = ZoneInfo(plant_timezone)
         self._speed = _require_speed(speed)
         self._wall_clock = _utc_now if wall_clock is None else wall_clock
-        self._replay_anchor = _initial_anchor(replay_start, covered_dates, self._zone)
+        self._replay_start = _initial_anchor(replay_start, covered_dates, self._zone)
+        self._replay_anchor = self._replay_start
         self._wall_anchor = self._wall_clock()
 
     @property
@@ -37,7 +38,8 @@ class SimulatedClock:
 
     @property
     def replay_start(self) -> datetime:
-        return self._replay_anchor
+        """Where the replay began. Speed changes and jumps do not move it."""
+        return self._replay_start
 
     def now(self) -> datetime:
         return self._at(self._wall_clock())

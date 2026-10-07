@@ -51,7 +51,7 @@ def test_speed_change_preserves_continuity() -> None:
     assert clock.speed == 12
     assert clock.paused is False
     assert clock.now() == before
-    assert clock.replay_start == before
+    assert clock.replay_start == _ORIGIN
 
     wall.advance(timedelta(minutes=5))
     after_twelve = clock.now()
@@ -59,7 +59,7 @@ def test_speed_change_preserves_continuity() -> None:
 
     clock.set_speed(60)
     assert clock.now() == after_twelve
-    assert clock.replay_start == after_twelve
+    assert clock.replay_start == _ORIGIN
 
     wall.advance(timedelta(minutes=1))
     assert clock.now() == after_twelve + timedelta(hours=1)
@@ -74,7 +74,7 @@ def test_jump_to_sets_now_exactly_and_keeps_speed() -> None:
     clock.jump_to(target.astimezone(timezone.utc))
 
     assert clock.now() == target
-    assert clock.replay_start == target
+    assert clock.replay_start == _ORIGIN
     assert clock.speed == 12
     assert clock.now().utcoffset() == _OFFSET
 

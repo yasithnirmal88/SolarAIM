@@ -112,7 +112,7 @@ def test_clock_speed_change_does_not_jump_simulated_time(tmp_path: Path) -> None
         assert changed.json()["now"] == moved["now"]
         assert changed.json()["speed"] == 12
         assert changed.json()["paused"] is False
-        assert changed.json()["replay_start"] == moved["now"]
+        assert changed.json()["replay_start"] == "2026-09-28T00:00:00+05:30"
         assert (await client.get("/api/v1/time")).json() == changed.json()
 
         wall.advance(timedelta(minutes=5))
@@ -146,7 +146,7 @@ def test_jump_to_sets_now_and_rejects_a_missing_offset(tmp_path: Path) -> None:
         )
         assert jumped.status_code == 200
         assert jumped.json()["now"] == "2026-09-28T15:30:00+05:30"
-        assert jumped.json()["replay_start"] == "2026-09-28T15:30:00+05:30"
+        assert jumped.json()["replay_start"] == "2026-09-28T00:00:00+05:30"
         assert jumped.json()["speed"] == 12
         assert jumped.json()["paused"] is False
 
