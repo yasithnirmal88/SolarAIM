@@ -1,9 +1,7 @@
-from pathlib import Path
-
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from mock_fusionsolar.settings import Settings
+from mock_fusionsolar.runtime import Runtime
 
 
 class HealthBody(BaseModel):
@@ -12,25 +10,15 @@ class HealthBody(BaseModel):
     date_coverage: list[str]
 
 
-def count_xlsx_files(reports_dir: Path) -> int:
-    if not reports_dir.is_dir():
-        return 0
-    return sum(
-        1
-        for path in reports_dir.rglob("*")
-        if path.is_file() and path.suffix.lower() == ".xlsx"
-    )
-
-
-def build_health_router(settings: Settings) -> APIRouter:
+def build_health_router(runtime: Runtime) -> APIRouter:
     router = APIRouter()
 
     @router.get("/health")
     def health() -> HealthBody:
         return HealthBody(
-            loaded_files=count_xlsx_files(settings.reports_dir),
-            row_counts={},
-            date_coverage=[],
+            loaded_files=runtime.loaded_files,
+            row_counts=dict(runtime.row_counts),
+            date_coverage=[day.isoformat() for day in runtime.covered_dates],
         )
 
     return router

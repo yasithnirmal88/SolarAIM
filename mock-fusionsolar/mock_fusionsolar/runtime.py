@@ -24,6 +24,7 @@ class Runtime:
         self.store: TimeSeriesStore
         self.covered_dates: list[date]
         self.loaded_files: int
+        self.row_counts: dict[str, int]
         self.reload_reports()
 
     def reload_reports(self) -> None:
@@ -43,6 +44,7 @@ class Runtime:
         self.store = store
         self.covered_dates = covered
         self.loaded_files = len(reports)
+        self.row_counts = _row_counts(reports)
         self.clock = clock
 
     def replay_end(self) -> datetime | None:
@@ -62,6 +64,14 @@ def _load_reports(settings: Settings) -> list[LoadedReport]:
 
 def _covered_dates(reports: Sequence[LoadedReport]) -> list[date]:
     return sorted({day for report in reports for day in report.covered_dates})
+
+
+def _row_counts(reports: Sequence[LoadedReport]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for report in reports:
+        key = report.report_type.value
+        counts[key] = counts.get(key, 0) + len(report.rows)
+    return counts
 
 
 def _make_clock(

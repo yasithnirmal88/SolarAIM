@@ -21,7 +21,7 @@ def create_app(
     runtime = Runtime(resolved, wall_clock)
     app = FastAPI()
     app.state.runtime = runtime
-    app.include_router(build_health_router(resolved), prefix="/api/v1")
+    app.include_router(build_health_router(runtime), prefix="/api/v1")
     app.include_router(build_readings_router(runtime), prefix="/api/v1")
     app.include_router(build_control_router(runtime), prefix="/api/v1")
     app.mount("/ui", StaticFiles(directory=_UI_DIR, html=True), name="ui")

@@ -42,3 +42,25 @@ def test_app_starts_with_an_empty_reports_dir_and_reports_zero_files(
         "row_counts": {},
         "date_coverage": [],
     }
+
+
+def test_health_reports_loaded_rows_and_covered_dates(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in (
+        "REPORTS_DIR",
+        "PLANT_TIMEZONE",
+        "DEFAULT_CLOCK_SPEED",
+        "REPLAY_START",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    reports = Path(__file__).resolve().parents[1] / "reports"
+    response = _health(reports)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "loaded_files": 3,
+        "row_counts": {"emi": 258, "inverter": 161, "smartlogger": 263},
+        "date_coverage": ["2026-09-28"],
+    }
