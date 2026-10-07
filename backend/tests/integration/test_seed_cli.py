@@ -31,6 +31,11 @@ from app.models.application.configuration import SystemConfiguration
 from app.models.application.ingestion import IngestionCycle
 from app.models.application.maintenance import MaintenanceTask
 from app.models.application.user import User
+from app.services.ingestion.normalization import (
+    INGESTION_CATEGORY,
+    INVERTER_STATUS_MAP_KEY,
+    default_inverter_status_map,
+)
 
 _FIRST_RUN = (
     "plants_created=1 inverters_created=2 strings_created=56 "
@@ -47,7 +52,6 @@ _UNTOUCHED = (
     AnomalyConfirmationState,
     Alert,
     MaintenanceTask,
-    SystemConfiguration,
     AuditRecord,
 )
 
@@ -71,6 +75,8 @@ def test_seed_counts_stable_ids_rerun_and_argon2_password(
         user = session.scalar(select(User).where(User.username == MASTER_USERNAME))
         assert user is not None
         user.password_hash = "replaced-hash"
+        status_map = session.scalars(select(SystemConfiguration)).one()
+        status_map.value_json = {"offline": "fault"}
         session.commit()
 
     monkeypatch.setenv("SEED_MASTER_PASSWORD", "a-different-password")
@@ -90,6 +96,10 @@ def test_seed_counts_stable_ids_rerun_and_argon2_password(
         assert user is not None
         assert user.id == user_id(MASTER_USERNAME)
         assert user.password_hash == "replaced-hash"
+        status_map = session.scalars(select(SystemConfiguration)).one()
+        assert status_map.category == INGESTION_CATEGORY
+        assert status_map.key == INVERTER_STATUS_MAP_KEY
+        assert status_map.value_json == {"offline": "fault"}
         for model in _UNTOUCHED:
             assert _count(session, model) == 0
 
@@ -142,6 +152,11 @@ def _assert_hierarchy(session: Session, password: str) -> None:
             for panel in panels:
                 assert panel.code == panel_code(code, panel.position)
                 assert panel.id == stable_id(panel.code)
+
+    status_map = session.scalars(select(SystemConfiguration)).one()
+    assert status_map.category == INGESTION_CATEGORY
+    assert status_map.key == INVERTER_STATUS_MAP_KEY
+    assert status_map.value_json == default_inverter_status_map()
 
     user = session.scalar(select(User))
     assert user is not None

@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     # Provisional: HTTP timeout for the source adapter, in seconds.
     source_timeout_seconds: float = Field(default=10, gt=0)
     cycle_interval_minutes: int = Field(default=10, ge=1)
+    # Provisional: string current above this, in amperes, is rejected.
+    max_string_current_a: float = Field(default=30, gt=0)
+    # Provisional: string voltage above this, in volts, is rejected.
+    max_string_voltage_v: float = Field(default=1500, gt=0)
     jwt_secret: SecretStr
     jwt_algorithm: str = _PROVISIONAL_JWT_ALGORITHM
     jwt_expires_minutes: int = Field(default=_PROVISIONAL_JWT_EXPIRES_MINUTES, ge=1)

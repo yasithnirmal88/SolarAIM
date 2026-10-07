@@ -23,7 +23,13 @@ from app.cli.catalog import (
 from app.models.application.assets import Inverter, Panel, Plant, SolarString
 from app.models.application.user import User
 from app.repositories.assets import AssetRepository
+from app.repositories.configuration import ConfigurationRepository
 from app.repositories.users import UserRepository
+from app.services.ingestion.normalization import (
+    INGESTION_CATEGORY,
+    INVERTER_STATUS_MAP_KEY,
+    default_inverter_status_map,
+)
 
 _hasher = PasswordHasher()
 
@@ -61,6 +67,7 @@ def seed_demo(session: Session, password: str) -> SeedSummary:
             panels_created += _ensure_panels(assets, solar_string)
 
     users_created = _ensure_master_user(UserRepository(session), password)
+    _ensure_inverter_status_map(session)
     return SeedSummary(
         plants_created=plants_created,
         inverters_created=inverters_created,
@@ -150,6 +157,17 @@ def _ensure_panels(assets: AssetRepository, solar_string: SolarString) -> int:
         )
         created += 1
     return created
+
+
+def _ensure_inverter_status_map(session: Session) -> None:
+    configuration = ConfigurationRepository(session)
+    if configuration.get(INGESTION_CATEGORY, INVERTER_STATUS_MAP_KEY) is not None:
+        return
+    configuration.upsert(
+        INGESTION_CATEGORY,
+        INVERTER_STATUS_MAP_KEY,
+        default_inverter_status_map(),
+    )
 
 
 def _ensure_master_user(users: UserRepository, password: str) -> int:
