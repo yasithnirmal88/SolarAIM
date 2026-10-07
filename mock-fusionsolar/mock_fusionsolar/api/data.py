@@ -9,15 +9,12 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from mock_fusionsolar.loader.xlsx import Value
-from mock_fusionsolar.model.catalog import Catalog
-from mock_fusionsolar.model.series import TimeSeriesStore
-from mock_fusionsolar.replay.clock import SimulatedClock
-from mock_fusionsolar.replay.faults import FaultStore
 from mock_fusionsolar.replay.readings import (
     ReadingsSlice,
     ServedReading,
     query_plant_readings,
 )
+from mock_fusionsolar.runtime import Runtime
 
 
 def _require_offset(value: datetime) -> datetime:
@@ -83,12 +80,7 @@ class ReadingsBody(BaseModel):
     next: str | None
 
 
-def build_readings_router(
-    catalog: Catalog,
-    store: TimeSeriesStore,
-    clock: SimulatedClock | None,
-    faults: FaultStore,
-) -> APIRouter:
+def build_readings_router(runtime: Runtime) -> APIRouter:
     router = APIRouter()
 
     @router.get("/plants/{plant_id}/readings")
@@ -102,11 +94,14 @@ def build_readings_router(
                 status_code=422, detail="from must be earlier than to"
             )
         plant = next(
-            (item for item in catalog.plants if item.id == plant_id), None
+            (item for item in runtime.catalog.plants if item.id == plant_id),
+            None,
         )
         if plant is None:
             raise HTTPException(status_code=404, detail="plant not found")
-        assert clock is not None
+        clock = runtime.clock
+        if clock is None:
+            raise HTTPException(status_code=503, detail="clock is not running")
         zone = ZoneInfo(plant.timezone)
         now = clock.now().astimezone(zone)
         window_from = start.astimezone(zone)
@@ -114,9 +109,9 @@ def build_readings_router(
         if window_to > now:
             window_to = now
         page = query_plant_readings(
-            catalog,
-            store,
-            faults,
+            runtime.catalog,
+            runtime.store,
+            runtime.faults,
             plant.id,
             window_from,
             window_to,

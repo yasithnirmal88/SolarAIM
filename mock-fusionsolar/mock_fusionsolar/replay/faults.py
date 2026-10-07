@@ -75,6 +75,12 @@ class FaultStore:
     def remove_fault(self, fault_id: str) -> None:
         del self._faults[fault_id]
 
+    def list_faults(self) -> tuple[Fault, ...]:
+        return tuple(self._faults.values())
+
+    def list_clouds(self) -> tuple[CloudEvent, ...]:
+        return tuple(self._clouds.values())
+
     def add_cloud(
         self,
         string_ids: Sequence[str],

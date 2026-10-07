@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FusionSolar replay</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: "Segoe UI", sans-serif;
+        line-height: 1.4;
+      }
+      body {
+        margin: 0 auto;
+        max-width: 52rem;
+        padding: 1.5rem;
+      }
+      h1 {
+        margin-bottom: 0.25rem;
+      }
+      section {
+        border-top: 1px solid #ccc;
+        margin-top: 1.5rem;
+        padding-top: 0.5rem;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: 9rem 1fr;
+        gap: 0.25rem 1rem;
+      }
+      dt {
+        font-weight: 600;
+      }
+      dd {
+        margin: 0;
+        font-variant-numeric: tabular-nums;
+      }
+      form,
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        align-items: end;
+        margin: 0.75rem 0;
+      }
+      label {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        font-size: 0.9rem;
+      }
+      button {
+        min-height: 2rem;
+        padding: 0.25rem 0.75rem;
+      }
+      button[aria-pressed="true"] {
+        font-weight: 700;
+      }
+      #status {
+        min-height: 1.4rem;
+        color: #8a1f1f;
+      }
+      li {
+        margin: 0.4rem 0;
+      }
+      li button {
+        margin-left: 0.75rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>FusionSolar replay</h1>
+    <p>Plant-local times use the offset reported by the simulated clock.</p>
+    <p id="status" role="status"></p>
+
+    <section>
+      <h2>Clock</h2>
+      <dl>
+        <dt>Now</dt>
+        <dd id="now">—</dd>
+        <dt>Speed</dt>
+        <dd id="speed">—</dd>
+        <dt>Paused</dt>
+        <dd id="paused">—</dd>
+        <dt>Replay start</dt>
+        <dd id="replay-start">—</dd>
+        <dt>Replay end</dt>
+        <dd id="replay-end">—</dd>
+      </dl>
+      <div class="row" id="speeds">
+        <button type="button" data-speed="0">Pause</button>
+        <button type="button" data-speed="1">1×</button>
+        <button type="button" data-speed="12">12×</button>
+        <button type="button" data-speed="60">60×</button>
+      </div>
+      <form id="jump-form">
+        <label>
+          Jump to
+          <input id="jump-to" type="datetime-local" required />
+        </label>
+        <button type="submit">Jump</button>
+      </form>
+      <div class="row">
+        <button type="button" id="reload">Reload reports</button>
+        <span id="reload-status"></span>
+      </div>
+    </section>
+
+    <section>
+      <h2>Fault</h2>
+      <form id="fault-form">
+        <label>
+          String id
+          <input id="fault-string" name="string_id" required placeholder="BN2531044120:PV1" />
+        </label>
+        <label>
+          Kind
+          <select id="fault-kind" name="kind">
+            <option value="multiplier">multiplier</option>
+            <option value="disconnect">disconnect</option>
+          </select>
+        </label>
+        <label>
+          Factor
+          <input id="fault-factor" name="factor" type="number" step="any" value="0.5" required />
+        </label>
+        <label>
+          From
+          <input id="fault-from" name="from" type="datetime-local" required />
+        </label>
+        <label>
+          Until
+          <input id="fault-until" name="until" type="datetime-local" required />
+        </label>
+        <button type="submit">Add fault</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>Cloud</h2>
+      <form id="cloud-form">
+        <label>
+          String ids
+          <input id="cloud-strings" required placeholder="BN2531044120:PV1, BN2531044120:PV2" />
+        </label>
+        <label>
+          Factor
+          <input id="cloud-factor" type="number" step="any" value="0.5" required />
+        </label>
+        <label>
+          From
+          <input id="cloud-from" type="datetime-local" required />
+        </label>
+        <label>
+          Until
+          <input id="cloud-until" type="datetime-local" required />
+        </label>
+        <button type="submit">Add cloud</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>Active faults</h2>
+      <ul id="fault-list"></ul>
+      <h2>Cloud events</h2>
+      <ul id="cloud-list"></ul>
+    </section>
+
+    <script src="/ui/app.js"></script>
+  </body>
+</html>
