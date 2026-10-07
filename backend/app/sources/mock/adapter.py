@@ -166,9 +166,9 @@ def _map_environment(plant_id: str, row: dict[str, Any]) -> EnvironmentReadingDT
     )
 
 
-def _map_plant_reading(row: dict[str, Any]) -> PlantReadingDTO:
+def _map_plant_reading(plant_id: str, row: dict[str, Any]) -> PlantReadingDTO:
     return PlantReadingDTO(
-        source_asset_id=row["id"],
+        source_asset_id=plant_id,
         observed_at=_utc(row["observed_at"]),
         active_power_kw=row["active_power_kw"],
         daily_yield_kwh=row["daily_yield_kwh"],
@@ -235,7 +235,9 @@ class MockSourceClient:
                 environment.extend(
                     _map_environment(plant["id"], row) for row in page["environment"]
                 )
-                plant_rows.extend(_map_plant_reading(row) for row in page["plant"])
+                plant_rows.extend(
+                    _map_plant_reading(plant["id"], row) for row in page["plant"]
+                )
         if source_time is None:
             source_time = _utc(self._get_json("/api/v1/time", "time")["now"])
         return SourceBatch(

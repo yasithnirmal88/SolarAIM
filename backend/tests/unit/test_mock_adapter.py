@@ -190,7 +190,7 @@ def test_recorded_responses_map_to_utc_dtos(base_url: str) -> None:
     ]
     assert [row.model_dump() for row in batch.plant] == [
         {
-            "source_asset_id": "logger-mdb1",
+            "source_asset_id": "vallibel-dolahena-plant-1",
             "observed_at": _OBSERVED,
             "active_power_kw": 83.9,
             "daily_yield_kwh": 197.3,
