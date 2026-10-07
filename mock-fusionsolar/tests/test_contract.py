@@ -22,6 +22,8 @@ _PLANT_ID = "vallibel-dolahena-plant-1"
 _DIALECT = "https://json-schema.org/draft/2020-12/schema"
 _BODIES = (
     "health.json",
+    "plants.json",
+    "devices.json",
     "readings.json",
     "time.json",
     "fault.json",
@@ -130,6 +132,30 @@ def test_every_endpoint_response_validates() -> None:
         health_body = health.json()
         assert health_body["loaded_files"] == 3
         _accept(schemas["health.json"], health_body)
+
+        plants = await client.get("/api/v1/plants")
+        assert plants.status_code == 200
+        _accept(schemas["plants.json"], plants.json())
+
+        devices = await client.get(f"/api/v1/plants/{_PLANT_ID}/devices")
+        assert devices.status_code == 200
+        devices_body = devices.json()
+        _accept(schemas["devices.json"], devices_body)
+        hinted_logger = dict(devices_body["devices"][0])
+        assert hinted_logger["type"] == "logger"
+        hinted_logger["monitored_hint"] = True
+        _reject(
+            schemas["devices.json"],
+            {"plant_id": _PLANT_ID, "devices": [hinted_logger]},
+        )
+        unhinted_string = next(
+            dict(d) for d in devices_body["devices"] if d["type"] == "string"
+        )
+        unhinted_string["monitored_hint"] = None
+        _reject(
+            schemas["devices.json"],
+            {"plant_id": _PLANT_ID, "devices": [unhinted_string]},
+        )
 
         time_body = (await client.get("/api/v1/time")).json()
         _accept(schemas["time.json"], time_body)

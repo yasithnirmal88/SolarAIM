@@ -1,4 +1,4 @@
-"""Data endpoints. This module serves plant readings."""
+"""Data endpoints: plants, their devices, and plant readings."""
 
 from datetime import datetime
 from typing import Annotated
@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from mock_fusionsolar.loader.xlsx import Value
+from mock_fusionsolar.model.catalog import DeviceType
 from mock_fusionsolar.replay.readings import (
     ReadingsSlice,
     ServedReading,
@@ -24,6 +25,30 @@ def _require_offset(value: datetime) -> datetime:
 
 
 OffsetDateTime = Annotated[datetime, AfterValidator(_require_offset)]
+
+
+class PlantView(BaseModel):
+    id: str
+    name: str
+    timezone: str
+
+
+class PlantsBody(BaseModel):
+    plants: list[PlantView]
+
+
+class DeviceView(BaseModel):
+    id: str
+    code: str
+    type: DeviceType
+    name: str
+    parent_id: str
+    monitored_hint: bool | None
+
+
+class DevicesBody(BaseModel):
+    plant_id: str
+    devices: list[DeviceView]
 
 
 class StringRow(BaseModel):
@@ -78,6 +103,41 @@ class ReadingsBody(BaseModel):
     environment: list[EnvironmentRow]
     plant: list[PlantRow]
     next: str | None
+
+
+def build_catalog_router(runtime: Runtime) -> APIRouter:
+    router = APIRouter()
+
+    @router.get("/plants")
+    def plants() -> PlantsBody:
+        return PlantsBody(
+            plants=[
+                PlantView(id=plant.id, name=plant.name, timezone=plant.timezone)
+                for plant in runtime.catalog.plants
+            ]
+        )
+
+    @router.get("/plants/{plant_id}/devices")
+    def devices(plant_id: str) -> DevicesBody:
+        if not any(plant.id == plant_id for plant in runtime.catalog.plants):
+            raise HTTPException(status_code=404, detail="plant not found")
+        return DevicesBody(
+            plant_id=plant_id,
+            devices=[
+                DeviceView(
+                    id=device.id,
+                    code=device.code,
+                    type=device.type,
+                    name=device.name,
+                    parent_id=device.parent_id,
+                    monitored_hint=device.monitored_hint,
+                )
+                for device in runtime.catalog.devices
+                if device.plant_id == plant_id
+            ],
+        )
+
+    return router
 
 
 def build_readings_router(runtime: Runtime) -> APIRouter:
