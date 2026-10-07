@@ -1,0 +1,53 @@
+Recorded 2026-09-29 against localhost port 5433 (infra/.env POSTGRES_PORT).
+Databases: solaraim_app and solaraim_telemetry. Commands run from backend/.
+
+=== application upgrade ===
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001, create application tables
+=== telemetry upgrade ===
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001, create telemetry tables
+=== application tables ===
+                    List of relations
+ Schema |            Name             | Type  |  Owner
+--------+-----------------------------+-------+----------
+ public | alembic_version             | table | solaraim
+ public | alerts                      | table | solaraim
+ public | anomaly_confirmation_states | table | solaraim
+ public | anomaly_evaluations         | table | solaraim
+ public | audit_records               | table | solaraim
+ public | baseline_profiles           | table | solaraim
+ public | ingestion_cycles            | table | solaraim
+ public | inverters                   | table | solaraim
+ public | maintenance_tasks           | table | solaraim
+ public | panels                      | table | solaraim
+ public | plants                      | table | solaraim
+ public | strings                     | table | solaraim
+ public | system_configuration        | table | solaraim
+ public | users                       | table | solaraim
+(14 rows)
+
+=== telemetry tables ===
+                List of relations
+ Schema |         Name         | Type  |  Owner
+--------+----------------------+-------+----------
+ public | alembic_version      | table | solaraim
+ public | environment_readings | table | solaraim
+ public | inverter_readings    | table | solaraim
+ public | string_readings      | table | solaraim
+(4 rows)
+
+=== hypertables ===
+   hypertable_name
+----------------------
+ environment_readings
+ inverter_readings
+ string_readings
+(3 rows)
+
+=== seed ===
+plants_created=1 inverters_created=2 strings_created=56 panels_created=112 users_created=1
+=== seed rerun ===
+plants_created=0 inverters_created=0 strings_created=0 panels_created=0 users_created=0

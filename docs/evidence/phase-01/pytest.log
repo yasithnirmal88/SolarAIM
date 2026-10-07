@@ -1,0 +1,15 @@
+Recorded 2026-09-29. Command: uv run pytest -q
+Working directory: backend/
+Duration: 54.85s
+
+87 passed
+
+Earlier run on the same day: 86 passed, 1 error. The error was teardown of
+tests/integration/test_telemetry_migration.py::test_upgrade_fails_clearly_without_timescaledb:
+psycopg.errors.InternalError_: could not open relation with OID 34670
+[SQL: TRUNCATE environment_readings, inverter_readings, string_readings CASCADE]
+
+Cause: pooled connections of the application telemetry engine kept the TimescaleDB
+catalog OIDs cached from before the test dropped and recreated the extension. The error
+appeared only when an earlier test had left such a connection in the pool.
+Fix: the test disposes the telemetry engine after recreating the extension.

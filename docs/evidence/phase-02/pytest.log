@@ -1,0 +1,95 @@
+﻿============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.1.1, pluggy-1.6.0 -- C:\Projects\SolarAIM\mock-fusionsolar\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Projects\SolarAIM\mock-fusionsolar
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.15.1
+collecting ... collected 68 items
+
+tests/test_catalog.py::test_sample_inverter_yields_28_strings_with_4_hinted_unmonitored PASSED [  1%]
+tests/test_catalog.py::test_codes_and_source_ids_follow_the_contract PASSED [  2%]
+tests/test_catalog.py::test_strict_zero_threshold_hints_only_pv14 PASSED [  4%]
+tests/test_catalog.py::test_slug_and_serial_helpers PASSED               [  5%]
+tests/test_clock.py::test_speed_change_preserves_continuity PASSED       [  7%]
+tests/test_clock.py::test_jump_to_sets_now_exactly_and_keeps_speed PASSED [  8%]
+tests/test_clock.py::test_speed_zero_pauses_until_the_speed_changes PASSED [ 10%]
+tests/test_clock.py::test_default_replay_start_is_the_first_covered_local_midnight PASSED [ 11%]
+tests/test_clock.py::test_configured_replay_start_overrides_the_covered_day PASSED [ 13%]
+tests/test_clock.py::test_speed_must_be_one_of_the_allowed_values PASSED [ 14%]
+tests/test_clock.py::test_clock_requires_a_start_or_a_covered_day PASSED [ 16%]
+tests/test_contract.py::test_schemas_are_draft_2020_12_and_closed PASSED [ 17%]
+tests/test_contract.py::test_every_endpoint_response_validates PASSED    [ 19%]
+tests/test_control.py::test_clock_speed_change_does_not_jump_simulated_time PASSED [ 20%]
+tests/test_control.py::test_jump_to_sets_now_and_rejects_a_missing_offset PASSED [ 22%]
+tests/test_control.py::test_time_stays_unavailable_until_a_clock_exists_and_faults_still_list PASSED [ 23%]
+tests/test_control.py::test_faults_and_clouds_change_readings_until_removed PASSED [ 25%]
+tests/test_control.py::test_reload_rereads_reports_and_keeps_the_clock_and_faults PASSED [ 26%]
+tests/test_control.py::test_ui_is_a_static_page PASSED                   [ 27%]
+tests/test_faults.py::test_readings_inside_the_window_are_transformed_and_outside_are_not PASSED [ 29%]
+tests/test_faults.py::test_disconnect_zeroes_current_and_keeps_voltage PASSED [ 30%]
+tests/test_faults.py::test_overlapping_effects_multiply_and_cloud_is_per_string PASSED [ 32%]
+tests/test_faults.py::test_transform_uses_served_time_and_leaves_the_store_unchanged PASSED [ 33%]
+tests/test_faults.py::test_empty_window_and_empty_cloud_are_rejected PASSED [ 35%]
+tests/test_headers.py::test_normalise_header[Irradiance(W/\u33a1)-irradiance] PASSED [ 36%]
+tests/test_headers.py::test_normalise_header[Ambient temperature(\u2103)-ambient temperature] PASSED [ 38%]
+tests/test_headers.py::test_normalise_header[Daily irradiation(Energy)(kWh/\u33a1)-daily irradiation(energy)] PASSED [ 39%]
+tests/test_headers.py::test_normalise_header[Daily irradiation(MJ/\u33a1)-daily irradiation] PASSED [ 41%]
+tests/test_headers.py::test_normalise_header[PV15 Input Current(A)-pv15 input current] PASSED [ 42%]
+tests/test_headers.py::test_normalise_header[Total positive active energy\n(kWh)-total positive active energy] PASSED [ 44%]
+tests/test_headers.py::test_normalise_header[Apparent power(kVA )-apparent power] PASSED [ 45%]
+tests/test_headers.py::test_normalise_header[Power factor-power factor] PASSED [ 47%]
+tests/test_headers.py::test_all_three_sample_files_map_without_unknown_columns PASSED [ 48%]
+tests/test_headers.py::test_sample_inverter_maps_every_pv_input_across_the_case_change PASSED [ 50%]
+tests/test_headers.py::test_similar_names_do_not_match_by_prefix PASSED  [ 51%]
+tests/test_headers.py::test_a_renamed_column_is_reported PASSED          [ 52%]
+tests/test_headers.py::test_unknown_extra_columns_warn_once_per_file PASSED [ 54%]
+tests/test_health.py::test_app_starts_with_an_empty_reports_dir_and_reports_zero_files PASSED [ 55%]
+tests/test_health.py::test_health_reports_loaded_rows_and_covered_dates PASSED [ 57%]
+tests/test_looping.py::test_28_day_backfill_against_one_real_day_returns_28_shifted_days PASSED [ 58%]
+tests/test_looping.py::test_forward_days_loop_and_real_day_is_not_replayed PASSED [ 60%]
+tests/test_looping.py::test_partial_day_window_and_unknown_device PASSED [ 61%]
+tests/test_looping.py::test_uncovered_days_map_by_offset_modulo_covered_days PASSED [ 63%]
+tests/test_plants.py::test_plants_lists_the_sample_plant PASSED          [ 64%]
+tests/test_plants.py::test_devices_lists_loggers_inverter_strings_and_emi PASSED [ 66%]
+tests/test_plants.py::test_devices_of_an_unknown_plant_is_404 PASSED     [ 67%]
+tests/test_plants.py::test_empty_reports_dir_lists_no_plants PASSED      [ 69%]
+tests/test_readings.py::test_pages_pack_whole_timestamps_up_to_the_limit PASSED [ 70%]
+tests/test_readings.py::test_rows_after_now_never_appear PASSED          [ 72%]
+tests/test_readings.py::test_pagination_cursor_does_not_split_an_observed_at PASSED [ 73%]
+tests/test_readings.py::test_from_and_to_require_an_offset_and_a_forward_window PASSED [ 75%]
+tests/test_series.py::test_range_boundaries_are_inclusive_start_exclusive_end PASSED [ 76%]
+tests/test_series.py::test_coverage_uses_the_file_time_range_not_data_rows PASSED [ 77%]
+tests/test_series.py::test_sample_series_match_file_coverage_and_half_open_bounds PASSED [ 79%]
+tests/test_settings.py::test_clock_speed_accepts_environment_text[0] PASSED [ 80%]
+tests/test_settings.py::test_clock_speed_accepts_environment_text[1] PASSED [ 82%]
+tests/test_settings.py::test_clock_speed_accepts_environment_text[12] PASSED [ 83%]
+tests/test_settings.py::test_clock_speed_accepts_environment_text[60] PASSED [ 85%]
+tests/test_settings.py::test_clock_speed_rejects_a_speed_outside_the_allowed_set PASSED [ 86%]
+tests/test_settings.py::test_blank_replay_start_is_unset PASSED          [ 88%]
+tests/test_settings.py::test_plant_timezone_must_be_iana PASSED          [ 89%]
+tests/test_xlsx_loader.py::test_row_counts_match_the_sample_files PASSED [ 91%]
+tests/test_xlsx_loader.py::test_covered_dates_come_from_the_row_1_time_range PASSED [ 92%]
+tests/test_xlsx_loader.py::test_start_time_is_local_plant_time PASSED    [ 94%]
+tests/test_xlsx_loader.py::test_sample_inverter_pv5_is_zero_and_pv29_is_absent PASSED [ 95%]
+tests/test_xlsx_loader.py::test_values_are_typed_and_not_available_or_dash_become_null PASSED [ 97%]
+tests/test_xlsx_loader.py::test_type_comes_from_row_4_not_the_file_name PASSED [ 98%]
+tests/test_xlsx_loader.py::test_unrecognised_headers_fail_with_the_file_name PASSED [100%]
+
+============================== warnings summary ===============================
+.venv\Lib\site-packages\openpyxl\styles\stylesheet.py:237: 1 warning
+tests/test_catalog.py: 1 warning
+tests/test_contract.py: 2 warnings
+tests/test_control.py: 2 warnings
+tests/test_headers.py: 2 warnings
+tests/test_health.py: 1 warning
+tests/test_looping.py: 1 warning
+tests/test_plants.py: 3 warnings
+tests/test_readings.py: 2 warnings
+tests/test_series.py: 1 warning
+tests/test_xlsx_loader.py: 2 warnings
+  C:\Projects\SolarAIM\mock-fusionsolar\.venv\Lib\site-packages\openpyxl\styles\stylesheet.py:237: UserWarning: Workbook contains no default style, apply openpyxl's default
+    warn("Workbook contains no default style, apply openpyxl's default")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+====================== 68 passed, 18 warnings in 26.47s =======================

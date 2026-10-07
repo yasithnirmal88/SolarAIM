@@ -1,5 +1,10 @@
 plans/
-docs/
+
+docs/knowledge/**
+!docs/knowledge/documentation/
+!docs/knowledge/documentation/contributions/
+!docs/knowledge/documentation/contributions/contribution-log.md
+
 .cursor/
 
 .venv/
