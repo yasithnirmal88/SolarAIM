@@ -1,4 +1,8 @@
-"""Read-time view over the series store. Uncovered local days loop the covered ones."""
+"""Read-time view over the series store.
+
+Uncovered local days loop the covered ones. Faults and cloud events scale
+string current for the served timestamp and do not change the stored series.
+"""
 
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -6,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 from mock_fusionsolar.loader.xlsx import Value
 from mock_fusionsolar.model.series import TimeSeriesStore
+from mock_fusionsolar.replay.faults import ActiveEffect, EffectKind, FaultStore
 
 _ONE_DAY = timedelta(days=1)
 
@@ -24,6 +29,7 @@ def query_replayed(
     end: datetime,
     *,
     plant_timezone: str,
+    faults: FaultStore | None = None,
 ) -> list[ReplayedObservation]:
     """Observations in [start, end), real on covered days, shifted copies elsewhere."""
     covered = store.coverage(device_id)
@@ -43,7 +49,9 @@ def query_replayed(
                 _shifted(store, device_id, day_start, day_end, day, covered, zone)
             )
         day += _ONE_DAY
-    return rows
+    if faults is None:
+        return rows
+    return [_with_faults(faults, device_id, row) for row in rows]
 
 
 def source_day(day: date, covered: list[date]) -> date:
@@ -89,3 +97,36 @@ def _shift(moment: datetime, days: int, zone: ZoneInfo) -> datetime:
 
 def _midnight(day: date, zone: ZoneInfo) -> datetime:
     return datetime(day.year, day.month, day.day, tzinfo=zone)
+
+
+def _with_faults(
+    faults: FaultStore, device_id: str, row: ReplayedObservation
+) -> ReplayedObservation:
+    values = _scale_current(row.values, faults.effects_at(device_id, row.observed_at))
+    if values is row.values:
+        return row
+    return ReplayedObservation(row.observed_at, values, row.replayed)
+
+
+def _scale_current(
+    values: dict[str, Value], effects: tuple[ActiveEffect, ...]
+) -> dict[str, Value]:
+    """Copy values only when string current changes. Voltage is never edited."""
+    if not effects or "current_a" not in values:
+        return values
+    current = values["current_a"]
+    disconnected = any(effect.kind is EffectKind.DISCONNECT for effect in effects)
+    if disconnected:
+        scaled = 0.0
+    elif type(current) is float:
+        factor = 1.0
+        for effect in effects:
+            factor *= effect.factor
+        if factor == 1.0:
+            return values
+        scaled = current * factor
+    else:
+        return values
+    updated = dict(values)
+    updated["current_a"] = scaled
+    return updated
