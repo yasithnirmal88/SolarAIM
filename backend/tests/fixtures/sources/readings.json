@@ -1,0 +1,28 @@
+{
+  "source_time": "2026-09-28T08:00:00Z",
+  "strings": [
+    {"source_asset_id": "BN2531044120:PV1", "observed_at": "2026-09-27T07:30:00Z", "current_a": 8.41, "voltage_v": 612.3},
+    {"source_asset_id": "BN2531044120:PV2", "observed_at": "2026-09-27T07:30:00Z", "current_a": 8.37, "voltage_v": 612.3},
+    {"source_asset_id": "BN2531044120:PV5", "observed_at": "2026-09-27T07:30:00Z", "current_a": 0.0, "voltage_v": 610.8},
+    {"source_asset_id": "BN2531044120:PV1", "observed_at": "2026-09-28T07:30:00Z", "current_a": 8.52, "voltage_v": 615.1},
+    {"source_asset_id": "BN2531044120:PV2", "observed_at": "2026-09-28T07:30:00Z", "current_a": 8.49, "voltage_v": 615.1},
+    {"source_asset_id": "BN2531044120:PV5", "observed_at": "2026-09-28T07:30:00Z", "current_a": 0.0, "voltage_v": 613.4},
+    {"source_asset_id": "BN2531044120:PV1", "observed_at": "2026-09-28T07:35:00Z", "current_a": 8.60, "voltage_v": 616.0},
+    {"source_asset_id": "BN2531044120:PV2", "observed_at": "2026-09-28T07:35:00Z", "current_a": 8.55, "voltage_v": 616.0},
+    {"source_asset_id": "BN2531044120:PV5", "observed_at": "2026-09-28T07:35:00Z", "current_a": 0.0, "voltage_v": 614.2}
+  ],
+  "inverters": [
+    {"source_asset_id": "BN2531044120", "observed_at": "2026-09-27T07:30:00Z", "active_power_kw": 41.2, "status_text": "Grid connected", "daily_energy_kwh": 96.4, "internal_temp_c": 44.1},
+    {"source_asset_id": "BN2531044120", "observed_at": "2026-09-28T07:30:00Z", "active_power_kw": 42.0, "status_text": "Grid connected", "daily_energy_kwh": 98.7, "internal_temp_c": 44.8},
+    {"source_asset_id": "BN2531044120", "observed_at": "2026-09-28T07:35:00Z", "active_power_kw": 42.3, "status_text": "Grid connected", "daily_energy_kwh": 102.2, "internal_temp_c": 45.0}
+  ],
+  "environment": [
+    {"plant_source_asset_id": "vallibel-dolahena-plant-1", "observed_at": "2026-09-27T07:30:00Z", "irradiance_w_m2": 781.0, "ambient_temp_c": 30.2, "module_temp_c": 47.5, "wind_speed_ms": 1.8},
+    {"plant_source_asset_id": "vallibel-dolahena-plant-1", "observed_at": "2026-09-28T07:30:00Z", "irradiance_w_m2": 795.0, "ambient_temp_c": 30.6, "module_temp_c": 48.1, "wind_speed_ms": 2.1},
+    {"plant_source_asset_id": "vallibel-dolahena-plant-1", "observed_at": "2026-09-28T07:35:00Z", "irradiance_w_m2": 802.0, "ambient_temp_c": 30.7, "module_temp_c": 48.4, "wind_speed_ms": 2.0}
+  ],
+  "plant": [
+    {"source_asset_id": "vallibel-dolahena-plant-1", "observed_at": "2026-09-28T07:30:00Z", "active_power_kw": 83.9, "daily_yield_kwh": 197.3, "total_yield_kwh": 51234.6},
+    {"source_asset_id": "vallibel-dolahena-plant-1", "observed_at": "2026-09-28T07:35:00Z", "active_power_kw": 84.5, "daily_yield_kwh": 204.3, "total_yield_kwh": 51241.6}
+  ]
+}

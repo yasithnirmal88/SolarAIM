@@ -1,0 +1,47 @@
+[
+  {
+    "kind": "plant",
+    "source_key": "fake",
+    "source_asset_id": "vallibel-dolahena-plant-1",
+    "parent_source_asset_id": null,
+    "code": "vallibel-dolahena-plant-1",
+    "name": "Vallibel Dolahena - Plant 1",
+    "extra": {"timezone": "Asia/Colombo"}
+  },
+  {
+    "kind": "inverter",
+    "source_key": "fake",
+    "source_asset_id": "BN2531044120",
+    "parent_source_asset_id": "vallibel-dolahena-plant-1",
+    "code": "mdb1-inverter-01",
+    "name": "MDB1 - Inverter-01",
+    "extra": {"logger_code": "mdb1"}
+  },
+  {
+    "kind": "string",
+    "source_key": "fake",
+    "source_asset_id": "BN2531044120:PV1",
+    "parent_source_asset_id": "BN2531044120",
+    "code": "mdb1-inverter-01-pv01",
+    "name": "PV1",
+    "monitored_hint": true
+  },
+  {
+    "kind": "string",
+    "source_key": "fake",
+    "source_asset_id": "BN2531044120:PV2",
+    "parent_source_asset_id": "BN2531044120",
+    "code": "mdb1-inverter-01-pv02",
+    "name": "PV2",
+    "monitored_hint": true
+  },
+  {
+    "kind": "string",
+    "source_key": "fake",
+    "source_asset_id": "BN2531044120:PV5",
+    "parent_source_asset_id": "BN2531044120",
+    "code": "mdb1-inverter-01-pv05",
+    "name": "PV5",
+    "monitored_hint": false
+  }
+]
