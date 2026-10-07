@@ -15,5 +15,17 @@ services:
       timeout: 5s
       retries: 10
 
+  mock-fusionsolar:
+    build: ../mock-fusionsolar
+    environment:
+      REPORTS_DIR: /app/reports
+      PLANT_TIMEZONE: ${PLANT_TIMEZONE:-Asia/Colombo}
+      DEFAULT_CLOCK_SPEED: ${MOCK_CLOCK_SPEED:-1}
+      REPLAY_START: ${MOCK_REPLAY_START:-}
+    ports:
+      - "${MOCK_PORT:-8001}:8001"
+    volumes:
+      - ../mock-fusionsolar/reports:/app/reports:ro
+
 volumes:
   db_data:
