@@ -50,3 +50,25 @@
   - Task 12 had not been started: no README and no compose service. Both added.
 - Testing/debugging performed: Pytest 68 passed. Against a running server: fault injection before and after, clipping to now, a 28-day backfill (30 pages, 126,224 string rows, 28 days, all `replayed: true`), and adding and removing a fault through the control page. Logs and screenshots: `docs/evidence/phase-02/`.
 - Lessons learned and limitations: Only 2026-09-28 is real; every other day is a shifted copy, so Phase 4 baselines repeat one day until more reports are added and `/control/reload` is called. Gaps between covered days are also filled from the loop. Clock and faults reset on restart. `monitored_hint` uses the provisional `UNMONITORED_HINT_MAX_CURRENT_A=1.0`. `to` is clipped to now on a half-open window, so a row stamped exactly at now arrives with the next request. Handoff for Phase 3: base URL `http://127.0.0.1:8001/api/v1` (`http://mock-fusionsolar:8001/api/v1` in compose), schemas in `mock-fusionsolar/contract/`, and strings with `monitored_hint=false` are created as `monitored=false` on first sync.
+
+## Phase 3 — Source adapter and ingestion
+
+- Status: completed on 2026-10-08. Implementation commits `5d8137d`..`0f99619` on `main`. This entry is part of the documentation commit that follows those.
+- Significant tasks completed:
+  1. Sources package: protocol, DTOs, errors, registry, and the fake adapter.
+  2. Mock HTTP adapter with contract validation, UTC conversion, and retry.
+  3. Asset sync onto the seeded hierarchy, preserving `monitored` and uuid.
+  4. Validation, normalisation, and the inverter status map.
+  5. Cycle orchestration with `succeeded`, `partial`, and `failed`, and one asset-sync retry.
+  6. `environment_at`, nearest reading within tolerance.
+  7. APScheduler on the wall clock, with source-time windows and catch-up.
+  8. `sync-assets`, `run-cycle`, and resumable day-batch backfill.
+  9. `plant_readings` hypertable and persistence of SmartLogger rows.
+  10. `backend/README.md`, this log, and `docs/evidence/phase-03/`.
+- Modules/components handled: `backend/app/sources/` (base, dto, registry, fake, mock), `backend/app/services/assets/service.py`, `backend/app/services/ingestion/` (service, validation, normalization), `backend/app/scheduler/`, `backend/app/cli/ingest.py`, `backend/app/repositories/telemetry.py`, `backend/app/repositories/ingestion_cycles.py`, `backend/app/models/telemetry/readings.py`, `backend/migrations/telemetry/versions/0002_create_plant_readings.py`, `backend/tests/`, `backend/README.md`.
+- Important technical decisions: No new ADR. `plant_readings` is stored because the Phase 7 overview tile needs plant power. The table is a hypertable on `observed_at` with no foreign key into the application database. Telemetry still has no retention or compression policy. Open decisions in `plans/00-decisions.md` stay open; the provisional values this phase set are in `backend/README.md`.
+- Problems investigated and solved:
+  - Mock plant rows were keyed by the SmartLogger device id, so they did not match the plant. `de645b0` maps `source_asset_id` from the plant id on the request.
+  - A backfill of the current local day ended at the next local midnight, so the scheduler treated that span as already covered and ingested nothing until source time passed midnight. `0a011ea` caps the backfill end at the latest completed cycle boundary in source time.
+- Testing/debugging performed: `uv run pytest` from `backend/` reported 176 passed and 1 failed in 87.33s. The failure is `tests/integration/test_migrate_cli.py::test_migrate_upgrades_both_stores_to_head`, which still asserts both stores are revision `0001` after telemetry head became `0002`. Against the mock at x60: seven succeeded 10-minute cycles for 09:50–11:00 Asia/Colombo, 62 readings each, none rejected. `backfill --days 28` then stored 28 day windows (27 full days of 5,190 readings and a last day ending at 11:00 local); a second run skipped all 28. After that, 123,676 string readings for 28 strings, 7,233 plant readings, and `readings_rejected` total 0 across 35 cycles. Logs: `docs/evidence/phase-03/`.
+- Lessons learned and limitations: Only 2026-09-28 in `reports/` is real, so the 28-day backfill repeats that day and Phase 4 baselines will do the same until more reports are added. Sync left seeded `mdb1-inverter-02` and its 28 strings in place, and it did not clear `monitored` on PV5, PV14, PV19, or PV24. `environment_at` is available for baselines and evaluation. The loaded day's inverter texts (`Grid connected` and four `Standby : ...` texts) normalise to `producing` and `standby`; none map to `unknown`. No retention or compression policy was added. The migrate test above was left as it is; this task recorded it and did not change the assertion.

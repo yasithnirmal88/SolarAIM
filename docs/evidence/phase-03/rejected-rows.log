@@ -1,0 +1,22 @@
+Recorded 2026-10-08 from solaraim_app and solaraim_telemetry on localhost:5433.
+
+=== after the x60 hour, before backfill ===
+cycles=7
+sum(readings_rejected)=0
+cycles_with_rejections=0
+error_summary empty on every row
+string_readings by quality: ok=392
+
+=== after backfill --days 28 ===
+cycles=35, all status=succeeded
+sum(readings_received)=142858
+sum(readings_stored)=142424
+sum(readings_rejected)=0
+cycles with readings_rejected > 0 or a non-null error_summary: 0
+
+string_readings by quality: ok=123676
+inverter status_norm: producing=3973, standby=444
+
+The 434 readings counted as received but not stored are the seven hour
+cycles (7 × 62) overlapping the last backfill day. They were already present.
+They were not rejected, and none were clamped.

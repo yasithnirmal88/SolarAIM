@@ -1,0 +1,46 @@
+Recorded 2026-10-08. Mock at http://127.0.0.1:8001, clock paused, then jumped to
+2026-09-28T10:00:00+05:30. Databases on localhost:5433 (infra-db-1).
+
+The scheduler job is run_ingestion_tick. It was called directly. The wall-clock
+interval is 10 minutes, and one simulated hour at x60 is about one wall minute,
+so this run did not wait for APScheduler to fire.
+
+1. sync-assets: created=0 updated=29 unchanged=1
+2. Tick while paused at 10:00. With no earlier cycle, that stores only the
+   latest completed 10-minute window, 09:50–10:00 local.
+3. Speed set to 60. Wall sleep 62.0 seconds. Source time moved from
+   2026-09-28T10:00:00+05:30 to 2026-09-28T11:02:00.313500+05:30.
+4. Clock paused. Second tick catch-up stored every completed window from
+   10:00 to 11:00 local.
+
+Times below are UTC. Local plant time is Asia/Colombo (UTC+05:30), so
+04:20 UTC is 09:50 local and 05:30 UTC is 11:00 local. The six windows from
+04:30 to 05:30 UTC are the accelerated hour. The 04:20 window is the anchor
+tick from step 2.
+
+status=succeeded window_start=2026-09-28 04:20:00+00 window_end=2026-09-28 04:30:00+00 received=62 stored=62 rejected=0 error_summary=
+status=succeeded window_start=2026-09-28 04:30:00+00 window_end=2026-09-28 04:40:00+00 received=62 stored=62 rejected=0 error_summary=
+status=succeeded window_start=2026-09-28 04:40:00+00 window_end=2026-09-28 04:50:00+00 received=62 stored=62 rejected=0 error_summary=
+status=succeeded window_start=2026-09-28 04:50:00+00 window_end=2026-09-28 05:00:00+00 received=62 stored=62 rejected=0 error_summary=
+status=succeeded window_start=2026-09-28 05:00:00+00 window_end=2026-09-28 05:10:00+00 received=62 stored=62 rejected=0 error_summary=
+status=succeeded window_start=2026-09-28 05:10:00+00 window_end=2026-09-28 05:20:00+00 received=62 stored=62 rejected=0 error_summary=
+status=succeeded window_start=2026-09-28 05:20:00+00 window_end=2026-09-28 05:30:00+00 received=62 stored=62 rejected=0 error_summary=
+
+7 cycles, all succeeded. 62 readings in each window: 56 string (28 strings,
+two 5-minute samples), 2 inverter, 2 environment, 2 plant. After this hour,
+before backfill: string_readings=392, inverter_readings=14,
+environment_readings=14, plant_readings=14. Every string row had quality=ok.
+Every inverter row was status_text='Grid connected', status_norm='producing'.
+
+Inverter status texts in the loaded report day (2026-09-28), counted from the
+mock with the clock jumped to 2026-09-29T00:00:00+05:30 and then restored to
+2026-09-28T11:02:00+05:30 before backfill. 161 inverter rows, 2 pages:
+
+145  Grid connected
+6    Standby :  no sunlight
+4    Standby : initialization
+4    Standby : insulation resistance detection
+2    Standby : sunlight detection
+
+normalize_status_text maps Grid connected to producing and each Standby text
+to standby. No text in this day maps to unknown.
