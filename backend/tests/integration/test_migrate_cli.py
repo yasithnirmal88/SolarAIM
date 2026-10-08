@@ -14,7 +14,14 @@ def test_migrate_upgrades_both_stores_to_head(
 
     assert main(["migrate"]) == 0
 
-    for engine in (get_application_engine(), get_telemetry_engine()):
-        with engine.connect() as connection:
-            revision = connection.scalar(text("SELECT version_num FROM alembic_version"))
-        assert revision == "0001"
+    with get_application_engine().connect() as connection:
+        application_revision = connection.scalar(
+            text("SELECT version_num FROM alembic_version")
+        )
+    assert application_revision == "0001"
+
+    with get_telemetry_engine().connect() as connection:
+        telemetry_revision = connection.scalar(
+            text("SELECT version_num FROM alembic_version")
+        )
+    assert telemetry_revision == "0002"
