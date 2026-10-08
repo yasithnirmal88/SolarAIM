@@ -50,6 +50,8 @@ os.environ["APPLICATION_DATABASE_URL"] = APPLICATION_DATABASE_URL
 os.environ["TELEMETRY_DATABASE_URL"] = TELEMETRY_DATABASE_URL
 os.environ.setdefault("JWT_SECRET", "test-jwt-secret")
 os.environ.setdefault("SEED_MASTER_PASSWORD", "test-master-password")
+# Lifespan starts the scheduler only when this is true. Keep the suite off it.
+os.environ["SCHEDULER_ENABLED"] = "false"
 
 
 def pytest_configure(config: pytest.Config) -> None:

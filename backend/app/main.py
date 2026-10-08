@@ -1,21 +1,39 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from app.api.v1.health import StoreCheck, build_health_router
+from app.core.config import Settings, get_settings
 from app.database.application import application_store_is_up
 from app.database.telemetry import telemetry_store_is_up
+from app.scheduler.runner import start_scheduler
 
 
 def create_app(
     *,
     application_store_check: StoreCheck | None = None,
     telemetry_store_check: StoreCheck | None = None,
+    settings: Settings | None = None,
 ) -> FastAPI:
     if application_store_check is None:
         application_store_check = application_store_is_up
     if telemetry_store_check is None:
         telemetry_store_check = telemetry_store_is_up
 
-    app = FastAPI()
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        resolved = settings if settings is not None else get_settings()
+        scheduler = start_scheduler(resolved) if resolved.scheduler_enabled else None
+        app.state.scheduler = scheduler
+        try:
+            yield
+        finally:
+            if scheduler is not None:
+                scheduler.shutdown(wait=False)
+
+    app = FastAPI(lifespan=lifespan)
+    app.state.scheduler = None
     app.include_router(
         build_health_router(
             application_store_check=application_store_check,

@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime
 
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.models.application.ingestion import IngestionCycle
@@ -14,6 +15,17 @@ class IngestionCycleRepository(Repository):
 
     def get(self, cycle_id: uuid.UUID) -> IngestionCycle | None:
         return self._session.get(IngestionCycle, cycle_id)
+
+    def latest_for_source(self, source_key: str) -> IngestionCycle | None:
+        return self._session.scalar(
+            select(IngestionCycle)
+            .where(IngestionCycle.source_key == source_key)
+            .order_by(
+                IngestionCycle.window_end.desc(),
+                IngestionCycle.started_at.desc(),
+            )
+            .limit(1)
+        )
 
     def close(
         self,
