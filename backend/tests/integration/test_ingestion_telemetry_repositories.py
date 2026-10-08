@@ -468,3 +468,86 @@ def test_range_queries_are_half_open(telemetry_session: Session) -> None:
     )
     environment_rows = repo.environment_readings_in_range(plant_id, early, later)
     assert [row.irradiance_w_m2 for row in environment_rows] == [100.0]
+
+
+def _environment(
+    plant_id: uuid.UUID,
+    observed_at: datetime,
+    irradiance_w_m2: float,
+    *,
+    source_key: str = "mock",
+) -> EnvironmentReading:
+    return EnvironmentReading(
+        plant_id=plant_id,
+        observed_at=observed_at,
+        ingestion_cycle_id=uuid.uuid4(),
+        source_key=source_key,
+        irradiance_w_m2=irradiance_w_m2,
+        ambient_temp_c=None,
+        module_temp_c=None,
+        wind_speed_ms=None,
+    )
+
+
+def test_environment_at_picks_nearest_within_tolerance(
+    telemetry_session: Session,
+) -> None:
+    repo = TelemetryRepository(telemetry_session)
+    plant_id = uuid.uuid4()
+    other_plant_id = uuid.uuid4()
+    target = _START
+    tolerance = timedelta(minutes=10)
+
+    earlier = _environment(plant_id, target - timedelta(minutes=8), 100.0)
+    nearer = _environment(plant_id, target + timedelta(minutes=3), 200.0)
+    outside = _environment(plant_id, target + timedelta(minutes=12), 900.0)
+    other_plant = _environment(other_plant_id, target, 1.0)
+    edge = _environment(plant_id, target + timedelta(hours=2), 300.0)
+    tie_earlier = _environment(plant_id, target + timedelta(minutes=20), 400.0)
+    tie_later = _environment(plant_id, target + timedelta(minutes=28), 500.0)
+    for reading in (
+        earlier,
+        nearer,
+        outside,
+        other_plant,
+        edge,
+        tie_earlier,
+        tie_later,
+    ):
+        assert repo.insert_environment_reading(reading) == InsertOutcome.INSERTED
+
+    match = repo.environment_at(plant_id, target, tolerance)
+    assert match is not None
+    assert match.plant_id == plant_id
+    assert match.observed_at == nearer.observed_at
+    assert match.irradiance_w_m2 == 200.0
+
+    from_the_earlier_side = repo.environment_at(
+        plant_id,
+        target - timedelta(minutes=7),
+        tolerance,
+    )
+    assert from_the_earlier_side is not None
+    assert from_the_earlier_side.observed_at == earlier.observed_at
+
+    assert repo.environment_at(plant_id, target, timedelta(minutes=2)) is None
+
+    on_the_edge = repo.environment_at(
+        plant_id,
+        edge.observed_at + tolerance,
+        tolerance,
+    )
+    assert on_the_edge is not None
+    assert on_the_edge.observed_at == edge.observed_at
+    assert (
+        repo.environment_at(
+            plant_id,
+            edge.observed_at + tolerance + timedelta(seconds=1),
+            tolerance,
+        )
+        is None
+    )
+
+    tie = repo.environment_at(plant_id, target + timedelta(minutes=24), tolerance)
+    assert tie is not None
+    assert tie.observed_at == tie_earlier.observed_at

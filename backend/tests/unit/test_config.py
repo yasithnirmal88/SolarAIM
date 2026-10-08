@@ -30,6 +30,7 @@ def test_valid_settings_use_provisional_defaults(
         "CYCLE_INTERVAL_MINUTES",
         "MAX_STRING_CURRENT_A",
         "MAX_STRING_VOLTAGE_V",
+        "ENVIRONMENT_MATCH_TOLERANCE_MINUTES",
         "JWT_ALGORITHM",
         "JWT_EXPIRES_MINUTES",
         "SCHEDULER_ENABLED",
@@ -46,6 +47,7 @@ def test_valid_settings_use_provisional_defaults(
     assert settings.cycle_interval_minutes == 10
     assert settings.max_string_current_a == 30
     assert settings.max_string_voltage_v == 1500
+    assert settings.environment_match_tolerance_minutes == 10
     assert settings.jwt_algorithm == "HS256"
     assert settings.jwt_expires_minutes == 720
     assert settings.scheduler_enabled is False
@@ -85,6 +87,7 @@ def test_missing_required_values_fail(monkeypatch: pytest.MonkeyPatch) -> None:
         ("max_string_current_a", -1),
         ("max_string_voltage_v", 0),
         ("max_string_voltage_v", -1),
+        ("environment_match_tolerance_minutes", -1),
         ("jwt_secret", "   "),
         ("jwt_algorithm", "none"),
         ("jwt_algorithm", ""),

@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     max_string_current_a: float = Field(default=30, gt=0)
     # Provisional: string voltage above this, in volts, is rejected.
     max_string_voltage_v: float = Field(default=1500, gt=0)
+    # Provisional: nearest environment reading must fall within this many minutes.
+    environment_match_tolerance_minutes: int = Field(default=10, ge=0)
     jwt_secret: SecretStr
     jwt_algorithm: str = _PROVISIONAL_JWT_ALGORITHM
     jwt_expires_minutes: int = Field(default=_PROVISIONAL_JWT_EXPIRES_MINUTES, ge=1)

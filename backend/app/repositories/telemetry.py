@@ -1,9 +1,9 @@
 import uuid
 from collections.abc import Callable, Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError
 
@@ -136,6 +136,32 @@ class TelemetryRepository(Repository):
             .order_by(EnvironmentReading.observed_at)
         )
         return list(self._session.scalars(statement).all())
+
+    def environment_at(
+        self,
+        plant_id: uuid.UUID,
+        observed_at: datetime,
+        tolerance: timedelta,
+    ) -> EnvironmentReading | None:
+        distance = func.abs(
+            func.extract("epoch", EnvironmentReading.observed_at)
+            - func.extract("epoch", observed_at)
+        )
+        statement = (
+            select(EnvironmentReading)
+            .where(
+                EnvironmentReading.plant_id == plant_id,
+                EnvironmentReading.observed_at >= observed_at - tolerance,
+                EnvironmentReading.observed_at <= observed_at + tolerance,
+            )
+            .order_by(
+                distance,
+                EnvironmentReading.observed_at,
+                EnvironmentReading.source_key,
+            )
+            .limit(1)
+        )
+        return self._session.scalar(statement)
 
     def _persist_new(
         self,
