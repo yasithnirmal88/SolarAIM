@@ -2,7 +2,9 @@
 
 ``--days`` and date-only ``--from`` / ``--to`` are plant-local calendar days.
 The range is half-open. Each day is passed to ``fetch_history`` as UTC bounds,
-so the cycle window is that local day stored in UTC.
+so the cycle window is that local day stored in UTC. The end is capped at the
+latest completed cycle boundary in source time, so the scheduler continues
+from where backfill stopped instead of waiting for the next local midnight.
 """
 
 import re
@@ -13,6 +15,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from app.core.config import get_settings
 from app.database.application import get_application_session_factory
 from app.database.telemetry import get_telemetry_session_factory
+from app.scheduler.windows import floor_to_interval
 from app.services.assets.service import AssetSyncError, AssetSyncService
 from app.services.ingestion.service import (
     BackfillDay,
@@ -134,7 +137,11 @@ def run_backfill(argv: list[str] | None = None) -> int:
         settings = get_settings()
         source = get_source_client(settings)
         start, end = resolve_backfill_range(
-            source, days=days, start=start_text, end=end_text
+            source,
+            days=days,
+            start=start_text,
+            end=end_text,
+            interval_minutes=settings.cycle_interval_minutes,
         )
     except CliUsageError as exc:
         print(str(exc), file=sys.stderr)
@@ -172,21 +179,26 @@ def resolve_backfill_range(
     days: int | None,
     start: str | None,
     end: str | None,
+    interval_minutes: int,
 ) -> tuple[datetime, datetime]:
+    health = source.health()
+    if not health.ok or health.source_time is None:
+        raise ValueError("source time is unavailable")
     if days is not None:
-        health = source.health()
-        if not health.ok or health.source_time is None:
-            raise ValueError("source time is unavailable")
-        return _recent_local_days(
+        start_at, end_at = _recent_local_days(
             health.source_time, _plant_zone(source), days
         )
-    if start is None or end is None:
-        raise CliUsageError("use --days N or both --from and --to")
-    zone = _zone_if_needed(source, start, end)
-    start_at = _parse_bound(start, zone)
-    end_at = _parse_bound(end, zone)
+    else:
+        if start is None or end is None:
+            raise CliUsageError("use --days N or both --from and --to")
+        zone = _zone_if_needed(source, start, end)
+        start_at = _parse_bound(start, zone)
+        end_at = _parse_bound(end, zone)
+        if end_at <= start_at:
+            raise CliUsageError("--to must be after --from")
+    end_at = min(end_at, floor_to_interval(health.source_time, interval_minutes))
     if end_at <= start_at:
-        raise CliUsageError("--to must be after --from")
+        raise ValueError("nothing to backfill before the latest source window")
     return start_at, end_at
 
 
