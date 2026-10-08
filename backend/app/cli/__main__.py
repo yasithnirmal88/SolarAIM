@@ -5,22 +5,34 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 
+from app.cli.ingest import run_backfill, run_cycle_command, run_sync_assets
 from app.cli.seed import SeedError, SeedSummary, seed_demo
 from app.database.application import get_application_session_factory
 
 _ALEMBIC_CONFIGS = ("alembic.app.ini", "alembic.telemetry.ini")
 _BACKEND_DIR = Path(__file__).resolve().parents[2]
+_USAGE = """\
+usage: python -m app.cli {migrate,seed,sync-assets,run-cycle,backfill}
+       python -m app.cli run-cycle --window-start <ISO-8601>
+       python -m app.cli backfill --days N
+       python -m app.cli backfill --from <ISO-8601> --to <ISO-8601>"""
 
 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or args[0] in {"-h", "--help"}:
-        print("usage: python -m app.cli {migrate,seed}", file=sys.stderr)
+        print(_USAGE, file=sys.stderr)
         return 2 if not args else 0
     if args[0] == "migrate":
         return run_migrate()
     if args[0] == "seed":
         return run_seed()
+    if args[0] == "sync-assets":
+        return run_sync_assets(args[1:])
+    if args[0] == "run-cycle":
+        return run_cycle_command(args[1:])
+    if args[0] == "backfill":
+        return run_backfill(args[1:])
     print(f"unknown command: {args[0]}", file=sys.stderr)
     return 2
 

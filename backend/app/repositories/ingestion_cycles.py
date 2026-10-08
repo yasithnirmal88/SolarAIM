@@ -16,6 +16,24 @@ class IngestionCycleRepository(Repository):
     def get(self, cycle_id: uuid.UUID) -> IngestionCycle | None:
         return self._session.get(IngestionCycle, cycle_id)
 
+    def has_succeeded_window(
+        self,
+        source_key: str,
+        window_start: datetime,
+        window_end: datetime,
+    ) -> bool:
+        found = self._session.scalar(
+            select(IngestionCycle.id)
+            .where(
+                IngestionCycle.source_key == source_key,
+                IngestionCycle.window_start == window_start,
+                IngestionCycle.window_end == window_end,
+                IngestionCycle.status == "succeeded",
+            )
+            .limit(1)
+        )
+        return found is not None
+
     def latest_for_source(self, source_key: str) -> IngestionCycle | None:
         return self._session.scalar(
             select(IngestionCycle)

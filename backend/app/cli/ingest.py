@@ -1,0 +1,298 @@
+"""Operator commands for asset sync, one cycle, and historical backfill.
+
+``--days`` and date-only ``--from`` / ``--to`` are plant-local calendar days.
+The range is half-open. Each day is passed to ``fetch_history`` as UTC bounds,
+so the cycle window is that local day stored in UTC.
+"""
+
+import re
+import sys
+from datetime import UTC, date, datetime, time, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from app.core.config import get_settings
+from app.database.application import get_application_session_factory
+from app.database.telemetry import get_telemetry_session_factory
+from app.services.assets.service import AssetSyncError, AssetSyncService
+from app.services.ingestion.service import (
+    BackfillDay,
+    IngestionCycleResult,
+    IngestionService,
+)
+from app.sources.base import (
+    ExternalSourceClient,
+    SourceContractError,
+    SourceUnavailableError,
+)
+from app.sources.registry import get_source_client
+
+_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_SYNC_USAGE = "usage: python -m app.cli sync-assets"
+_RUN_CYCLE_USAGE = "usage: python -m app.cli run-cycle --window-start <ISO-8601>"
+_BACKFILL_USAGE = (
+    "usage: python -m app.cli backfill --days N\n"
+    "       python -m app.cli backfill --from <ISO-8601> --to <ISO-8601>"
+)
+
+
+class CliUsageError(Exception):
+    """The command line is not valid."""
+
+
+def run_sync_assets(argv: list[str] | None = None) -> int:
+    args = [] if argv is None else argv
+    if args in (["-h"], ["--help"]):
+        print(_SYNC_USAGE, file=sys.stderr)
+        return 0
+    if args:
+        print(_SYNC_USAGE, file=sys.stderr)
+        return 2
+
+    try:
+        settings = get_settings()
+        source = get_source_client(settings)
+    except (NotImplementedError, SourceContractError) as exc:
+        print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+
+    session = get_application_session_factory()()
+    try:
+        result = AssetSyncService(session, source).sync(source.source_key)
+        session.commit()
+    except (SourceUnavailableError, SourceContractError, AssetSyncError) as exc:
+        session.rollback()
+        print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        session.close()
+
+    print(
+        f"created={result.created} updated={result.updated} "
+        f"unchanged={result.unchanged}"
+    )
+    return 0
+
+
+def run_cycle_command(argv: list[str] | None = None) -> int:
+    args = [] if argv is None else argv
+    if args in (["-h"], ["--help"]):
+        print(_RUN_CYCLE_USAGE, file=sys.stderr)
+        return 0
+    if len(args) != 2 or args[0] != "--window-start":
+        print(_RUN_CYCLE_USAGE, file=sys.stderr)
+        return 2
+    try:
+        window_start = _parse_timestamp(args[1])
+    except CliUsageError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+
+    try:
+        settings = get_settings()
+        source = get_source_client(settings)
+    except (NotImplementedError, SourceContractError) as exc:
+        print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+
+    application = get_application_session_factory()()
+    telemetry = get_telemetry_session_factory()()
+    try:
+        result = IngestionService(
+            application, telemetry, source, settings
+        ).run_cycle(window_start)
+    except ValueError as exc:
+        application.rollback()
+        telemetry.rollback()
+        print(str(exc), file=sys.stderr)
+        return 2
+    except (SourceUnavailableError, SourceContractError) as exc:
+        application.rollback()
+        telemetry.rollback()
+        print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        application.close()
+        telemetry.close()
+
+    print(_format_cycle(result))
+    return 0
+
+
+def run_backfill(argv: list[str] | None = None) -> int:
+    args = [] if argv is None else argv
+    if args in (["-h"], ["--help"]):
+        print(_BACKFILL_USAGE, file=sys.stderr)
+        return 0
+    try:
+        days, start_text, end_text = _parse_backfill_args(args)
+    except CliUsageError as exc:
+        print(str(exc), file=sys.stderr)
+        print(_BACKFILL_USAGE, file=sys.stderr)
+        return 2
+
+    try:
+        settings = get_settings()
+        source = get_source_client(settings)
+        start, end = resolve_backfill_range(
+            source, days=days, start=start_text, end=end_text
+        )
+    except CliUsageError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    except (
+        NotImplementedError,
+        SourceUnavailableError,
+        SourceContractError,
+        ValueError,
+        ZoneInfoNotFoundError,
+    ) as exc:
+        print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+
+    application = get_application_session_factory()()
+    telemetry = get_telemetry_session_factory()()
+    try:
+        service = IngestionService(application, telemetry, source, settings)
+        for day in service.backfill(start, end):
+            print(_format_day(day))
+    except (SourceUnavailableError, SourceContractError, ValueError) as exc:
+        application.rollback()
+        telemetry.rollback()
+        print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        application.close()
+        telemetry.close()
+    return 0
+
+
+def resolve_backfill_range(
+    source: ExternalSourceClient,
+    *,
+    days: int | None,
+    start: str | None,
+    end: str | None,
+) -> tuple[datetime, datetime]:
+    if days is not None:
+        health = source.health()
+        if not health.ok or health.source_time is None:
+            raise ValueError("source time is unavailable")
+        return _recent_local_days(
+            health.source_time, _plant_zone(source), days
+        )
+    if start is None or end is None:
+        raise CliUsageError("use --days N or both --from and --to")
+    zone = _zone_if_needed(source, start, end)
+    start_at = _parse_bound(start, zone)
+    end_at = _parse_bound(end, zone)
+    if end_at <= start_at:
+        raise CliUsageError("--to must be after --from")
+    return start_at, end_at
+
+
+def _recent_local_days(
+    source_time: datetime, zone: ZoneInfo, days: int
+) -> tuple[datetime, datetime]:
+    if source_time.tzinfo is None or source_time.utcoffset() is None:
+        raise ValueError("source time must be timezone-aware")
+    local_today = source_time.astimezone(zone).date()
+    end_day = local_today + timedelta(days=1)
+    start_day = end_day - timedelta(days=days)
+    return _local_midnight(start_day, zone), _local_midnight(end_day, zone)
+
+
+def _local_midnight(day: date, zone: ZoneInfo) -> datetime:
+    return datetime.combine(day, time.min, tzinfo=zone).astimezone(UTC)
+
+
+def _plant_zone(source: ExternalSourceClient) -> ZoneInfo:
+    for asset in source.fetch_assets():
+        if asset.kind != "plant":
+            continue
+        name = asset.extra.get("timezone", "").strip()
+        if name:
+            return ZoneInfo(name)
+    raise ValueError("plant timezone is missing")
+
+
+def _zone_if_needed(
+    source: ExternalSourceClient, start: str, end: str
+) -> ZoneInfo | None:
+    if _DATE.fullmatch(start) or _DATE.fullmatch(end):
+        return _plant_zone(source)
+    return None
+
+
+def _parse_bound(value: str, zone: ZoneInfo | None) -> datetime:
+    if _DATE.fullmatch(value):
+        if zone is None:
+            raise ValueError("plant timezone is missing")
+        return _local_midnight(date.fromisoformat(value), zone)
+    return _parse_timestamp(value)
+
+
+def _parse_timestamp(value: str) -> datetime:
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError as exc:
+        raise CliUsageError(f"not an ISO-8601 timestamp: {value}") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise CliUsageError("timestamp must include an offset")
+    return parsed.astimezone(UTC)
+
+
+def _parse_backfill_args(
+    argv: list[str],
+) -> tuple[int | None, str | None, str | None]:
+    days: int | None = None
+    start: str | None = None
+    end: str | None = None
+    index = 0
+    while index < len(argv):
+        flag = argv[index]
+        if index + 1 >= len(argv):
+            raise CliUsageError(f"missing value for {flag}")
+        value = argv[index + 1]
+        if flag == "--days":
+            if not value.isdigit() or int(value) < 1:
+                raise CliUsageError("--days must be a positive integer")
+            days = int(value)
+        elif flag == "--from":
+            start = value
+        elif flag == "--to":
+            end = value
+        else:
+            raise CliUsageError(f"unknown argument: {flag}")
+        index += 2
+    if days is not None and (start is not None or end is not None):
+        raise CliUsageError("use either --days or --from and --to")
+    if days is None and (start is None or end is None):
+        raise CliUsageError("use --days N or both --from and --to")
+    return days, start, end
+
+
+def _format_cycle(result: IngestionCycleResult) -> str:
+    return (
+        f"status={result.status} "
+        f"window_start={result.window_start.isoformat()} "
+        f"window_end={result.window_end.isoformat()} "
+        f"readings_received={result.readings_received} "
+        f"readings_stored={result.readings_stored} "
+        f"readings_rejected={result.readings_rejected}"
+    )
+
+
+def _format_day(day: BackfillDay) -> str:
+    window = (
+        f"window_start={day.window_start.isoformat()} "
+        f"window_end={day.window_end.isoformat()}"
+    )
+    result = day.result
+    if day.skipped or result is None:
+        return f"{window} skipped=true"
+    return (
+        f"{window} skipped=false status={result.status} "
+        f"readings_received={result.readings_received} "
+        f"readings_stored={result.readings_stored} "
+        f"readings_rejected={result.readings_rejected}"
+    )

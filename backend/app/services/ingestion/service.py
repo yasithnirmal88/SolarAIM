@@ -5,12 +5,15 @@ Each cycle uses one telemetry transaction and one application transaction.
 either. ``failed`` means the fetch failed or the telemetry transaction raised;
 a failed cycle stores no readings. Unknown assets trigger one asset sync and
 one retry per cycle. Plant readings are not persisted here.
+
+``backfill`` persists each ``fetch_history`` day batch as its own cycle.
+A day that already succeeded is skipped. Failed and partial days run again.
 """
 
 import logging
 import uuid
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
@@ -71,6 +74,14 @@ class IngestionCycleResult:
     error_summary: str | None
 
 
+@dataclass(frozen=True)
+class BackfillDay:
+    window_start: datetime
+    window_end: datetime
+    skipped: bool
+    result: IngestionCycleResult | None = None
+
+
 @dataclass
 class _Resolved:
     strings: list[tuple[uuid.UUID, StringReadingDTO]] = field(default_factory=list)
@@ -101,12 +112,50 @@ class IngestionService:
         self._telemetry = TelemetryRepository(telemetry_session)
 
     def run_cycle(self, window_start: datetime) -> IngestionCycleResult:
-        if window_start.tzinfo is None or window_start.utcoffset() is None:
-            raise ValueError("window_start must be timezone-aware")
-        window_start = window_start.astimezone(UTC)
+        window_start = _aware_utc(window_start, "window_start")
         window_end = window_start + timedelta(
             minutes=self._settings.cycle_interval_minutes
         )
+        return self._run_window(window_start, window_end, None)
+
+    def backfill(
+        self, start: datetime, end: datetime
+    ) -> Iterator[BackfillDay]:
+        start = _aware_utc(start, "start")
+        end = _aware_utc(end, "end")
+        if end <= start:
+            raise ValueError("end must be after start")
+        for batch in self._source.fetch_history(start, end):
+            window_start = _aware_utc(batch.window_start, "window_start")
+            window_end = _aware_utc(batch.window_end, "window_end")
+            if self._cycles.has_succeeded_window(
+                self._source.source_key, window_start, window_end
+            ):
+                logger.info(
+                    "backfill skip source_key=%s window_start=%s window_end=%s",
+                    self._source.source_key,
+                    window_start.isoformat(),
+                    window_end.isoformat(),
+                )
+                yield BackfillDay(window_start, window_end, True, None)
+                continue
+            result = self._run_window(window_start, window_end, batch)
+            logger.info(
+                "backfill run source_key=%s window_start=%s "
+                "window_end=%s status=%s",
+                self._source.source_key,
+                window_start.isoformat(),
+                window_end.isoformat(),
+                result.status,
+            )
+            yield BackfillDay(window_start, window_end, False, result)
+
+    def _run_window(
+        self,
+        window_start: datetime,
+        window_end: datetime,
+        batch: SourceBatch | None,
+    ) -> IngestionCycleResult:
         cycle = self._cycles.add(
             IngestionCycle(
                 source_key=self._source.source_key,
@@ -120,22 +169,23 @@ class IngestionService:
             )
         )
 
-        try:
-            batch = self._source.fetch_readings(window_start, window_end)
-        except (SourceUnavailableError, SourceContractError) as error:
-            logger.warning(
-                "ingestion fetch failed cycle_id=%s error=%s",
-                cycle.id,
-                type(error).__name__,
-            )
-            return self._close(
-                cycle,
-                "failed",
-                0,
-                0,
-                Counter(),
-                f"fetch failed: {type(error).__name__}",
-            )
+        if batch is None:
+            try:
+                batch = self._source.fetch_readings(window_start, window_end)
+            except (SourceUnavailableError, SourceContractError) as error:
+                logger.warning(
+                    "ingestion fetch failed cycle_id=%s error=%s",
+                    cycle.id,
+                    type(error).__name__,
+                )
+                return self._close(
+                    cycle,
+                    "failed",
+                    0,
+                    0,
+                    Counter(),
+                    f"fetch failed: {type(error).__name__}",
+                )
 
         received = len(batch.strings) + len(batch.inverters) + len(batch.environment)
         resolved = self._resolve(batch)
@@ -344,6 +394,12 @@ class IngestionService:
             readings_rejected=rejections.total(),
             error_summary=summary,
         )
+
+
+def _aware_utc(value: datetime, name: str) -> datetime:
+    if value.tzinfo is None or value.utcoffset() is None:
+        raise ValueError(f"{name} must be timezone-aware")
+    return value.astimezone(UTC)
 
 
 def _summary(reason: str | None, rejections: Counter[str]) -> str | None:
