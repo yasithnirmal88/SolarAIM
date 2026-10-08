@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from app.models.telemetry.readings import (
     EnvironmentReading,
     InverterReading,
+    PlantReading,
     StringReading,
 )
 from app.repositories.base import Repository, RepositoryError
@@ -30,6 +31,7 @@ _ENVIRONMENT_VALUES = (
     "module_temp_c",
     "wind_speed_ms",
 )
+_PLANT_VALUES = ("active_power_kw", "daily_yield_kwh", "total_yield_kwh")
 
 
 class InsertOutcome(StrEnum):
@@ -71,6 +73,12 @@ class TelemetryRepository(Repository):
         return self._persist_new(
             reading, lambda: self._recover_environment(reading)
         )
+
+    def insert_plant_reading(self, reading: PlantReading) -> InsertOutcome:
+        existing = self._plant_by_identity(reading)
+        if existing is not None:
+            return _match(existing, reading, _PLANT_VALUES)
+        return self._persist_new(reading, lambda: self._recover_plant(reading))
 
     def latest_per_string(
         self,
@@ -203,6 +211,12 @@ class TelemetryRepository(Repository):
             return None
         return _match(existing, reading, _ENVIRONMENT_VALUES)
 
+    def _recover_plant(self, reading: PlantReading) -> InsertOutcome | None:
+        existing = self._plant_by_identity(reading)
+        if existing is None:
+            return None
+        return _match(existing, reading, _PLANT_VALUES)
+
     def _string_by_identity(self, reading: StringReading) -> StringReading | None:
         return self._session.scalar(
             select(StringReading).where(
@@ -244,5 +258,14 @@ class TelemetryRepository(Repository):
                 EnvironmentReading.observed_at == reading.observed_at,
                 EnvironmentReading.source_key == reading.source_key,
                 EnvironmentReading.plant_id == reading.plant_id,
+            )
+        )
+
+    def _plant_by_identity(self, reading: PlantReading) -> PlantReading | None:
+        return self._session.scalar(
+            select(PlantReading).where(
+                PlantReading.observed_at == reading.observed_at,
+                PlantReading.source_key == reading.source_key,
+                PlantReading.plant_id == reading.plant_id,
             )
         )

@@ -9,6 +9,7 @@ from app.models.application.ingestion import IngestionCycle
 from app.models.telemetry.readings import (
     EnvironmentReading,
     InverterReading,
+    PlantReading,
     StringReading,
 )
 from app.repositories.base import RepositoryError
@@ -308,6 +309,52 @@ def test_environment_replay_and_conflict(telemetry_session: Session) -> None:
     )
     assert len(stored) == 1
     assert stored[0].irradiance_w_m2 == 640.0
+    assert stored[0].ingestion_cycle_id == cycle_id
+
+
+def test_plant_replay_and_conflict(telemetry_session: Session) -> None:
+    repo = TelemetryRepository(telemetry_session)
+    plant_id = uuid.uuid4()
+    cycle_id = uuid.uuid4()
+    reading = PlantReading(
+        plant_id=plant_id,
+        observed_at=_START,
+        ingestion_cycle_id=cycle_id,
+        source_key="mock",
+        active_power_kw=83.9,
+        daily_yield_kwh=197.3,
+        total_yield_kwh=51234.6,
+    )
+
+    assert repo.insert_plant_reading(reading) == InsertOutcome.INSERTED
+    replay = PlantReading(
+        plant_id=plant_id,
+        observed_at=_START,
+        ingestion_cycle_id=uuid.uuid4(),
+        source_key="mock",
+        active_power_kw=83.9,
+        daily_yield_kwh=197.3,
+        total_yield_kwh=51234.6,
+    )
+    assert repo.insert_plant_reading(replay) == InsertOutcome.ALREADY_PRESENT
+    changed = PlantReading(
+        plant_id=plant_id,
+        observed_at=_START,
+        ingestion_cycle_id=uuid.uuid4(),
+        source_key="mock",
+        active_power_kw=1.0,
+        daily_yield_kwh=197.3,
+        total_yield_kwh=51234.6,
+    )
+    assert repo.insert_plant_reading(changed) == InsertOutcome.CONFLICT
+
+    stored = list(
+        telemetry_session.scalars(
+            select(PlantReading).where(PlantReading.plant_id == plant_id)
+        ).all()
+    )
+    assert len(stored) == 1
+    assert stored[0].active_power_kw == 83.9
     assert stored[0].ingestion_cycle_id == cycle_id
 
 

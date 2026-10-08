@@ -4,7 +4,7 @@ Each cycle uses one telemetry transaction and one application transaction.
 ``succeeded`` means no rejections and no conflicts. ``partial`` means some of
 either. ``failed`` means the fetch failed or the telemetry transaction raised;
 a failed cycle stores no readings. Unknown assets trigger one asset sync and
-one retry per cycle. Plant readings are not persisted here.
+one retry per cycle. Plant rows on the batch are persisted with the rest.
 
 ``backfill`` persists each ``fetch_history`` day batch as its own cycle.
 A day that already succeeded is skipped. Failed and partial days run again.
@@ -26,6 +26,7 @@ from app.models.application.ingestion import IngestionCycle
 from app.models.telemetry.readings import (
     EnvironmentReading,
     InverterReading,
+    PlantReading,
     StringReading,
 )
 from app.repositories.assets import AssetRepository
@@ -52,6 +53,7 @@ from app.sources.base import (
 from app.sources.dto import (
     EnvironmentReadingDTO,
     InverterReadingDTO,
+    PlantReadingDTO,
     SourceBatch,
     StringReadingDTO,
 )
@@ -91,6 +93,7 @@ class _Resolved:
     environment: list[tuple[uuid.UUID, EnvironmentReadingDTO]] = field(
         default_factory=list
     )
+    plant: list[tuple[uuid.UUID, PlantReadingDTO]] = field(default_factory=list)
     rejections: Counter[str] = field(default_factory=Counter)
 
 
@@ -187,7 +190,12 @@ class IngestionService:
                     f"fetch failed: {type(error).__name__}",
                 )
 
-        received = len(batch.strings) + len(batch.inverters) + len(batch.environment)
+        received = (
+            len(batch.strings)
+            + len(batch.inverters)
+            + len(batch.environment)
+            + len(batch.plant)
+        )
         resolved = self._resolve(batch)
         if resolved.rejections[RejectionReason.UNKNOWN_ASSET]:
             self._sync_assets()
@@ -259,6 +267,17 @@ class IngestionService:
                 resolved.rejections[RejectionReason.UNKNOWN_ASSET] += 1
                 continue
             resolved.environment.append((plant_id, row))
+
+        plant_reading_ids = self._ids(
+            {row.source_asset_id for row in batch.plant},
+            lambda source_id: self._assets.get_plant_by_source(source_key, source_id),
+        )
+        for row in batch.plant:
+            plant_id = plant_reading_ids.get(row.source_asset_id)
+            if plant_id is None:
+                resolved.rejections[RejectionReason.UNKNOWN_ASSET] += 1
+                continue
+            resolved.plant.append((plant_id, row))
 
         return resolved
 
@@ -337,6 +356,22 @@ class IngestionService:
             )
             stored += self._count(
                 outcome, cycle_id, row.plant_source_asset_id, row.observed_at, resolved
+            )
+
+        for plant_id, row in resolved.plant:
+            outcome = self._telemetry.insert_plant_reading(
+                PlantReading(
+                    plant_id=plant_id,
+                    observed_at=row.observed_at,
+                    ingestion_cycle_id=cycle_id,
+                    source_key=source_key,
+                    active_power_kw=row.active_power_kw,
+                    daily_yield_kwh=row.daily_yield_kwh,
+                    total_yield_kwh=row.total_yield_kwh,
+                )
+            )
+            stored += self._count(
+                outcome, cycle_id, row.source_asset_id, row.observed_at, resolved
             )
         return stored
 

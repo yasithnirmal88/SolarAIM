@@ -14,7 +14,12 @@ from app.core.config import get_settings
 from app.database.base import TelemetryBase
 from app.database.telemetry import get_telemetry_engine
 
-TELEMETRY_TABLES = {"string_readings", "inverter_readings", "environment_readings"}
+TELEMETRY_TABLES = {
+    "string_readings",
+    "inverter_readings",
+    "environment_readings",
+    "plant_readings",
+}
 
 
 @pytest.fixture
@@ -99,6 +104,12 @@ def test_identity_and_query_indexes(engine: Engine) -> None:
     )
     assert latest_environment["column_names"] == ["plant_id", "observed_at"]
     assert latest_environment["column_sorting"] == {"observed_at": ("desc",)}
+
+    assert inspector.get_pk_constraint("plant_readings")["constrained_columns"] == [
+        "observed_at",
+        "source_key",
+        "plant_id",
+    ]
 
 
 def test_upgrade_fails_clearly_without_timescaledb(

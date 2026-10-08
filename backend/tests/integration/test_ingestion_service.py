@@ -1,3 +1,4 @@
+import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime
 
@@ -5,16 +6,18 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.cli.catalog import PLANT_CODE, stable_id
 from app.core.config import get_settings
 from app.database.telemetry import get_telemetry_session_factory
 from app.models.application.ingestion import IngestionCycle
 from app.models.telemetry.readings import (
     EnvironmentReading,
     InverterReading,
+    PlantReading,
     StringReading,
 )
 from app.repositories.base import RepositoryError
-from app.repositories.telemetry import TelemetryRepository
+from app.repositories.telemetry import InsertOutcome, TelemetryRepository
 from app.services.assets.service import AssetSyncService
 from app.services.ingestion.service import IngestionCycleResult, IngestionService
 from app.sources.base import SourceUnavailableError
@@ -23,8 +26,8 @@ from app.sources.fake import FakeSourceClient
 
 _WINDOW_START = datetime(2026, 9, 28, 7, 30, tzinfo=UTC)
 _PV1 = "BN2531044120:PV1"
-# 6 string, 2 inverter, and 2 environment rows fall in the 07:30 window.
-_RECEIVED = 10
+# 6 string, 2 inverter, 2 environment, and 2 plant rows fall in the window.
+_RECEIVED = 12
 
 
 class _EditedSource(FakeSourceClient):
@@ -105,7 +108,7 @@ def _telemetry_rows(session: Session) -> int:
     session.expire_all()
     return sum(
         int(session.scalar(select(func.count()).select_from(model)) or 0)
-        for model in (StringReading, InverterReading, EnvironmentReading)
+        for model in (StringReading, InverterReading, EnvironmentReading, PlantReading)
     )
 
 
@@ -119,15 +122,15 @@ def test_clean_window_succeeds_and_replay_is_already_present(
 
     assert result.status == "succeeded"
     assert result.window_end == datetime(2026, 9, 28, 7, 40, tzinfo=UTC)
-    assert (result.readings_received, result.readings_stored) == (_RECEIVED, 10)
+    assert (result.readings_received, result.readings_stored) == (_RECEIVED, _RECEIVED)
     assert result.readings_rejected == 0
     assert result.error_summary is None
     cycle = _stored_cycle(application, result)
     assert cycle.status == "succeeded"
     assert cycle.source_key == "fake"
     assert cycle.finished_at is not None
-    assert cycle.readings_stored == 10
-    assert _telemetry_rows(telemetry) == 10
+    assert cycle.readings_stored == _RECEIVED
+    assert _telemetry_rows(telemetry) == _RECEIVED
     inverters = telemetry.scalars(select(InverterReading)).all()
     assert {row.status_norm for row in inverters} == {"producing"}
     assert {row.ingestion_cycle_id for row in inverters} == {result.cycle_id}
@@ -136,7 +139,7 @@ def test_clean_window_succeeds_and_replay_is_already_present(
 
     assert replay.status == "succeeded"
     assert (replay.readings_stored, replay.readings_rejected) == (0, 0)
-    assert _telemetry_rows(telemetry) == 10
+    assert _telemetry_rows(telemetry) == _RECEIVED
 
 
 def test_rejected_row_makes_the_cycle_partial(
@@ -149,11 +152,11 @@ def test_rejected_row_makes_the_cycle_partial(
 
     assert result.status == "partial"
     assert result.readings_received == _RECEIVED
-    assert (result.readings_stored, result.readings_rejected) == (9, 1)
+    assert (result.readings_stored, result.readings_rejected) == (_RECEIVED - 1, 1)
     assert result.error_summary == "out_of_range=1"
     assert "99" not in result.error_summary
     assert _stored_cycle(application, result).status == "partial"
-    assert _telemetry_rows(telemetry) == 9
+    assert _telemetry_rows(telemetry) == _RECEIVED - 1
 
 
 def test_fetch_error_fails_the_cycle_with_zero_readings(
@@ -211,7 +214,7 @@ def test_changed_values_for_a_stored_reading_are_a_conflict(
     assert (result.readings_stored, result.readings_rejected) == (0, 1)
     assert result.error_summary == "conflict=1"
     assert _stored_cycle(application, result).readings_rejected == 1
-    assert _telemetry_rows(telemetry) == 10
+    assert _telemetry_rows(telemetry) == _RECEIVED
     pv1 = telemetry.scalars(
         select(StringReading).where(StringReading.observed_at == _WINDOW_START)
     ).all()
@@ -234,7 +237,54 @@ def test_unknown_assets_trigger_exactly_one_sync_and_one_retry(
     assert source.asset_fetches == 1
     assert result.status == "partial"
     assert result.readings_received == _RECEIVED + 1
-    assert (result.readings_stored, result.readings_rejected) == (10, 1)
+    assert (result.readings_stored, result.readings_rejected) == (_RECEIVED, 1)
     assert result.error_summary == "unknown_asset=1"
     assert _stored_cycle(application, result).status == "partial"
-    assert _telemetry_rows(telemetry) == 10
+    assert _telemetry_rows(telemetry) == _RECEIVED
+
+
+def test_fake_batch_stores_plant_reading_and_replay_is_already_present(
+    sessions: tuple[Session, Session],
+) -> None:
+    _synced(sessions)
+    _, telemetry = sessions
+
+    result = _run(sessions, FakeSourceClient())
+
+    stored = list(
+        telemetry.scalars(
+            select(PlantReading).order_by(PlantReading.observed_at)
+        ).all()
+    )
+    assert [
+        (
+            row.observed_at,
+            row.active_power_kw,
+            row.daily_yield_kwh,
+            row.total_yield_kwh,
+        )
+        for row in stored
+    ] == [
+        (_WINDOW_START, 83.9, 197.3, 51234.6),
+        (datetime(2026, 9, 28, 7, 35, tzinfo=UTC), 84.5, 204.3, 51241.6),
+    ]
+    assert stored[0].plant_id == stable_id(PLANT_CODE)
+    assert stored[0].source_key == "fake"
+    assert {row.ingestion_cycle_id for row in stored} == {result.cycle_id}
+
+    first = stored[0]
+    replay = PlantReading(
+        plant_id=first.plant_id,
+        observed_at=first.observed_at,
+        ingestion_cycle_id=uuid.uuid4(),
+        source_key=first.source_key,
+        active_power_kw=first.active_power_kw,
+        daily_yield_kwh=first.daily_yield_kwh,
+        total_yield_kwh=first.total_yield_kwh,
+    )
+    assert (
+        TelemetryRepository(telemetry).insert_plant_reading(replay)
+        == InsertOutcome.ALREADY_PRESENT
+    )
+    telemetry.expire_all()
+    assert telemetry.scalar(select(func.count()).select_from(PlantReading)) == 2

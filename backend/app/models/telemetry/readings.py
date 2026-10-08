@@ -99,3 +99,18 @@ Index(
     EnvironmentReading.plant_id,
     EnvironmentReading.observed_at.desc(),
 )
+
+
+class PlantReading(TelemetryBase):
+    __tablename__ = "plant_readings"
+    __table_args__ = (
+        PrimaryKeyConstraint("observed_at", "source_key", "plant_id"),
+    )
+
+    plant_id: Mapped[uuid.UUID]
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ingestion_cycle_id: Mapped[uuid.UUID]
+    source_key: Mapped[str] = mapped_column(String(64))
+    active_power_kw: Mapped[float | None] = mapped_column(Double)
+    daily_yield_kwh: Mapped[float | None] = mapped_column(Double)
+    total_yield_kwh: Mapped[float | None] = mapped_column(Double)

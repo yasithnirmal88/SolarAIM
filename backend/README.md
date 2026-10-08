@@ -54,7 +54,7 @@ uv run alembic -c alembic.app.ini upgrade head
 uv run alembic -c alembic.telemetry.ini upgrade head
 ```
 
-The telemetry migration checks that the `timescaledb` extension is installed, then turns `string_readings`, `inverter_readings`, and `environment_readings` into hypertables on `observed_at`. On a database without the extension it raises `RuntimeError` and names the database.
+The telemetry migration checks that the `timescaledb` extension is installed, then turns `string_readings`, `inverter_readings`, and `environment_readings` into hypertables on `observed_at`. On a database without the extension it raises `RuntimeError` and names the database. Revision `0002` adds `plant_readings` as a hypertable on `observed_at`.
 
 ## Seed
 
@@ -125,6 +125,7 @@ These rules are final. Telemetry rows store asset and cycle ids as UUIDs and do 
 | `string_readings` | Unique `(observed_at, source_key, string_id)`. Unique `(observed_at, source_key, source_record_id)` where `source_record_id` is not null. |
 | `inverter_readings` | Primary key `(observed_at, source_key, inverter_id)`. |
 | `environment_readings` | Primary key `(observed_at, source_key, plant_id)`. |
+| `plant_readings` | Primary key `(observed_at, source_key, plant_id)`. |
 
 `TelemetryRepository` insert returns one outcome per row:
 
@@ -135,6 +136,8 @@ These rules are final. Telemetry rows store asset and cycle ids as UUIDs and do 
 ## Handoff
 
 Phase 2 and Phase 3 can rely on the asset codes, the `uuid5` rule, and the telemetry identity rules above.
+
+`plant_readings` is stored. The Phase 7 overview tile needs current plant power, so SmartLogger rows are persisted. The table is a hypertable on `observed_at` with no foreign key into the application database. Insert outcomes match the other telemetry tables.
 
 `SOURCE_ADAPTER` and `SOURCE_BASE_URL` are present on settings. No application module reads them.
 

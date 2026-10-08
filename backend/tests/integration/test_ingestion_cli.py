@@ -51,8 +51,9 @@ def test_three_day_backfill_creates_cycles_and_rerun_skips(
         (cycle.window_start, cycle.window_end, cycle.status, cycle.source_key)
         for cycle in cycles
     ] == [(start, end, "succeeded", "fake") for start, end in _WINDOWS]
-    # Local 26 Sep is empty. Local 27 Sep has 5 readings; local 28 Sep has 10.
-    assert [cycle.readings_stored for cycle in cycles] == [0, 5, 10]
+    # Local 26 Sep is empty. Local 27 Sep has 5 readings. Local 28 Sep has
+    # 12: the earlier 10 plus 2 SmartLogger plant rows.
+    assert [cycle.readings_stored for cycle in cycles] == [0, 5, 12]
     first_ids = [cycle.id for cycle in cycles]
 
     code = main(["backfill", "--days", "3"])
@@ -134,7 +135,7 @@ def test_sync_assets_is_idempotent_and_run_cycle_uses_ten_minutes(
     assert cycle.status == "succeeded"
     assert cycle.window_start == datetime(2026, 9, 28, 7, 30, tzinfo=UTC)
     assert cycle.window_end == datetime(2026, 9, 28, 7, 40, tzinfo=UTC)
-    assert cycle.readings_stored == 10
+    assert cycle.readings_stored == 12
 
 
 def _existing(window: tuple[datetime, datetime], status: str) -> IngestionCycle:
