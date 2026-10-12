@@ -1,6 +1,8 @@
 import uuid
+from collections.abc import Sequence
+from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 
 from app.models.application.alert import Alert
 from app.repositories.base import Repository
@@ -24,3 +26,26 @@ class AlertRepository(Repository):
                 Alert.status.in_(_ACTIVE_STATUSES),
             )
         )
+
+    def exclusion_intervals(
+        self, string_ids: Sequence[uuid.UUID], start: datetime, end: datetime
+    ) -> list[tuple[uuid.UUID, datetime, datetime | None]]:
+        """``[first_detected_at, until)`` per alert overlapping ``[start, end]``.
+
+        ``until`` is the earlier of ``resolved_at`` and ``recovered_at``, or
+        ``None`` when both are null. Status is not considered.
+        """
+        if not string_ids:
+            return []
+        # PostgreSQL LEAST ignores nulls.
+        until = func.least(Alert.resolved_at, Alert.recovered_at)
+        statement = (
+            select(Alert.string_id, Alert.first_detected_at, until)
+            .where(
+                Alert.string_id.in_(tuple(string_ids)),
+                Alert.first_detected_at <= end,
+                or_(until.is_(None), until > start),
+            )
+            .order_by(Alert.string_id, Alert.first_detected_at)
+        )
+        return [tuple(row) for row in self._session.execute(statement)]

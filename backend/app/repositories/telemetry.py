@@ -2,9 +2,21 @@ import uuid
 from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 from enum import StrEnum
+from typing import NamedTuple
 
-from sqlalchemy import func, select
-from sqlalchemy.dialects.postgresql import distinct_on
+from sqlalchemy import (
+    DateTime,
+    Exists,
+    Uuid,
+    cast,
+    column,
+    exists,
+    func,
+    or_,
+    select,
+    true,
+)
+from sqlalchemy.dialects.postgresql import ARRAY, distinct_on
 from sqlalchemy.exc import IntegrityError
 
 from app.models.telemetry.readings import (
@@ -38,6 +50,13 @@ class InsertOutcome(StrEnum):
     INSERTED = "inserted"
     ALREADY_PRESENT = "already_present"
     CONFLICT = "conflict"
+
+
+class BaselineSample(NamedTuple):
+    string_id: uuid.UUID
+    observed_at: datetime
+    current_a: float
+    irradiance_w_m2: float
 
 
 def _match(
@@ -170,6 +189,114 @@ class TelemetryRepository(Repository):
             .limit(1)
         )
         return self._session.scalar(statement)
+
+    def baseline_samples(
+        self,
+        string_inverters: Sequence[tuple[uuid.UUID, uuid.UUID]],
+        *,
+        plant_id: uuid.UUID,
+        start: datetime,
+        end: datetime,
+        min_irradiance: float,
+        env_tolerance: timedelta,
+        inverter_status: str,
+        exclusions: Sequence[tuple[uuid.UUID, datetime, datetime | None]] = (),
+    ) -> list[BaselineSample]:
+        """String readings in ``[start, end]`` that may feed a baseline.
+
+        Strings and exclusion intervals come from the application store, so
+        they arrive as arrays rather than through a cross-database join.
+        """
+        if not string_inverters:
+            return []
+        pairs = (
+            func.unnest(
+                cast([pair[0] for pair in string_inverters], ARRAY(Uuid)),
+                cast([pair[1] for pair in string_inverters], ARRAY(Uuid)),
+            )
+            .table_valued(column("string_id", Uuid), column("inverter_id", Uuid))
+            .render_derived(name="pairs")
+        )
+        distance = func.abs(
+            func.extract("epoch", EnvironmentReading.observed_at)
+            - func.extract("epoch", StringReading.observed_at)
+        )
+        environment = (
+            select(EnvironmentReading.irradiance_w_m2)
+            .where(
+                EnvironmentReading.plant_id == plant_id,
+                EnvironmentReading.irradiance_w_m2.is_not(None),
+                EnvironmentReading.observed_at
+                >= StringReading.observed_at - env_tolerance,
+                EnvironmentReading.observed_at
+                <= StringReading.observed_at + env_tolerance,
+            )
+            .order_by(
+                distance,
+                EnvironmentReading.observed_at,
+                EnvironmentReading.source_key,
+            )
+            .limit(1)
+            .lateral("environment")
+        )
+        inverter_in_status = exists().where(
+            InverterReading.inverter_id == pairs.c.inverter_id,
+            InverterReading.observed_at == StringReading.observed_at,
+            InverterReading.status_norm == inverter_status,
+        )
+        statement = (
+            select(
+                StringReading.string_id,
+                StringReading.observed_at,
+                StringReading.current_a,
+                environment.c.irradiance_w_m2,
+            )
+            .join_from(
+                StringReading, pairs, pairs.c.string_id == StringReading.string_id
+            )
+            .join(environment, true())
+            .where(
+                StringReading.observed_at >= start,
+                StringReading.observed_at <= end,
+                environment.c.irradiance_w_m2 >= min_irradiance,
+                inverter_in_status,
+            )
+            .order_by(StringReading.string_id, StringReading.observed_at)
+        )
+        if exclusions:
+            statement = statement.where(~self._excluded(exclusions))
+        return [BaselineSample(*row) for row in self._session.execute(statement)]
+
+    @staticmethod
+    def _excluded(
+        exclusions: Sequence[tuple[uuid.UUID, datetime, datetime | None]],
+    ) -> Exists:
+        moment = DateTime(timezone=True)
+        intervals = (
+            func.unnest(
+                cast([row[0] for row in exclusions], ARRAY(Uuid)),
+                cast([row[1] for row in exclusions], ARRAY(moment)),
+                cast([row[2] for row in exclusions], ARRAY(moment)),
+            )
+            .table_valued(
+                column("string_id", Uuid),
+                column("excluded_from", moment),
+                column("excluded_until", moment),
+            )
+            .render_derived(name="excluded")
+        )
+        return (
+            exists()
+            .select_from(intervals)
+            .where(
+                intervals.c.string_id == StringReading.string_id,
+                intervals.c.excluded_from <= StringReading.observed_at,
+                or_(
+                    intervals.c.excluded_until.is_(None),
+                    StringReading.observed_at < intervals.c.excluded_until,
+                ),
+            )
+        )
 
     def _persist_new(
         self,
