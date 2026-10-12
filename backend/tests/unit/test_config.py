@@ -31,6 +31,11 @@ def test_valid_settings_use_provisional_defaults(
         "MAX_STRING_CURRENT_A",
         "MAX_STRING_VOLTAGE_V",
         "ENVIRONMENT_MATCH_TOLERANCE_MINUTES",
+        "BASELINE_IRRADIANCE_BUCKET_W_M2",
+        "BASELINE_MIN_SAMPLES",
+        "BASELINE_MIN_IRRADIANCE_W_M2",
+        "BASELINE_WINDOW_DAYS",
+        "BASELINE_REBUILD_HOUR_LOCAL",
         "JWT_ALGORITHM",
         "JWT_EXPIRES_MINUTES",
         "SCHEDULER_ENABLED",
@@ -48,6 +53,11 @@ def test_valid_settings_use_provisional_defaults(
     assert settings.max_string_current_a == 30
     assert settings.max_string_voltage_v == 1500
     assert settings.environment_match_tolerance_minutes == 10
+    assert settings.baseline_irradiance_bucket_w_m2 == 100
+    assert settings.baseline_min_samples == 12
+    assert settings.baseline_min_irradiance_w_m2 == 50
+    assert settings.baseline_window_days == 60
+    assert settings.baseline_rebuild_hour_local == 2
     assert settings.jwt_algorithm == "HS256"
     assert settings.jwt_expires_minutes == 720
     assert settings.scheduler_enabled is False
@@ -88,6 +98,13 @@ def test_missing_required_values_fail(monkeypatch: pytest.MonkeyPatch) -> None:
         ("max_string_voltage_v", 0),
         ("max_string_voltage_v", -1),
         ("environment_match_tolerance_minutes", -1),
+        ("baseline_irradiance_bucket_w_m2", 0),
+        ("baseline_irradiance_bucket_w_m2", -1),
+        ("baseline_min_samples", 0),
+        ("baseline_min_irradiance_w_m2", -1),
+        ("baseline_window_days", 0),
+        ("baseline_rebuild_hour_local", -1),
+        ("baseline_rebuild_hour_local", 24),
         ("jwt_secret", "   "),
         ("jwt_algorithm", "none"),
         ("jwt_algorithm", ""),

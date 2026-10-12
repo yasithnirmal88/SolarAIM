@@ -53,6 +53,16 @@ class Settings(BaseSettings):
     max_string_voltage_v: float = Field(default=1500, gt=0)
     # Provisional: nearest environment reading must fall within this many minutes.
     environment_match_tolerance_minutes: int = Field(default=10, ge=0)
+    # Provisional: irradiance bucket width, in W/m2.
+    baseline_irradiance_bucket_w_m2: int = Field(default=100, gt=0)
+    # Provisional: minimum samples before a baseline cell is used.
+    baseline_min_samples: int = Field(default=12, ge=1)
+    # Provisional: ignore samples below this irradiance, in W/m2.
+    baseline_min_irradiance_w_m2: float = Field(default=50, ge=0)
+    # Provisional: trailing days of telemetry included in a baseline rebuild.
+    baseline_window_days: int = Field(default=60, ge=1)
+    # Provisional: local hour (0-23) for the nightly baseline rebuild.
+    baseline_rebuild_hour_local: int = Field(default=2, ge=0, le=23)
     jwt_secret: SecretStr
     jwt_algorithm: str = _PROVISIONAL_JWT_ALGORITHM
     jwt_expires_minutes: int = Field(default=_PROVISIONAL_JWT_EXPIRES_MINUTES, ge=1)
