@@ -61,3 +61,12 @@ class BaselineRepository(Repository):
                 BaselineProfile.effective.is_(True),
             )
         )
+
+    def list_effective(self, string_ids: Sequence[uuid.UUID]) -> list[BaselineProfile]:
+        if not string_ids:
+            return []
+        statement = select(BaselineProfile).where(
+            BaselineProfile.string_id.in_(tuple(string_ids)),
+            BaselineProfile.effective.is_(True),
+        )
+        return list(self._session.scalars(statement).all())
