@@ -92,7 +92,7 @@ def test_baseline_cell_version_is_unique(application_session: Session) -> None:
         repo.add(_profile(solar_string.id, version=1))
 
     repo.add(_profile(solar_string.id, version=2))
-    assert repo.latest_version() == 2
+    assert repo.latest_version([solar_string.id]) == 2
 
 
 def test_baseline_lookup_uses_only_the_effective_version(
@@ -100,17 +100,17 @@ def test_baseline_lookup_uses_only_the_effective_version(
 ) -> None:
     solar_string = _string(application_session)
     repo = BaselineRepository(application_session)
-    assert repo.latest_version() == 0
+    assert repo.latest_version([solar_string.id]) == 0
     older = repo.add(_profile(solar_string.id, version=1))
     newer = repo.add(_profile(solar_string.id, version=2))
     cell = (solar_string.id, 600, 11, 9)
 
     assert repo.get_effective_cell(*cell) is None
 
-    repo.set_effective_version(1)
+    repo.set_effective_version(1, [solar_string.id])
     assert repo.get_effective_cell(*cell) is older
 
-    repo.set_effective_version(2)
+    repo.set_effective_version(2, [solar_string.id])
     application_session.refresh(older)
     assert repo.get_effective_cell(*cell) is newer
     assert older.effective is False

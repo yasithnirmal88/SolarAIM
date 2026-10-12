@@ -1,6 +1,7 @@
 import uuid
+from collections.abc import Sequence
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 
 from app.models.application.baseline import BaselineProfile
 from app.repositories.base import Repository
@@ -11,14 +12,35 @@ class BaselineRepository(Repository):
         self._persist(profile)
         return profile
 
-    def latest_version(self) -> int:
-        latest = self._session.scalar(select(func.max(BaselineProfile.version)))
+    def add_many(self, profiles: Sequence[BaselineProfile]) -> None:
+        self._session.add_all(profiles)
+        self._session.flush()
+
+    def latest_version(self, string_ids: Sequence[uuid.UUID]) -> int:
+        latest = self._session.scalar(
+            select(func.max(BaselineProfile.version)).where(
+                BaselineProfile.string_id.in_(tuple(string_ids))
+            )
+        )
         return latest or 0
 
-    def set_effective_version(self, version: int) -> None:
+    def set_effective_version(
+        self, version: int, string_ids: Sequence[uuid.UUID]
+    ) -> None:
         self._session.execute(
-            update(BaselineProfile).values(
-                effective=BaselineProfile.version == version
+            update(BaselineProfile)
+            .where(BaselineProfile.string_id.in_(tuple(string_ids)))
+            .values(effective=BaselineProfile.version == version)
+        )
+        self._session.flush()
+
+    def delete_versions_before(
+        self, version: int, string_ids: Sequence[uuid.UUID]
+    ) -> None:
+        self._session.execute(
+            delete(BaselineProfile).where(
+                BaselineProfile.string_id.in_(tuple(string_ids)),
+                BaselineProfile.version < version,
             )
         )
         self._session.flush()

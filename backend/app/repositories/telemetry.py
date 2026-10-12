@@ -122,6 +122,17 @@ class TelemetryRepository(Repository):
         )
         return list(self._session.scalars(statement).all())
 
+    def latest_string_observed_at(
+        self, string_ids: Sequence[uuid.UUID]
+    ) -> datetime | None:
+        if not string_ids:
+            return None
+        return self._session.scalar(
+            select(func.max(StringReading.observed_at)).where(
+                StringReading.string_id.in_(tuple(string_ids))
+            )
+        )
+
     def string_readings_in_range(
         self, string_id: uuid.UUID, start: datetime, end: datetime
     ) -> list[StringReading]:
