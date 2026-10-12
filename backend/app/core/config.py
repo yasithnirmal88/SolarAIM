@@ -53,9 +53,9 @@ class Settings(BaseSettings):
     max_string_voltage_v: float = Field(default=1500, gt=0)
     # Provisional: nearest environment reading must fall within this many minutes.
     environment_match_tolerance_minutes: int = Field(default=10, ge=0)
-    # Provisional: irradiance bucket width, in W/m2.
+    # Irradiance bucket width, in W/m2.
     baseline_irradiance_bucket_w_m2: int = Field(default=100, gt=0)
-    # Provisional: minimum samples before a baseline cell is used.
+    # Minimum samples before a baseline cell is used.
     baseline_min_samples: int = Field(default=12, ge=1)
     # Provisional: ignore samples below this irradiance, in W/m2.
     baseline_min_irradiance_w_m2: float = Field(default=50, ge=0)
