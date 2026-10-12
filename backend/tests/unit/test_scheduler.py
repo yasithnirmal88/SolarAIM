@@ -2,6 +2,7 @@ import asyncio
 from datetime import UTC, datetime, timedelta, timezone
 
 import httpx
+import pytest
 
 from app.main import create_app
 from app.scheduler.jobs import run_ingestion_tick
@@ -45,7 +46,12 @@ def test_caught_up_source_has_no_due_window() -> None:
     assert due_window_starts(boundary, 10, boundary) == []
 
 
-def test_ingestion_job_is_registered_when_enabled() -> None:
+def test_ingestion_job_is_registered_when_enabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # No plants, so the nightly job is not registered. Plant jobs are covered
+    # by the integration test, and this unit test must not open a database.
+    monkeypatch.setattr("app.scheduler.runner._plant_schedules", lambda: [])
     settings = _settings(
         scheduler_enabled=True,
         source_adapter="fake",

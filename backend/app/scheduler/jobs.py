@@ -1,6 +1,12 @@
-"""Ingestion tick. Wakes on the wall clock; chooses windows from source time."""
+"""Scheduler jobs.
+
+Ingestion wakes on the wall clock and chooses windows from source time.
+The baseline rebuild runs at the plant's local hour; its data window comes
+from stored readings, not the clock.
+"""
 
 import logging
+import uuid
 from datetime import datetime
 
 from app.core.config import Settings
@@ -8,6 +14,7 @@ from app.database.application import get_application_session_factory
 from app.database.telemetry import get_telemetry_session_factory
 from app.repositories.ingestion_cycles import IngestionCycleRepository
 from app.scheduler.windows import due_window_starts
+from app.services.baseline.builder import BaselineBuilder
 from app.services.ingestion.service import IngestionService
 from app.sources.base import (
     ExternalSourceClient,
@@ -65,3 +72,18 @@ def _source_time(source: ExternalSourceClient) -> datetime | None:
         logger.warning("ingestion tick skipped: source time unavailable")
         return None
     return health.source_time
+
+
+def run_baseline_rebuild(settings: Settings, plant_id: uuid.UUID) -> None:
+    """Rebuild one plant's baseline from stored telemetry."""
+    application_factory = get_application_session_factory()
+    telemetry_factory = get_telemetry_session_factory()
+    with application_factory() as application, telemetry_factory() as telemetry:
+        report = BaselineBuilder(application, telemetry, settings).rebuild(plant_id)
+    logger.info(
+        "baseline rebuild plant_id=%s version=%s samples_used=%s cells_written=%s",
+        plant_id,
+        report.version,
+        report.samples_used,
+        report.cells_written,
+    )

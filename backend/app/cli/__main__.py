@@ -5,6 +5,7 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 
+from app.cli.baselines import run_rebuild_baselines
 from app.cli.ingest import run_backfill, run_cycle_command, run_sync_assets
 from app.cli.seed import SeedError, SeedSummary, seed_demo
 from app.database.application import get_application_session_factory
@@ -12,10 +13,11 @@ from app.database.application import get_application_session_factory
 _ALEMBIC_CONFIGS = ("alembic.app.ini", "alembic.telemetry.ini")
 _BACKEND_DIR = Path(__file__).resolve().parents[2]
 _USAGE = """\
-usage: python -m app.cli {migrate,seed,sync-assets,run-cycle,backfill}
+usage: python -m app.cli {migrate,seed,sync-assets,run-cycle,backfill,rebuild-baselines}
        python -m app.cli run-cycle --window-start <ISO-8601>
        python -m app.cli backfill --days N
-       python -m app.cli backfill --from <ISO-8601> --to <ISO-8601>"""
+       python -m app.cli backfill --from <ISO-8601> --to <ISO-8601>
+       python -m app.cli rebuild-baselines [--window-days N]"""
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -33,6 +35,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_cycle_command(args[1:])
     if args[0] == "backfill":
         return run_backfill(args[1:])
+    if args[0] == "rebuild-baselines":
+        return run_rebuild_baselines(args[1:])
     print(f"unknown command: {args[0]}", file=sys.stderr)
     return 2
 
