@@ -1,0 +1,70 @@
+Recorded 2026-10-09 from backend/, mock at http://127.0.0.1:8001,
+REPORTS_DIR=..\docs\knowledge\fusion_solar_reports, clock paused at
+2026-09-28T00:10:00+05:30. Command:
+
+    uv run python -m app.cli backfill --from 2026-08-27 --to 2026-09-28
+
+Windows are UTC. Local midnight in Asia/Colombo is 18:30 UTC on the previous
+calendar date. The range is half-open, so the last stored day is 2026-09-27
+local and the looped copy of 2026-09-28 never enters the store.
+
+Exit 0. 32 day cycles: 10 succeeded, 22 partial. A partial day stored almost
+every reading and rejected the rest. The console scrollback dropped the lines
+for local days 2026-09-12, 2026-09-13, and 2026-09-22 through 2026-09-26, and
+garbled 2026-09-14 and 2026-09-27. Those lines below are rebuilt from
+ingestion_cycles, which stores the same counts the CLI printed. skipped is
+false for every day.
+
+window_start=2026-08-26T18:30:00+00:00 window_end=2026-08-27T18:30:00+00:00 skipped=false status=partial readings_received=49963 readings_stored=49940 readings_rejected=23
+window_start=2026-08-27T18:30:00+00:00 window_end=2026-08-28T18:30:00+00:00 skipped=false status=partial readings_received=49731 readings_stored=49726 readings_rejected=5
+window_start=2026-08-28T18:30:00+00:00 window_end=2026-08-29T18:30:00+00:00 skipped=false status=partial readings_received=47258 readings_stored=47256 readings_rejected=2
+window_start=2026-08-29T18:30:00+00:00 window_end=2026-08-30T18:30:00+00:00 skipped=false status=partial readings_received=50128 readings_stored=50127 readings_rejected=1
+window_start=2026-08-30T18:30:00+00:00 window_end=2026-08-31T18:30:00+00:00 skipped=false status=partial readings_received=50021 readings_stored=49571 readings_rejected=450
+window_start=2026-08-31T18:30:00+00:00 window_end=2026-09-01T18:30:00+00:00 skipped=false status=partial readings_received=49697 readings_stored=49687 readings_rejected=10
+window_start=2026-09-01T18:30:00+00:00 window_end=2026-09-02T18:30:00+00:00 skipped=false status=partial readings_received=49811 readings_stored=49809 readings_rejected=2
+window_start=2026-09-02T18:30:00+00:00 window_end=2026-09-03T18:30:00+00:00 skipped=false status=succeeded readings_received=49869 readings_stored=49869 readings_rejected=0
+window_start=2026-09-03T18:30:00+00:00 window_end=2026-09-04T18:30:00+00:00 skipped=false status=succeeded readings_received=50390 readings_stored=50390 readings_rejected=0
+window_start=2026-09-04T18:30:00+00:00 window_end=2026-09-05T18:30:00+00:00 skipped=false status=partial readings_received=46318 readings_stored=46316 readings_rejected=2
+window_start=2026-09-05T18:30:00+00:00 window_end=2026-09-06T18:30:00+00:00 skipped=false status=partial readings_received=56336 readings_stored=55203 readings_rejected=1133
+window_start=2026-09-06T18:30:00+00:00 window_end=2026-09-07T18:30:00+00:00 skipped=false status=succeeded readings_received=50340 readings_stored=50340 readings_rejected=0
+window_start=2026-09-07T18:30:00+00:00 window_end=2026-09-08T18:30:00+00:00 skipped=false status=partial readings_received=50252 readings_stored=50076 readings_rejected=176
+window_start=2026-09-08T18:30:00+00:00 window_end=2026-09-09T18:30:00+00:00 skipped=false status=succeeded readings_received=49847 readings_stored=49847 readings_rejected=0
+window_start=2026-09-09T18:30:00+00:00 window_end=2026-09-10T18:30:00+00:00 skipped=false status=partial readings_received=49934 readings_stored=49873 readings_rejected=61
+window_start=2026-09-10T18:30:00+00:00 window_end=2026-09-11T18:30:00+00:00 skipped=false status=succeeded readings_received=51876 readings_stored=51876 readings_rejected=0
+window_start=2026-09-11T18:30:00+00:00 window_end=2026-09-12T18:30:00+00:00 skipped=false status=succeeded readings_received=59144 readings_stored=59144 readings_rejected=0
+window_start=2026-09-12T18:30:00+00:00 window_end=2026-09-13T18:30:00+00:00 skipped=false status=succeeded readings_received=49089 readings_stored=49089 readings_rejected=0
+window_start=2026-09-13T18:30:00+00:00 window_end=2026-09-14T18:30:00+00:00 skipped=false status=partial readings_received=48918 readings_stored=48909 readings_rejected=9
+window_start=2026-09-14T18:30:00+00:00 window_end=2026-09-15T18:30:00+00:00 skipped=false status=partial readings_received=49092 readings_stored=49090 readings_rejected=2
+window_start=2026-09-15T18:30:00+00:00 window_end=2026-09-16T18:30:00+00:00 skipped=false status=partial readings_received=49383 readings_stored=49381 readings_rejected=2
+window_start=2026-09-16T18:30:00+00:00 window_end=2026-09-17T18:30:00+00:00 skipped=false status=partial readings_received=49730 readings_stored=49726 readings_rejected=4
+window_start=2026-09-17T18:30:00+00:00 window_end=2026-09-18T18:30:00+00:00 skipped=false status=succeeded readings_received=49760 readings_stored=49760 readings_rejected=0
+window_start=2026-09-18T18:30:00+00:00 window_end=2026-09-19T18:30:00+00:00 skipped=false status=partial readings_received=44602 readings_stored=44582 readings_rejected=20
+window_start=2026-09-19T18:30:00+00:00 window_end=2026-09-20T18:30:00+00:00 skipped=false status=partial readings_received=43987 readings_stored=43958 readings_rejected=29
+window_start=2026-09-20T18:30:00+00:00 window_end=2026-09-21T18:30:00+00:00 skipped=false status=partial readings_received=49401 readings_stored=49400 readings_rejected=1
+window_start=2026-09-21T18:30:00+00:00 window_end=2026-09-22T18:30:00+00:00 skipped=false status=succeeded readings_received=49627 readings_stored=49627 readings_rejected=0
+window_start=2026-09-22T18:30:00+00:00 window_end=2026-09-23T18:30:00+00:00 skipped=false status=succeeded readings_received=49267 readings_stored=49267 readings_rejected=0
+window_start=2026-09-23T18:30:00+00:00 window_end=2026-09-24T18:30:00+00:00 skipped=false status=partial readings_received=48526 readings_stored=48525 readings_rejected=1
+window_start=2026-09-24T18:30:00+00:00 window_end=2026-09-25T18:30:00+00:00 skipped=false status=partial readings_received=49383 readings_stored=48778 readings_rejected=605
+window_start=2026-09-25T18:30:00+00:00 window_end=2026-09-26T18:30:00+00:00 skipped=false status=partial readings_received=48183 readings_stored=46445 readings_rejected=1738
+window_start=2026-09-26T18:30:00+00:00 window_end=2026-09-27T18:30:00+00:00 skipped=false status=partial readings_received=49593 readings_stored=46979 readings_rejected=2614
+
+=== strings per inverter, recorded 2026-10-09 ===
+sync-assets: created=203 updated=58 unchanged=1
+
+Every inverter has 28 strings. Inverters 01 and 02 were seeded, so sync kept
+monitored=true on all 56 of their strings, including any seeded string the
+real report does not contain. Those stay monitored with no readings and will
+appear in strings_insufficient. Inverters 03-09 took monitored from the
+source hint on first sync.
+
+       code       | strings | monitored
+------------------+---------+-----------
+ mdb1-inverter-01 |      28 |        28
+ mdb1-inverter-02 |      28 |        28
+ mdb1-inverter-03 |      28 |        23
+ mdb1-inverter-04 |      28 |        23
+ mdb1-inverter-05 |      28 |        23
+ mdb1-inverter-06 |      28 |        23
+ mdb1-inverter-07 |      28 |        22
+ mdb1-inverter-08 |      28 |        22
+ mdb1-inverter-09 |      28 |        22

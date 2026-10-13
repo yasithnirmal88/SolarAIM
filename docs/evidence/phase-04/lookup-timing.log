@@ -1,0 +1,40 @@
+Recorded 2026-10-13 from backend/ against the Task 0 store and the
+version 1 baseline. One-off measurement, not a kept script.
+Snapshot load and expected() calls are timed with time.perf_counter.
+
+plant_code=vallibel-dolahena-plant-1
+string_readings=1510570 min=2026-08-26 18:30:00+00:00 max=2026-09-27 18:25:00+00:00
+inverter_readings=54195
+environment_readings=8830
+plant_readings=8971
+distinct_inverters_with_readings=9
+application_inverters=9
+application_strings=252
+distinct_strings_with_readings=252
+strings_with_no_reading=0
+seeded_inverter_01_02_strings=56 missing_readings=0
+monitored_true=214 monitored_false=38
+alerts=0
+monitored_strings_in_effective_cells=214
+monitored_with_no_qualifying_daylight_cell=0
+all_qualifying_daylight_cells_expected_0A:
+  code=mdb1-inverter-01-pv05 qualifying=90 zero=90 hours=6..17 zero_hours=6..17
+  code=mdb1-inverter-01-pv14 qualifying=90 zero=90 hours=6..17 zero_hours=6..17
+  code=mdb1-inverter-01-pv19 qualifying=90 zero=90 hours=6..17 zero_hours=6..17
+  code=mdb1-inverter-01-pv24 qualifying=90 zero=90 hours=6..17 zero_hours=6..17
+  code=mdb1-inverter-02-pv05 qualifying=90 zero=90 hours=6..17 zero_hours=6..17
+  code=mdb1-inverter-02-pv14 qualifying=90 zero=90 hours=6..17 zero_hours=6..17
+  code=mdb1-inverter-02-pv19 qualifying=90 zero=90 hours=6..17 zero_hours=6..17
+  code=mdb1-inverter-02-pv24 qualifying=90 zero=90 hours=6..17 zero_hours=6..17
+some_qualifying_daylight_cells_expected_0A:
+  code=mdb1-inverter-04-pv04 qualifying=90 zero=1 hours=6..17 zero_hours=6..6
+  code=mdb1-inverter-04-pv07 qualifying=90 zero=1 hours=6..17 zero_hours=6..6
+  code=mdb1-inverter-04-pv12 qualifying=90 zero=1 hours=6..17 zero_hours=6..6
+window=2026-09-14T01:15:00+00:00..2026-09-14T05:05:00+00:00 inclusive min_irradiance_w_m2=200.0 env_tolerance_minutes=10
+window_samples=10051
+snapshot_load_seconds=2.924
+expected_calls=10051
+expected_calls_seconds=0.372
+expected_call_microseconds=37.0
+levels InsufficientBaseline=428 neighbour=642 string=8981
+detail neighbour low=642 string high=6199 string medium=2782

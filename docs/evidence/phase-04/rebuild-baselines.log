@@ -1,0 +1,14 @@
+Recorded 2026-10-12 from backend/ against the Task 0 data, with the defaults
+chosen in ADR-0005 (BASELINE_IRRADIANCE_BUCKET_W_M2=100, BASELINE_MIN_SAMPLES=12,
+BASELINE_WINDOW_DAYS=60, BASELINE_MIN_IRRADIANCE_W_M2=50). Command:
+
+    uv run python -m app.cli rebuild-baselines
+
+Exit 0.
+
+code=vallibel-dolahena-plant-1 version=1 window=2026-07-29T18:25:00+00:00..2026-09-27T18:25:00+00:00 samples_used=939642 cells_written=44697 coverage=214/214 insufficient=
+
+=== baseline_profiles after the rebuild ===
+ version | effective | count |  sum   
+---------+-----------+-------+--------
+       1 | t         | 44697 | 939642

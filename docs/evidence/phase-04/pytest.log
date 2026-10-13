@@ -1,0 +1,41 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.1.1, pluggy-1.6.0
+rootdir: C:\Projects\SolarAIM\backend
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.15.1
+collected 236 items
+
+tests\integration\test_application_migration.py .......                  [  2%]
+tests\integration\test_asset_sync.py ..                                  [  3%]
+tests\integration\test_baseline_builder.py ........                      [  7%]
+tests\integration\test_baseline_cli.py ...                               [  8%]
+tests\integration\test_baseline_lookup_rebuild.py .                      [  8%]
+tests\integration\test_baseline_samples.py .........                     [ 12%]
+tests\integration\test_baseline_scheduler.py .                           [ 13%]
+tests\integration\test_database_sessions.py ....                         [ 14%]
+tests\integration\test_detection_repositories.py ............            [ 19%]
+tests\integration\test_foundation_repositories.py ....................   [ 28%]
+tests\integration\test_harness.py ....                                   [ 30%]
+tests\integration\test_ingestion_cli.py ....                             [ 31%]
+tests\integration\test_ingestion_scheduler.py ..                         [ 32%]
+tests\integration\test_ingestion_service.py .......                      [ 35%]
+tests\integration\test_ingestion_telemetry_repositories.py ...........   [ 40%]
+tests\integration\test_migrate_cli.py .                                  [ 40%]
+tests\integration\test_seed_cli.py .                                     [ 41%]
+tests\integration\test_telemetry_migration.py ....                       [ 42%]
+tests\unit\test_backfill_bounds.py .....                                 [ 44%]
+tests\unit\test_baseline_buckets.py ............                         [ 50%]
+tests\unit\test_baseline_cells.py .....                                  [ 52%]
+tests\unit\test_baseline_lookup.py .............                         [ 57%]
+tests\unit\test_config.py .............................                  [ 69%]
+tests\unit\test_health.py .....                                          [ 72%]
+tests\unit\test_ingestion_validation.py ................................ [ 85%]
+..                                                                       [ 86%]
+tests\unit\test_logging.py .                                             [ 86%]
+tests\unit\test_mock_adapter.py .............                            [ 92%]
+tests\unit\test_scheduler.py ......                                      [ 94%]
+tests\unit\test_seed.py ....                                             [ 96%]
+tests\unit\test_sources.py ........                                      [100%]
+
+======================= 236 passed in 135.82s (0:02:15) =======================

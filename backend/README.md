@@ -1,6 +1,6 @@
 # SolarAIM backend
 
-Phase 3 ingestion on the Phase 1 foundation: source adapters, asset sync, scheduled 10-minute cycles, validation, and historical backfill. Detection is not in this process yet.
+Phase 4 baselines on the Phase 3 ingestion path: expected-current cells, lookup with fallback, a nightly rebuild, and `rebuild-baselines`. Anomaly detection starts in Phase 5.
 
 ## Setup
 
@@ -34,11 +34,16 @@ uv sync
 | `CYCLE_INTERVAL_MINUTES` | Provisional cycle length, in minutes. Default 10 |
 | `MAX_STRING_CURRENT_A` | Provisional. String current above this, in amperes, is rejected. Default 30 |
 | `MAX_STRING_VOLTAGE_V` | Provisional. String voltage above this, in volts, is rejected. Default 1500 |
-| `ENVIRONMENT_MATCH_TOLERANCE_MINUTES` | Provisional. Nearest environment reading must fall within this many minutes. Default 10 |
+| `ENVIRONMENT_MATCH_TOLERANCE_MINUTES` | Provisional. Nearest environment reading must fall within this many minutes. Default 10. Also the baseline environment join. |
+| `BASELINE_IRRADIANCE_BUCKET_W_M2` | Irradiance bucket width, in W/m2. Default 100. |
+| `BASELINE_MIN_SAMPLES` | Minimum samples before a baseline cell is used. Default 12. |
+| `BASELINE_MIN_IRRADIANCE_W_M2` | Provisional. Samples below this irradiance, in W/m2, are left out of a rebuild. Default 50. |
+| `BASELINE_WINDOW_DAYS` | Provisional. Trailing days of telemetry included in a rebuild. Default 60. |
+| `BASELINE_REBUILD_HOUR_LOCAL` | Provisional. Local hour (0-23) of the nightly baseline rebuild. Default 2. |
 | `JWT_SECRET` | Required. Never commit a real value. |
 | `JWT_ALGORITHM` | Provisional `HS256` until Phase 6. |
 | `JWT_EXPIRES_MINUTES` | Provisional 720 (12 hours) until Phase 6. |
-| `SCHEDULER_ENABLED` | Default `false`. When `true`, the process runs the ingestion job. |
+| `SCHEDULER_ENABLED` | Default `false`. When `true`, the process runs the ingestion job and one nightly baseline rebuild per plant. |
 | `SEED_MASTER_PASSWORD` | Required only by the seed command. Not a settings field. |
 
 `app.core.logging.configure_logging` redacts database-URL passwords, the JWT secret, bearer tokens, and query parameters named password, secret, token, or api_key. `create_app()` does not install that handler.
@@ -120,6 +125,39 @@ Cycle windows use source time (`GET /api/v1/time` on the mock). The scheduler st
 
 `status=succeeded` means no rejections and no conflicts. `partial` means some of either. `failed` means the fetch failed after retries, or the telemetry transaction raised. `already_present` is not a rejection. A `conflict` increments `readings_rejected` and is logged with ids only.
 
+## Baselines
+
+A baseline cell is the current one string normally produces for one irradiance bucket, one local hour, and one calendar month. Hour and month come from `observed_at` in the plant timezone (`Asia/Colombo`). The bucket is `floor(irradiance / BASELINE_IRRADIANCE_BUCKET_W_M2) * width`. Negative irradiance falls in bucket 0. `expected_current_a` is the median of the samples in the cell. `p10` and `p90` use linear interpolation. The builder writes a cell that has at least one sample. Lookup uses the cell only when `sample_count` is at least `BASELINE_MIN_SAMPLES` (12). [ADR-0005](../docs/adr/ADR-0005-baseline-parameters.md) records the 100 W/m2 width and the minimum of 12. The 60-day window, the 50 W/m2 minimum irradiance, and the 02:00 rebuild hour stay provisional.
+
+A sample is a monitored string's reading whose inverter row at the same `observed_at` has `status_norm = producing`, joined to the nearest environment reading within `ENVIRONMENT_MATCH_TOLERANCE_MINUTES`, with irradiance at least `BASELINE_MIN_IRRADIANCE_W_M2`. A reading taken while an alert was active on that string is left out. The window ends at the latest stored string reading for the plant's monitored strings and starts `BASELINE_WINDOW_DAYS` earlier, inclusive at both ends. The window comes from stored telemetry.
+
+`BaselineLookup.expected(string_id, observed_at, irradiance)` reads the effective version in this order:
+
+1. `string` — that string's own cell.
+2. `inverter` — the other monitored strings on the same inverter, same bucket, hour, and month. Expected current, p10, and p90 are each the sample-count-weighted median. `sample_count` is the sum.
+3. `plant` — the same rule over the plant's other monitored strings.
+4. `neighbour` — bucket minus one width and bucket plus one width, tried at string, then inverter, then plant. When both sides qualify, the values are interpolated between the bucket midpoints. When one side qualifies, that side is used.
+5. `InsufficientBaseline` when none of those qualify, when the string is absent from the snapshot, when irradiance is missing, or when the plant has no effective version.
+
+Confidence is `high` for a string cell with at least three times the minimum samples, `medium` for any other string result and for `inverter`, and `low` for `plant` and `neighbour`. Phase 5 builds one `BaselineLookup` per plant per cycle. The cells stay on that instance.
+
+From `backend/`:
+
+```text
+uv run python -m app.cli rebuild-baselines
+uv run python -m app.cli rebuild-baselines --window-days 60
+```
+
+The command rebuilds every plant and prints one line. Against the Phase 4 backfill it printed:
+
+```text
+code=vallibel-dolahena-plant-1 version=1 window=2026-07-29T18:25:00+00:00..2026-09-27T18:25:00+00:00 samples_used=939642 cells_written=44697 coverage=214/214 insufficient=
+```
+
+`version` is the new version number, or `none` when there is nothing to write. `window` is the UTC start and end. `samples_used` counts readings that passed the filters. `cells_written` counts cells with at least one sample. `coverage` is how many monitored strings have a cell at or above `BASELINE_MIN_SAMPLES`, over the monitored count. `insufficient` lists the other monitored string codes, comma-separated, and is empty when every monitored string qualifies. The command exits 0 when it writes a version or the plant has no readings, and non-zero when the rebuild raises. A bad argument exits 2. The write is one transaction: the new version becomes the only effective version for that plant, and versions older than the newest three are deleted. A failure leaves the previous effective version in place. Another plant's cells are left alone.
+
+With `SCHEDULER_ENABLED=true`, process startup registers one job per plant. The id is `baseline-rebuild:<plant_id>`. The trigger is minute 0 of `BASELINE_REBUILD_HOUR_LOCAL` in the plant timezone, with `coalesce` and a single instance. The trigger follows the wall clock. The data window still comes from stored readings.
+
 ## Run
 
 From `backend/`:
@@ -128,7 +166,7 @@ From `backend/`:
 uv run uvicorn app.main:app --reload
 ```
 
-Set `SCHEDULER_ENABLED=true` in the environment before starting the process when the ingestion job should run. The default is `false`.
+Set `SCHEDULER_ENABLED=true` in the environment before starting the process when the ingestion job and the nightly baseline rebuild should run. The default is `false`.
 
 `GET /health/live` returns 200 and `{"status":"live"}` with no database. `GET /health/ready` checks both stores. It returns 200 and `"status":"ready"` when both are up, and 503 and `"status":"not_ready"` otherwise. The body includes `"application"` and `"telemetry"`, each `"up"` or `"down"`.
 
@@ -141,7 +179,7 @@ uv run pytest -m "not integration"
 uv run pytest
 ```
 
-The full suite needs the compose databases. On 2026-10-08, `uv run pytest` reported 176 passed and 1 failed. The failure is `test_migrate_upgrades_both_stores_to_head`, which still expects both stores at revision `0001`; telemetry head is `0002`. See `docs/evidence/phase-03/`.
+The full suite needs the compose databases. On 2026-10-13, `uv run pytest` reported 236 passed in 135.82s. See `docs/evidence/phase-04/`.
 
 ## Asset ids
 
@@ -174,17 +212,21 @@ These rules are final. Telemetry rows store asset and cycle ids as UUIDs and do 
 
 `TelemetryRepository.environment_at(plant_id, observed_at, tolerance)` returns the nearest `environment_readings` row within `tolerance` on either side of `observed_at`, or none. The repository receives the tolerance. It does not read settings. Phase 5 joins environment at evaluation time. Ingestion stores the raw rows.
 
-## Handoff to Phase 4
+## Handoff to Phase 5
 
-`plant_readings` is stored. The Phase 7 overview tile needs current plant power, so SmartLogger rows are persisted. The table is a hypertable on `observed_at` with no foreign key into the application database. Insert outcomes match the other telemetry tables.
+`BaselineLookup` takes the application session, the plant id, and settings. `expected(string_id, observed_at, irradiance)` returns `ExpectedCurrent` or `InsufficientBaseline`. `ExpectedCurrent` carries `expected_current_a`, `p10_current_a`, `p90_current_a`, `level` (`string`, `inverter`, `plant`, or `neighbour`), `confidence` (`high`, `medium`, or `low`), `sample_count`, and `version`. `InsufficientBaseline` carries `string_id` and `version`. `version` is `None` when the plant has no effective cells. Build one instance per cycle and reuse it for every `expected` call in that cycle.
 
-`environment_at` is available for baseline building and evaluation.
+On 2026-10-13, loading the version 1 snapshot for `vallibel-dolahena-plant-1` took 2.924 seconds (`time.perf_counter`). The next 10,051 `expected` calls took 0.372 seconds, 37.0 microseconds each. Those calls used every monitored-string reading from `2026-09-14T01:15:00+00:00` through `2026-09-14T05:05:00+00:00` whose nearest environment irradiance was at least 200 W/m2. 8,981 returned `string` (6,199 `high`, 2,782 `medium`), 642 returned `neighbour` (`low`), and 428 returned `InsufficientBaseline`.
 
-Coverage after the 2026-10-08 evidence run (`docs/evidence/phase-03/`): `mock-fusionsolar/reports/` holds one real local day, 2026-09-28, for inverter `BN2531044120` (`mdb1-inverter-01`) and 28 strings. `backfill --days 28`, with source time paused at 2026-09-28T11:02:00+05:30, filled 28 local dates from 2026-09-01 00:00 through the 10:55 sample on 2026-09-28 (Asia/Colombo). The last window ends at 11:00, the latest completed cycle boundary. The other 27 dates are shifted copies of 2026-09-28. The store then held 123,676 string readings, 4,417 inverter readings, 7,098 environment readings, and 7,233 plant readings, for those 28 strings. 35 cycles, all `succeeded`, with `readings_rejected` total 0. Sync left seeded inverter `mdb1-inverter-02` and its 28 strings in place; those strings have no source readings. All 56 strings stay `monitored=true`, including PV5, PV14, PV19, and PV24, because sync does not change `monitored` on a row that already exists. Stored inverter rows are `producing` (3,973) and `standby` (444). The loaded day's texts are `Grid connected` and four `Standby : ...` texts. None map to `unknown`.
+Every monitored string has at least one daylight string-level cell (bucket at least 200 W/m2 and `sample_count` at least 12). The rebuild report's `insufficient` list is empty, and no monitored string is limited to the plant level. Eight strings on the seeded inverters have expected current 0 A in all 90 of their qualifying daylight cells, local hours 6 through 17: `mdb1-inverter-01-pv05`, `mdb1-inverter-01-pv14`, `mdb1-inverter-01-pv19`, `mdb1-inverter-01-pv24`, and the same four indexes on `mdb1-inverter-02`. On inverters 03-09, sync stored the low-output strings as `monitored=false`. Inverters 01 and 02 already existed from seed, and sync leaves `monitored` as it is, so these eight stayed monitored. They are the candidates for `monitored=false`. `mdb1-inverter-04-pv04`, `mdb1-inverter-04-pv07`, and `mdb1-inverter-04-pv12` each have one qualifying daylight cell at 0 A, at local hour 6, and 89 other qualifying daylight cells. Phase 4 left every `monitored` flag as sync stored it.
 
-Telemetry has no retention or compression policy. This phase does not add one.
+All 252 strings have at least one string reading, including the 56 seeded on `mdb1-inverter-01` and `mdb1-inverter-02`. Thirty-eight strings on inverters 03-09 are already `monitored=false`. Their readings are stored and they are left out of the baseline.
 
-`python -m app.cli` implements `migrate`, `seed`, `sync-assets`, `run-cycle`, and `backfill`. Phase 4 adds `rebuild-baselines`.
+This load covers local 2026-08-27 00:00 through 2026-09-27 23:55 (`2026-08-26T18:30:00+00:00` through `2026-09-27T18:25:00+00:00`) for 9 inverters. The store holds 1,510,570 string readings, 54,195 inverter readings, 8,830 environment readings, and 8,971 plant readings. The backfill wrote 32 day cycles: 10 `succeeded` and 22 `partial`, with 6,890 readings rejected. `alerts` had 0 rows, so this rebuild excluded no reading for an alert. When an alert exists, that string's readings from `first_detected_at` until the earliest non-null of `resolved_at` and `recovered_at` are left out of the sample set. Both timestamps null means the exclusion stays open. Sibling and plant levels are computed from the string cells, so an excluded reading feeds no level. [ADR-0005](../docs/adr/ADR-0005-baseline-parameters.md) records that difference from plan 04 section 2.3.
+
+`python -m app.cli` implements `migrate`, `seed`, `sync-assets`, `run-cycle`, `backfill`, and `rebuild-baselines`.
+
+Telemetry has no retention or compression policy.
 
 ## Open decisions carried forward
 
@@ -192,7 +234,6 @@ Values below stay provisional. Owners are in `plans/00-decisions.md`.
 
 | Decision | Owner | Provisional value already in this tree |
 |---|---|---|
-| Irradiance bucket width, hour and month keys, minimum samples per baseline cell | Phase 4 | None in settings. Plan default: 100 W/m2 buckets, hour-of-day, calendar month, 12 samples. |
 | Deviation threshold, direction, severity formula | Phase 5 | None in settings. Plan default: abnormal when actual is below 70% of expected at irradiance of at least 200 W/m2. |
 | Auto-resolve of alerts when the string recovers | Phase 5 | Alerts do not auto-resolve. |
 | Maintenance status set | Phase 5 | Schema allows `open`, `in_progress`, `completed`. |
