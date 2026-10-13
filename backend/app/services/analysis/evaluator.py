@@ -1,13 +1,23 @@
-"""Pure eligibility for one string in one cycle window.
+"""Pure eligibility and outcome for one string in one cycle window.
 
 Callers pass plain values. This module does not read settings or repositories.
 """
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Literal
 
+from app.services.analysis.fingerprints import (
+    HIGH_CURRENT,
+    LOW_CURRENT,
+    ZERO_CURRENT,
+    severity,
+)
 from app.services.baseline.lookup import ExpectedCurrent, InsufficientBaseline
+
+OutcomeKind = Literal["normal", "abnormal"]
 
 _PRODUCING = "producing"
 
@@ -33,6 +43,81 @@ class Ineligible:
     irradiance_w_m2: float | None = None
     baseline_level: str | None = None
     baseline_confidence: str | None = None
+
+
+@dataclass(frozen=True)
+class EvaluationOutcome:
+    outcome: OutcomeKind
+    deviation_ratio: float
+    fingerprint: str | None = None
+    severity: str | None = None
+
+
+def sibling_median(currents: Sequence[float]) -> float | None:
+    """Median of sibling string currents; ``None`` when there are no siblings."""
+    if not currents:
+        return None
+    ordered = sorted(currents)
+    mid = len(ordered) // 2
+    if len(ordered) % 2:
+        return ordered[mid]
+    return (ordered[mid - 1] + ordered[mid]) / 2
+
+
+def outcome(
+    eligible: Eligible,
+    sibling_currents: Sequence[float],
+    *,
+    zero_current_a: float,
+    zero_current_sibling_min_a: float,
+    low_current_ratio: float,
+    high_current_ratio: float,
+    low_current_high_severity_ratio: float,
+) -> EvaluationOutcome:
+    """Classify an eligible reading. Precedence: zero, low, high, then normal."""
+    actual = eligible.reading.current_a
+    expected = eligible.expected.expected_current_a
+    ratio = actual / expected
+    median = sibling_median(sibling_currents)
+
+    if (
+        actual <= zero_current_a
+        and median is not None
+        and median > zero_current_sibling_min_a
+    ):
+        return EvaluationOutcome(
+            outcome="abnormal",
+            deviation_ratio=ratio,
+            fingerprint=ZERO_CURRENT,
+            severity=severity(
+                ZERO_CURRENT,
+                ratio,
+                low_current_high_severity_ratio=low_current_high_severity_ratio,
+            ),
+        )
+    if ratio < low_current_ratio:
+        return EvaluationOutcome(
+            outcome="abnormal",
+            deviation_ratio=ratio,
+            fingerprint=LOW_CURRENT,
+            severity=severity(
+                LOW_CURRENT,
+                ratio,
+                low_current_high_severity_ratio=low_current_high_severity_ratio,
+            ),
+        )
+    if ratio > high_current_ratio:
+        return EvaluationOutcome(
+            outcome="abnormal",
+            deviation_ratio=ratio,
+            fingerprint=HIGH_CURRENT,
+            severity=severity(
+                HIGH_CURRENT,
+                ratio,
+                low_current_high_severity_ratio=low_current_high_severity_ratio,
+            ),
+        )
+    return EvaluationOutcome(outcome="normal", deviation_ratio=ratio)
 
 
 def _require_aware(value: datetime, name: str) -> None:
