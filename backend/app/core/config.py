@@ -63,19 +63,19 @@ class Settings(BaseSettings):
     baseline_window_days: int = Field(default=60, ge=1)
     # Provisional: local hour (0-23) for the nightly baseline rebuild.
     baseline_rebuild_hour_local: int = Field(default=2, ge=0, le=23)
-    # Provisional: latest reading older than this many minutes before the window is stale.
+    # Latest reading older than this many minutes before the window is stale.
     stale_tolerance_minutes: int = Field(default=15, ge=0)
-    # Provisional: irradiance below this, in W/m2, is night.
+    # Irradiance below this, in W/m2, is night.
     eval_min_irradiance_w_m2: float = Field(default=200, ge=0)
-    # Provisional: current at or below this, in amperes, is treated as zero.
+    # Current at or below this, in amperes, is treated as zero.
     zero_current_a: float = Field(default=0.2, ge=0)
-    # Provisional: sibling median above this, in amperes, confirms zero current.
+    # Sibling median above this, in amperes, confirms zero current.
     zero_current_sibling_min_a: float = Field(default=1.0, ge=0)
-    # Provisional: deviation ratio below this is low current.
-    low_current_ratio: float = Field(default=0.70, gt=0)
-    # Provisional: deviation ratio above this is high current.
+    # Deviation ratio below this is low current.
+    low_current_ratio: float = Field(default=0.60, gt=0)
+    # Deviation ratio above this is high current.
     high_current_ratio: float = Field(default=1.40, gt=0)
-    # Provisional: low-current ratio below this is high severity.
+    # Low-current ratio below this is high severity.
     low_current_high_severity_ratio: float = Field(default=0.50, gt=0)
     jwt_secret: SecretStr
     jwt_algorithm: str = _PROVISIONAL_JWT_ALGORITHM

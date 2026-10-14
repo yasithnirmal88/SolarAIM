@@ -209,7 +209,7 @@ def test_detection_settings_defaults_load(monkeypatch: pytest.MonkeyPatch) -> No
     assert settings.eval_min_irradiance_w_m2 == 200
     assert settings.zero_current_a == 0.2
     assert settings.zero_current_sibling_min_a == 1.0
-    assert settings.low_current_ratio == 0.70
+    assert settings.low_current_ratio == 0.60
     assert settings.high_current_ratio == 1.40
     assert settings.low_current_high_severity_ratio == 0.50
 

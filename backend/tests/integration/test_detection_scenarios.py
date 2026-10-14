@@ -45,8 +45,8 @@ _INTERVAL = timedelta(minutes=10)
 # 05:30Z is 11:00 in Asia/Colombo, so every window is local hour 11 in September.
 _START = datetime(2026, 9, 28, 5, 30, tzinfo=UTC)
 _EXPECTED_A = 8.0
-# 5.0 / 8.0 = 0.625: below 0.70, above the zero-current threshold.
-_CLOUD_CURRENT_A = 5.0
+# 4.5 / 8.0 = 0.5625: below the 0.60 low-current ratio, above 0.50 and zero current.
+_CLOUD_CURRENT_A = 4.5
 # Half of expected. Ratio 0.50 is low_current at medium severity.
 _FAULT_CURRENT_A = 4.0
 _DAYLIGHT = 650.0

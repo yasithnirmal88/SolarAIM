@@ -91,8 +91,8 @@ def test_sibling_median(currents: list[float], expected_median: float | None) ->
 @pytest.mark.parametrize(
     ("actual", "expected_ratio", "outcome_kind", "fingerprint"),
     [
-        (6.999, 0.6999, "abnormal", LOW_CURRENT),
-        (7.0, 0.70, "normal", None),
+        (5.999, 0.5999, "abnormal", LOW_CURRENT),
+        (6.0, 0.60, "normal", None),
         (14.0, 1.40, "normal", None),
         (14.001, 1.4001, "abnormal", HIGH_CURRENT),
     ],
@@ -152,7 +152,7 @@ def test_string_excluded_from_siblings_by_caller() -> None:
     [
         (0.4999, "high"),
         (0.50, "medium"),
-        (0.6999, "medium"),
+        (0.5999, "medium"),
     ],
 )
 def test_low_current_severity_table(ratio: float, expected_severity: str) -> None:
