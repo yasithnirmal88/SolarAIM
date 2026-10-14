@@ -27,6 +27,19 @@ class AlertRepository(Repository):
             )
         )
 
+    def list_active_unrecovered(self, string_id: uuid.UUID) -> list[Alert]:
+        """Active alerts on the string that have no ``recovered_at``."""
+        statement = (
+            select(Alert)
+            .where(
+                Alert.string_id == string_id,
+                Alert.status.in_(_ACTIVE_STATUSES),
+                Alert.recovered_at.is_(None),
+            )
+            .order_by(Alert.fingerprint)
+        )
+        return list(self._session.scalars(statement).all())
+
     def exclusion_intervals(
         self, string_ids: Sequence[uuid.UUID], start: datetime, end: datetime
     ) -> list[tuple[uuid.UUID, datetime, datetime | None]]:

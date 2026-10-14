@@ -357,8 +357,13 @@ class AnalysisService:
             effects.extend((row.fingerprint, effect, after) for effect in row_effects)
 
         self._anomaly.add_evaluation(_evaluation(verdict, cycle.id, transitions))
+        recovered_now: set[str] = set()
         for fingerprint, effect, after in effects:
-            self._dispatch(verdict, fingerprint, effect, after, cycle.id, counts)
+            if self._dispatch(
+                verdict, fingerprint, effect, after, cycle.id, counts
+            ):
+                recovered_now.add(fingerprint)
+        self._recover_alerts_already_cleared(verdict, recovered_now, counts)
 
     def _dispatch(
         self,
@@ -368,11 +373,11 @@ class AnalysisService:
         after: StateSnapshot,
         cycle_id: uuid.UUID,
         counts: dict[str, int],
-    ) -> None:
+    ) -> bool:
         string_id = verdict.solar_string.id
         if effect == "flagged":
             counts["flags"] += 1
-            return
+            return False
         if effect == "reset":
             if verdict.kind == "normal":
                 assert isinstance(verdict.eligibility, Eligible)
@@ -384,20 +389,21 @@ class AnalysisService:
                         verdict.eligibility.reading.observed_at,
                     )
                     counts["recoveries"] += 1
-            return
+                    return True
+            return False
         assert isinstance(verdict.eligibility, Eligible)
         seen_at = verdict.eligibility.reading.observed_at
         if effect == "recovered":
             self._alerts.mark_recovered(string_id, fingerprint, seen_at)
             counts["recoveries"] += 1
-            return
+            return True
         assert verdict.outcome is not None and verdict.outcome.severity is not None
         severity = verdict.outcome.severity
         if effect == "refreshed":
             counts["refreshes"] += 1
             if self._alert_reads.get_active(string_id, fingerprint) is not None:
                 self._alerts.refresh(string_id, fingerprint, seen_at, severity)
-                return
+                return False
         else:
             counts["confirmations"] += 1
         assert after.first_abnormal_cycle_id is not None
@@ -413,6 +419,34 @@ class AnalysisService:
                 confirmed_at=seen_at,
             )
         )
+        return False
+
+    def _recover_alerts_already_cleared(
+        self,
+        verdict: _Verdict,
+        recovered_now: set[str],
+        counts: dict[str, int],
+    ) -> None:
+        """Recover an open alert whose confirmation row is already none.
+
+        An ineligible cycle can clear a restarted confirmation without proving
+        the string is healthy. The next normal reading is what sets
+        ``recovered_at``. Fingerprints recovered by a transition on this cycle
+        are skipped so the same alert is not counted twice.
+        """
+        if verdict.kind != "normal":
+            return
+        assert isinstance(verdict.eligibility, Eligible)
+        seen_at = verdict.eligibility.reading.observed_at
+        string_id = verdict.solar_string.id
+        for alert in self._alert_reads.list_active_unrecovered(string_id):
+            if alert.fingerprint in recovered_now:
+                continue
+            state = self._anomaly.get_state(string_id, alert.fingerprint)
+            if state is None or state.state != "none":
+                continue
+            self._alerts.mark_recovered(string_id, alert.fingerprint, seen_at)
+            counts["recoveries"] += 1
 
 
 def _evaluation(

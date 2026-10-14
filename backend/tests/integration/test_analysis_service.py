@@ -127,8 +127,9 @@ def _telemetry(
     currents: dict[uuid.UUID, float],
     *,
     offsets: tuple[int, ...] = (0, 5),
+    irradiance_w_m2: float = 650.0,
 ) -> None:
-    """Readings at ``offsets`` minutes into window ``index``, all daylight."""
+    """Readings at ``offsets`` minutes into window ``index``."""
     start = _T0 + index * _INTERVAL
     for offset in offsets:
         at = start + timedelta(minutes=offset)
@@ -138,7 +139,7 @@ def _telemetry(
                 observed_at=at,
                 ingestion_cycle_id=uuid.uuid4(),
                 source_key="fake",
-                irradiance_w_m2=650.0,
+                irradiance_w_m2=irradiance_w_m2,
             )
         )
         telemetry_session.add(
@@ -492,6 +493,61 @@ def test_normal_after_a_restarted_confirmation_recovers_the_open_alert(
     state = _state(application_session, faulty, "low_current")
     assert state is not None
     assert (state.state, state.consecutive_count) == ("none", 0)
+
+
+def test_normal_after_an_ineligible_reset_recovers_the_open_alert(
+    application_session: Session,
+    telemetry_session: Session,
+    asset_factory: AssetFactory,
+) -> None:
+    fixture = _setup(application_session, asset_factory)
+    faulty = fixture.strings[0].id
+    recorded: list[ConfirmedAlertEvent] = []
+    dispatcher = EventDispatcher()
+    alerts = AlertService(application_session)
+    dispatcher.subscribe(ConfirmedAlertEvent, recorded.append)
+    dispatcher.subscribe(ConfirmedAlertEvent, alerts.on_confirmed)
+    service = _service(application_session, telemetry_session, dispatcher, alerts)
+    # Index 2 is a missed window. Index 4 is night, so the restarted
+    # confirmation clears without marking the alert recovered.
+    cycles = {
+        index: _cycle(application_session, index) for index in (0, 1, 3, 4, 5)
+    }
+    for index, current in ((0, 4.0), (1, 4.0), (3, 4.0), (5, _EXPECTED_A)):
+        _telemetry(telemetry_session, fixture, index, _currents(fixture, current))
+    _telemetry(
+        telemetry_session,
+        fixture,
+        4,
+        _currents(fixture),
+        irradiance_w_m2=50.0,
+    )
+    service.evaluate_cycle(cycles[0])
+    service.evaluate_cycle(cycles[1])
+    service.evaluate_cycle(cycles[3])
+
+    cleared = service.evaluate_cycle(cycles[4])
+    held = application_session.scalar(select(Alert).where(Alert.string_id == faulty))
+    assert held is not None
+    assert held.status == "open"
+    assert held.recovered_at is None
+    assert cleared.recoveries == 0
+    cleared_state = _state(application_session, faulty, "low_current")
+    assert cleared_state is not None
+    assert (cleared_state.state, cleared_state.consecutive_count) == ("none", 0)
+    assert (
+        _evaluations(application_session, cycles[4])[faulty].ineligibility_reason
+        == "night"
+    )
+
+    recovered = service.evaluate_cycle(cycles[5])
+
+    assert len(recorded) == 1
+    assert recovered.recoveries == 1
+    alert = application_session.scalar(select(Alert).where(Alert.string_id == faulty))
+    assert alert is not None
+    assert alert.status == "open"
+    assert alert.recovered_at == _T0 + 5 * _INTERVAL + timedelta(minutes=5)
 
 
 def test_flag_then_normal_does_not_recover(

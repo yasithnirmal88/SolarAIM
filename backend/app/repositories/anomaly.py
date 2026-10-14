@@ -29,6 +29,16 @@ class AnomalyRepository(Repository):
         )
         return list(self._session.scalars(statement).all())
 
+    def get_state(
+        self, string_id: uuid.UUID, fingerprint: str
+    ) -> AnomalyConfirmationState | None:
+        return self._session.scalar(
+            select(AnomalyConfirmationState).where(
+                AnomalyConfirmationState.string_id == string_id,
+                AnomalyConfirmationState.fingerprint == fingerprint,
+            )
+        )
+
     def get_evaluation(
         self, string_id: uuid.UUID, cycle_id: uuid.UUID
     ) -> AnomalyEvaluation | None:
