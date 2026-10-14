@@ -447,6 +447,77 @@ def test_refresh_and_recovery_go_to_the_alert_service(
     assert (state.state, state.consecutive_count) == ("none", 0)
 
 
+def test_normal_after_a_restarted_confirmation_recovers_the_open_alert(
+    application_session: Session,
+    telemetry_session: Session,
+    asset_factory: AssetFactory,
+) -> None:
+    fixture = _setup(application_session, asset_factory)
+    faulty = fixture.strings[0].id
+    recorded: list[ConfirmedAlertEvent] = []
+    dispatcher = EventDispatcher()
+    alerts = AlertService(application_session)
+    dispatcher.subscribe(ConfirmedAlertEvent, recorded.append)
+    dispatcher.subscribe(ConfirmedAlertEvent, alerts.on_confirmed)
+    service = _service(application_session, telemetry_session, dispatcher, alerts)
+    # Index 2 is a missed window, so the abnormal cycle at 3 is not consecutive.
+    cycles = {
+        index: _cycle(application_session, index) for index in (0, 1, 3, 4)
+    }
+    for index, current in ((0, 4.0), (1, 4.0), (3, 4.0), (4, _EXPECTED_A)):
+        _telemetry(telemetry_session, fixture, index, _currents(fixture, current))
+    service.evaluate_cycle(cycles[0])
+    service.evaluate_cycle(cycles[1])
+
+    restarted = service.evaluate_cycle(cycles[3])
+    held = application_session.scalar(select(Alert).where(Alert.string_id == faulty))
+    assert held is not None
+    assert held.status == "open"
+    assert held.recovered_at is None
+    restarted_state = _state(application_session, faulty, "low_current")
+    assert restarted_state is not None
+    assert (restarted_state.state, restarted_state.consecutive_count) == (
+        "potential",
+        1,
+    )
+
+    recovered = service.evaluate_cycle(cycles[4])
+
+    assert len(recorded) == 1
+    assert (restarted.flags, restarted.recoveries, recovered.recoveries) == (1, 0, 1)
+    alert = application_session.scalar(select(Alert).where(Alert.string_id == faulty))
+    assert alert is not None
+    assert alert.status == "open"
+    assert alert.recovered_at == _T0 + 4 * _INTERVAL + timedelta(minutes=5)
+    state = _state(application_session, faulty, "low_current")
+    assert state is not None
+    assert (state.state, state.consecutive_count) == ("none", 0)
+
+
+def test_flag_then_normal_does_not_recover(
+    application_session: Session,
+    telemetry_session: Session,
+    asset_factory: AssetFactory,
+) -> None:
+    fixture = _setup(application_session, asset_factory)
+    dispatcher = _Dispatcher()
+    alerts = _Alerts()
+    service = _service(application_session, telemetry_session, dispatcher, alerts)
+    cycles = [_cycle(application_session, index) for index in range(2)]
+    _telemetry(telemetry_session, fixture, 0, _currents(fixture, first_a=4.0))
+    _telemetry(telemetry_session, fixture, 1, _currents(fixture))
+
+    flagged = service.evaluate_cycle(cycles[0])
+    cleared = service.evaluate_cycle(cycles[1])
+
+    assert (flagged.flags, cleared.recoveries) == (1, 0)
+    assert dispatcher.events == []
+    assert alerts.calls == []
+    state = _state(application_session, fixture.strings[0].id, "low_current")
+    assert state is not None
+    assert (state.state, state.consecutive_count) == ("none", 0)
+
+
 def test_refresh_without_an_active_alert_publishes_a_new_event(
     application_session: Session,
     telemetry_session: Session,

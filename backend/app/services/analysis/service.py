@@ -374,6 +374,16 @@ class AnalysisService:
             counts["flags"] += 1
             return
         if effect == "reset":
+            if verdict.kind == "normal":
+                assert isinstance(verdict.eligibility, Eligible)
+                active = self._alert_reads.get_active(string_id, fingerprint)
+                if active is not None and active.recovered_at is None:
+                    self._alerts.mark_recovered(
+                        string_id,
+                        fingerprint,
+                        verdict.eligibility.reading.observed_at,
+                    )
+                    counts["recoveries"] += 1
             return
         assert isinstance(verdict.eligibility, Eligible)
         seen_at = verdict.eligibility.reading.observed_at
