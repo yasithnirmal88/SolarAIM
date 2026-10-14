@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.core.events import ConfirmedAlertEvent
+from app.core.events import ConfirmedAlertEvent, EventDispatcher
 from app.database.application import get_application_session_factory
 from app.models.application.alert import Alert
 from app.models.application.anomaly import (
@@ -22,6 +22,7 @@ from app.models.telemetry.readings import (
     InverterReading,
     StringReading,
 )
+from app.services.alerts.service import AlertService
 from app.services.analysis.service import AnalysisService
 from tests.conftest import AssetFactory
 
@@ -414,46 +415,33 @@ def test_refresh_and_recovery_go_to_the_alert_service(
 ) -> None:
     fixture = _setup(application_session, asset_factory)
     faulty = fixture.strings[0].id
-    dispatcher = _Dispatcher()
-    alerts = _Alerts()
+    recorded: list[ConfirmedAlertEvent] = []
+    dispatcher = EventDispatcher()
+    alerts = AlertService(application_session)
+    dispatcher.subscribe(ConfirmedAlertEvent, recorded.append)
+    dispatcher.subscribe(ConfirmedAlertEvent, alerts.on_confirmed)
     service = _service(application_session, telemetry_session, dispatcher, alerts)
     cycles = [_cycle(application_session, index) for index in range(4)]
     for index, current in enumerate((4.0, 4.0, 3.0, _EXPECTED_A)):
         _telemetry(telemetry_session, fixture, index, _currents(fixture, current))
     service.evaluate_cycle(cycles[0])
     service.evaluate_cycle(cycles[1])
-    application_session.add(
-        Alert(
-            string_id=faulty,
-            fingerprint="low_current",
-            severity="medium",
-            first_detected_at=dispatcher.events[0].first_detected_at,
-            confirmed_at=dispatcher.events[0].confirmed_at,
-            last_seen_at=dispatcher.events[0].confirmed_at,
-        )
-    )
-    application_session.commit()
 
     refreshed = service.evaluate_cycle(cycles[2])
     recovered = service.evaluate_cycle(cycles[3])
 
-    assert len(dispatcher.events) == 1
+    assert len(recorded) == 1
     assert (refreshed.refreshes, recovered.recoveries) == (1, 1)
-    assert alerts.calls == [
-        (
-            "refresh",
-            faulty,
-            "low_current",
-            _T0 + 2 * _INTERVAL + timedelta(minutes=5),
-            "high",
-        ),
-        (
-            "recovered",
-            faulty,
-            "low_current",
-            _T0 + 3 * _INTERVAL + timedelta(minutes=5),
-        ),
-    ]
+    alert = application_session.scalar(
+        select(Alert).where(Alert.string_id == faulty)
+    )
+    assert alert is not None
+    assert alert.status == "open"
+    assert alert.severity == "high"
+    assert alert.first_detected_at == _T0 + timedelta(minutes=5)
+    assert alert.confirmed_at == _T0 + _INTERVAL + timedelta(minutes=5)
+    assert alert.last_seen_at == _T0 + 2 * _INTERVAL + timedelta(minutes=5)
+    assert alert.recovered_at == _T0 + 3 * _INTERVAL + timedelta(minutes=5)
     state = _state(application_session, faulty, "low_current")
     assert state is not None
     assert (state.state, state.consecutive_count) == ("none", 0)
