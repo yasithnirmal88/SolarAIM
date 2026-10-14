@@ -9,13 +9,18 @@ import logging
 import uuid
 from datetime import datetime
 
+from sqlalchemy.orm import Session
+
 from app.core.config import Settings
+from app.core.events import ConfirmedAlertEvent, EventDispatcher
 from app.database.application import get_application_session_factory
 from app.database.telemetry import get_telemetry_session_factory
 from app.repositories.ingestion_cycles import IngestionCycleRepository
 from app.scheduler.windows import due_window_starts
+from app.services.alerts.service import AlertService
+from app.services.analysis.service import AnalysisService
 from app.services.baseline.builder import BaselineBuilder
-from app.services.ingestion.service import IngestionService
+from app.services.ingestion.service import IngestionCycleResult, IngestionService
 from app.sources.base import (
     ExternalSourceClient,
     SourceContractError,
@@ -24,6 +29,8 @@ from app.sources.base import (
 from app.sources.registry import get_source_client
 
 logger = logging.getLogger(__name__)
+
+_EVALUABLE_CYCLE_STATUSES = frozenset({"succeeded", "partial"})
 
 
 def run_ingestion_tick(settings: Settings) -> None:
@@ -57,9 +64,44 @@ def run_ingestion_tick(settings: Settings) -> None:
             source.source_key,
             len(starts),
         )
-        service = IngestionService(application, telemetry, source, settings)
         for window_start in starts:
-            service.run_cycle(window_start)
+            run_ingestion_window(
+                application, telemetry, source, settings, window_start
+            )
+
+
+def run_ingestion_window(
+    application: Session,
+    telemetry: Session,
+    source: ExternalSourceClient,
+    settings: Settings,
+    window_start: datetime,
+) -> IngestionCycleResult:
+    """Ingest one window, then evaluate a succeeded or partial cycle.
+
+    An analysis error is logged and rolled back. The ingestion cycle row
+    stays as ingestion closed it, and the caller can run the next window.
+    """
+    result = IngestionService(
+        application, telemetry, source, settings
+    ).run_cycle(window_start)
+    if result.status not in _EVALUABLE_CYCLE_STATUSES:
+        return result
+    dispatcher = EventDispatcher()
+    alerts = AlertService(application)
+    dispatcher.subscribe(ConfirmedAlertEvent, alerts.on_confirmed)
+    try:
+        AnalysisService(
+            application, telemetry, settings, dispatcher, alerts
+        ).evaluate_cycle(result.cycle_id)
+    except Exception as error:
+        logger.error(
+            "analysis failed cycle_id=%s error=%s",
+            result.cycle_id,
+            type(error).__name__,
+        )
+        application.rollback()
+    return result
 
 
 def _source_time(source: ExternalSourceClient) -> datetime | None:
