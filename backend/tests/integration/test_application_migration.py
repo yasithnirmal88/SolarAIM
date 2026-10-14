@@ -121,10 +121,14 @@ def test_detection_and_alert_constraints(engine: Engine) -> None:
         engine, "anomaly_confirmation_states"
     )
 
-    evaluation_index = _index(
-        engine, "anomaly_evaluations", "ix_anomaly_evaluations_string_id_cycle_id"
+    assert ("string_id", "cycle_id") in _unique_column_sets(
+        engine, "anomaly_evaluations"
     )
-    assert evaluation_index["column_names"] == ["string_id", "cycle_id"]
+    columns = {
+        column["name"]: column
+        for column in inspect(engine).get_columns("anomaly_evaluations")
+    }
+    assert columns["context_json"]["nullable"]
 
     active_alert = _index(engine, "alerts", "uq_alerts_active_string_fingerprint")
     assert active_alert["unique"]

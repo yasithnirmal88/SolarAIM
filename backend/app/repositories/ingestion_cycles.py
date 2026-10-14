@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Sequence
 from datetime import datetime
 
 from sqlalchemy import select
@@ -15,6 +16,18 @@ class IngestionCycleRepository(Repository):
 
     def get(self, cycle_id: uuid.UUID) -> IngestionCycle | None:
         return self._session.get(IngestionCycle, cycle_id)
+
+    def window_starts(
+        self, cycle_ids: Sequence[uuid.UUID]
+    ) -> dict[uuid.UUID, datetime]:
+        if not cycle_ids:
+            return {}
+        rows = self._session.execute(
+            select(IngestionCycle.id, IngestionCycle.window_start).where(
+                IngestionCycle.id.in_(tuple(cycle_ids))
+            )
+        )
+        return {cycle_id: window_start for cycle_id, window_start in rows}
 
     def has_succeeded_window(
         self,

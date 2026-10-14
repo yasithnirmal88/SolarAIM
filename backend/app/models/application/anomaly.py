@@ -1,18 +1,19 @@
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
     Double,
     ForeignKey,
-    Index,
     Integer,
     String,
     UniqueConstraint,
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import ApplicationBase
@@ -21,7 +22,7 @@ from app.database.base import ApplicationBase
 class AnomalyEvaluation(ApplicationBase):
     __tablename__ = "anomaly_evaluations"
     __table_args__ = (
-        Index("ix_anomaly_evaluations_string_id_cycle_id", "string_id", "cycle_id"),
+        UniqueConstraint("string_id", "cycle_id"),
         CheckConstraint(
             "outcome IN ('normal', 'abnormal', 'ineligible')", name="outcome"
         ),
@@ -53,6 +54,7 @@ class AnomalyEvaluation(ApplicationBase):
     evaluated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    context_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
 class AnomalyConfirmationState(ApplicationBase):
