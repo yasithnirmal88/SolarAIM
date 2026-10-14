@@ -34,3 +34,25 @@ class MaintenanceRepository(Repository):
             .order_by(MaintenanceTask.created_at, MaintenanceTask.id)
         )
         return list(self._session.scalars(statement).all())
+
+    def list_filtered(
+        self,
+        *,
+        status: str | None = None,
+        alert_id: uuid.UUID | None = None,
+        asset_type: str | None = None,
+        asset_id: uuid.UUID | None = None,
+    ) -> list[MaintenanceTask]:
+        statement = select(MaintenanceTask)
+        if status is not None:
+            statement = statement.where(MaintenanceTask.status == status)
+        if alert_id is not None:
+            statement = statement.where(MaintenanceTask.alert_id == alert_id)
+        if asset_type is not None:
+            statement = statement.where(MaintenanceTask.asset_type == asset_type)
+        if asset_id is not None:
+            statement = statement.where(MaintenanceTask.asset_id == asset_id)
+        statement = statement.order_by(
+            MaintenanceTask.created_at, MaintenanceTask.id
+        )
+        return list(self._session.scalars(statement).all())
