@@ -1,0 +1,15 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.1.1, pluggy-1.6.0 -- C:\Projects\SolarAIM\backend\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Projects\SolarAIM\backend
+configfile: pyproject.toml
+plugins: anyio-4.15.1
+collecting ... collected 5 items
+
+tests/integration/test_detection_scenarios.py::test_cloud_one_abnormal_cycle_never_creates_an_alert PASSED [ 20%]
+tests/integration/test_detection_scenarios.py::test_sustained_fault_two_consecutive_cycles_create_exactly_one_alert PASSED [ 40%]
+tests/integration/test_detection_scenarios.py::test_stale_data_resets_the_flag_and_never_alerts PASSED [ 60%]
+tests/integration/test_detection_scenarios.py::test_night_is_ineligible_and_confirmation_stays_none PASSED [ 80%]
+tests/integration/test_detection_scenarios.py::test_unmonitoring_a_flagged_string_resets_without_an_alert PASSED [100%]
+
+============================= 5 passed in 13.18s ==============================

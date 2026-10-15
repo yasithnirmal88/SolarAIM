@@ -1,0 +1,49 @@
+﻿============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.1.1, pluggy-1.6.0
+rootdir: C:\Projects\SolarAIM\backend
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.15.1
+collected 348 items
+
+tests\integration\test_alert_service.py ...............                  [  4%]
+tests\integration\test_analysis_service.py ...............               [  8%]
+tests\integration\test_application_migration.py .......                  [ 10%]
+tests\integration\test_asset_sync.py ..                                  [ 11%]
+tests\integration\test_baseline_builder.py ........                      [ 13%]
+tests\integration\test_baseline_cli.py ...                               [ 14%]
+tests\integration\test_baseline_lookup_rebuild.py .                      [ 14%]
+tests\integration\test_baseline_samples.py .........                     [ 17%]
+tests\integration\test_baseline_scheduler.py .                           [ 17%]
+tests\integration\test_database_sessions.py ....                         [ 18%]
+tests\integration\test_detection_repositories.py ............            [ 22%]
+tests\integration\test_detection_scenarios.py .....                      [ 23%]
+tests\integration\test_foundation_repositories.py ....................   [ 29%]
+tests\integration\test_harness.py ....                                   [ 30%]
+tests\integration\test_ingestion_cli.py ....                             [ 31%]
+tests\integration\test_ingestion_scheduler.py .....                      [ 33%]
+tests\integration\test_ingestion_service.py .......                      [ 35%]
+tests\integration\test_ingestion_telemetry_repositories.py ...........   [ 38%]
+tests\integration\test_maintenance_service.py ..........                 [ 41%]
+tests\integration\test_migrate_cli.py .                                  [ 41%]
+tests\integration\test_seed_cli.py .                                     [ 41%]
+tests\integration\test_telemetry_migration.py ....                       [ 42%]
+tests\unit\test_backfill_bounds.py .....                                 [ 44%]
+tests\unit\test_baseline_buckets.py ............                         [ 47%]
+tests\unit\test_baseline_cells.py .....                                  [ 49%]
+tests\unit\test_baseline_lookup.py .............                         [ 52%]
+tests\unit\test_config.py .............................                  [ 61%]
+tests\unit\test_confirmation.py ............................             [ 69%]
+tests\unit\test_eligibility.py ................                          [ 73%]
+tests\unit\test_events.py ..                                             [ 74%]
+tests\unit\test_health.py .....                                          [ 75%]
+tests\unit\test_ingestion_validation.py ................................ [ 85%]
+..                                                                       [ 85%]
+tests\unit\test_logging.py .                                             [ 85%]
+tests\unit\test_mock_adapter.py .............                            [ 89%]
+tests\unit\test_outcome.py ..................                            [ 94%]
+tests\unit\test_scheduler.py ......                                      [ 96%]
+tests\unit\test_seed.py ....                                             [ 97%]
+tests\unit\test_sources.py ........                                      [100%]
+
+======================= 348 passed in 164.55s (0:02:44) =======================

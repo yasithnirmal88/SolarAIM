@@ -1,0 +1,45 @@
+docker exec infra-db-1 psql -U solaraim -d solaraim_app -c "SELECT s.code, a.fingerprint, a.status, a.severity, a.first_detected_at, a.confirmed_at, a.last_seen_at, a.recovered_at FROM alerts a JOIN strings s ON s.id = a.string_id ORDER BY s.code, a.confirmed_at;" -c "SELECT s.code, c.fingerprint, c.state, c.consecutive_count FROM anomaly_confirmation_states c JOIN strings s ON s.id = c.string_id ORDER BY s.code, c.fingerprint;" -c "SELECT (SELECT count(*) FROM alerts) AS alerts, (SELECT count(*) FROM anomaly_confirmation_states) AS confirmation_states;"
+
+         code          | fingerprint  | status | severity |   first_detected_at    |      confirmed_at      |      last_seen_at      |      recovered_at      
+-----------------------+--------------+--------+----------+------------------------+------------------------+------------------------+------------------------
+ mdb1-inverter-01-pv01 | low_current  | open   | medium   | 2026-09-29 05:05:00+00 | 2026-09-29 05:15:00+00 | 2026-09-29 05:15:00+00 | 2026-09-29 05:25:00+00
+ mdb1-inverter-01-pv09 | high_current | open   | low      | 2026-09-29 05:25:00+00 | 2026-09-29 05:35:00+00 | 2026-09-29 05:35:00+00 | 
+ mdb1-inverter-01-pv10 | high_current | open   | low      | 2026-09-29 05:25:00+00 | 2026-09-29 05:35:00+00 | 2026-09-29 05:35:00+00 | 
+ mdb1-inverter-01-pv11 | high_current | open   | low      | 2026-09-29 05:25:00+00 | 2026-09-29 05:35:00+00 | 2026-09-29 05:35:00+00 | 
+ mdb1-inverter-01-pv12 | high_current | open   | low      | 2026-09-29 05:25:00+00 | 2026-09-29 05:35:00+00 | 2026-09-29 05:35:00+00 | 
+ mdb1-inverter-01-pv15 | high_current | open   | low      | 2026-09-29 05:25:00+00 | 2026-09-29 05:35:00+00 | 2026-09-29 05:35:00+00 | 
+ mdb1-inverter-01-pv16 | high_current | open   | low      | 2026-09-29 05:25:00+00 | 2026-09-29 05:35:00+00 | 2026-09-29 05:35:00+00 | 
+(7 rows)
+
+         code          | fingerprint  |   state   | consecutive_count 
+-----------------------+--------------+-----------+-------------------
+ mdb1-inverter-01-pv01 | low_current  | none      |                 0
+ mdb1-inverter-01-pv02 | high_current | none      |                 0
+ mdb1-inverter-01-pv03 | high_current | none      |                 0
+ mdb1-inverter-01-pv04 | high_current | none      |                 0
+ mdb1-inverter-01-pv06 | high_current | none      |                 0
+ mdb1-inverter-01-pv07 | high_current | none      |                 0
+ mdb1-inverter-01-pv08 | high_current | none      |                 0
+ mdb1-inverter-01-pv09 | high_current | confirmed |                 2
+ mdb1-inverter-01-pv10 | high_current | confirmed |                 2
+ mdb1-inverter-01-pv11 | high_current | confirmed |                 2
+ mdb1-inverter-01-pv12 | high_current | confirmed |                 2
+ mdb1-inverter-01-pv13 | high_current | none      |                 0
+ mdb1-inverter-01-pv15 | high_current | confirmed |                 2
+ mdb1-inverter-01-pv16 | high_current | confirmed |                 2
+ mdb1-inverter-01-pv17 | high_current | none      |                 0
+ mdb1-inverter-01-pv18 | high_current | none      |                 0
+ mdb1-inverter-01-pv20 | high_current | none      |                 0
+ mdb1-inverter-01-pv21 | high_current | none      |                 0
+ mdb1-inverter-01-pv22 | high_current | none      |                 0
+ mdb1-inverter-01-pv23 | high_current | none      |                 0
+ mdb1-inverter-01-pv25 | high_current | none      |                 0
+ mdb1-inverter-01-pv26 | high_current | none      |                 0
+ mdb1-inverter-01-pv27 | high_current | none      |                 0
+ mdb1-inverter-01-pv28 | high_current | none      |                 0
+(24 rows)
+
+ alerts | confirmation_states 
+--------+---------------------
+      7 |                  24
+(1 row)

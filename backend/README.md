@@ -1,6 +1,6 @@
 # SolarAIM backend
 
-Phase 4 baselines on the Phase 3 ingestion path: expected-current cells, lookup with fallback, a nightly rebuild, and `rebuild-baselines`. Anomaly detection starts in Phase 5.
+Phase 5 detection on the Phase 4 baseline path. Each succeeded or partial cycle is evaluated per string. The same fingerprint on the next consecutive cycle confirms an alert. Maintenance tasks can be opened against an alert or an asset. HTTP routes start in Phase 6.
 
 ## Setup
 
@@ -40,6 +40,13 @@ uv sync
 | `BASELINE_MIN_IRRADIANCE_W_M2` | Provisional. Samples below this irradiance, in W/m2, are left out of a rebuild. Default 50. |
 | `BASELINE_WINDOW_DAYS` | Provisional. Trailing days of telemetry included in a rebuild. Default 60. |
 | `BASELINE_REBUILD_HOUR_LOCAL` | Provisional. Local hour (0-23) of the nightly baseline rebuild. Default 2. |
+| `STALE_TOLERANCE_MINUTES` | A reading older than this many minutes before the window is stale. Default 15. |
+| `EVAL_MIN_IRRADIANCE_W_M2` | Irradiance below this, in W/m2, is night. Default 200. |
+| `ZERO_CURRENT_A` | Current at or below this, in amperes, is treated as zero. Default 0.2. |
+| `ZERO_CURRENT_SIBLING_MIN_A` | Sibling median above this, in amperes, confirms zero current. Default 1.0. |
+| `LOW_CURRENT_RATIO` | Deviation ratio below this is low current. A ratio equal to this is normal. Default 0.60. |
+| `HIGH_CURRENT_RATIO` | Deviation ratio above this is high current. A ratio equal to this is normal. Default 1.40. |
+| `LOW_CURRENT_HIGH_SEVERITY_RATIO` | Low-current ratio below this is high severity. Default 0.50. |
 | `JWT_SECRET` | Required. Never commit a real value. |
 | `JWT_ALGORITHM` | Provisional `HS256` until Phase 6. |
 | `JWT_EXPIRES_MINUTES` | Provisional 720 (12 hours) until Phase 6. |
@@ -121,7 +128,7 @@ uv run python -m app.cli backfill --from 2026-09-01 --to 2026-09-28
 
 `backfill --days N` takes the last N plant-local calendar days up to the day that contains source time. `--from` and `--to` are a half-open range; a date with no offset is local midnight in the plant timezone. Each yielded day is one cycle whose window is that span in UTC, not a 10-minute window. The end is capped at the latest completed cycle boundary in source time, so the scheduler can continue from there. A day whose cycle already `succeeded` is skipped. A `failed` or `partial` day is run again. The command prints one line per day.
 
-Cycle windows use source time (`GET /api/v1/time` on the mock). The scheduler still wakes on the wall clock: `BackgroundScheduler`, interval `CYCLE_INTERVAL_MINUTES`, `coalesce=True`, `max_instances=1`, started from the `create_app()` lifespan only when `SCHEDULER_ENABLED=true`. Each wake runs every completed source window since the latest cycle for that source, oldest first. The first wake, when no cycle exists yet, runs only the latest completed window.
+Cycle windows use source time (`GET /api/v1/time` on the mock). The scheduler still wakes on the wall clock: `BackgroundScheduler`, interval `CYCLE_INTERVAL_MINUTES`, `coalesce=True`, `max_instances=1`, started from the `create_app()` lifespan only when `SCHEDULER_ENABLED=true`. Each wake runs every completed source window since the latest cycle for that source, oldest first. The first wake, when no cycle exists yet, runs only the latest completed window. After a window closes `succeeded` or `partial`, that same tick evaluates it. See Detection.
 
 `status=succeeded` means no rejections and no conflicts. `partial` means some of either. `failed` means the fetch failed after retries, or the telemetry transaction raised. `already_present` is not a rejection. A `conflict` increments `readings_rejected` and is logged with ids only.
 
@@ -158,6 +165,63 @@ code=vallibel-dolahena-plant-1 version=1 window=2026-07-29T18:25:00+00:00..2026-
 
 With `SCHEDULER_ENABLED=true`, process startup registers one job per plant. The id is `baseline-rebuild:<plant_id>`. The trigger is minute 0 of `BASELINE_REBUILD_HOUR_LOCAL` in the plant timezone, with `coalesce` and a single instance. The trigger follows the wall clock. The data window still comes from stored readings.
 
+## Detection
+
+An abnormal evaluation is a flag. The same fingerprint on the same string in the next consecutive cycle confirms an alert. Consecutive means the window of the previous abnormal cycle equals this window's start minus `CYCLE_INTERVAL_MINUTES`. A normal cycle resets a potential flag. A normal cycle after `confirmed` sets `recovered_at` and leaves the alert status unchanged. An ineligible cycle resets a potential flag and leaves a confirmed row as it is. Missing, stale, and invalid readings are ineligible and never confirm. Flags are not notified. [ADR-0006](../docs/adr/ADR-0006-detection-thresholds.md) records the thresholds.
+
+Only a cycle whose status is `succeeded` or `partial`, and whose window is exactly `CYCLE_INTERVAL_MINUTES` long, is evaluated, and each cycle only once. A day-long backfill cycle is skipped. An unknown cycle id raises `ValueError`. `evaluate_cycle` evaluates every string of every active plant and commits once.
+
+`run_ingestion_window` in `app/scheduler/jobs.py` is what the scheduler tick calls. When analysis raises, the error is logged with the cycle id and the error type, the application session is rolled back, and the cycle row stays as ingestion closed it. `run-cycle` and `backfill` stay ingestion-only.
+
+The first matching eligibility reason wins:
+
+1. `not_monitored`
+2. `stale` — no reading in `[window_start - STALE_TOLERANCE_MINUTES, window_end)`
+3. `no_reading` — the latest reading in that range falls before `window_start`
+4. `invalid_value` — current is non-finite or negative. A `clamped` reading of 0 A is valid.
+5. `no_environment` — no environment row within `ENVIRONMENT_MATCH_TOLERANCE_MINUTES`, or its irradiance is null
+6. `night` — irradiance is below `EVAL_MIN_IRRADIANCE_W_M2`
+7. `inverter_not_producing` — no inverter row at the same `(inverter_id, observed_at)`, or `status_norm` is not `producing`
+8. `insufficient_baseline` — lookup returns `InsufficientBaseline`, or expected current is at or below `ZERO_CURRENT_A`
+
+For an eligible string, `deviation_ratio` is actual current divided by expected current. Precedence:
+
+1. `zero_current` when actual current is at or below `ZERO_CURRENT_A` and the median of the other monitored strings on the same inverter that have a valid cycle reading is above `ZERO_CURRENT_SIBLING_MIN_A`. With no such siblings this rule does not fire.
+2. `low_current` when the ratio is below `LOW_CURRENT_RATIO`.
+3. `high_current` when the ratio is above `HIGH_CURRENT_RATIO`.
+4. Otherwise `normal`.
+
+`zero_current` is severity `high`. `low_current` below `LOW_CURRENT_HIGH_SEVERITY_RATIO` is `high`; any other `low_current` is `medium`. `high_current` is `low`. `normal` has no fingerprint and no severity. The fingerprint strings are `zero_current`, `low_current`, and `high_current`.
+
+One confirmation row is stored per `(string_id, fingerprint)`, with state `none`, `potential`, or `confirmed`. When a row changes, that evaluation's `context_json` is `{"transitions": [{"fingerprint", "from_state", "to_state", "consecutive_count"}]}`. There is no `confirmation_transitions` table.
+
+A confirmed event opens one active alert per `(string, fingerprint)`. A later abnormal cycle on that same fingerprint refreshes it: `last_seen_at` moves to this reading, severity rises only (`low`, then `medium`, then `high`), and `recovered_at` is cleared. When the active alert has already been resolved, that cycle opens a new alert. `acknowledge` moves `open` to `acknowledged`. `resolve` moves `open` or `acknowledged` to `resolved` and requires a note. Each user action writes one audit row and commits. Opening or refreshing an alert is not audited.
+
+Maintenance statuses are `open`, `in_progress`, and `completed`. `complete` requires a note and does not change the alert.
+
+From `backend/`, with the mock running and `SOURCE_ADAPTER=mock`:
+
+```text
+uv run python scripts/demo_two_cycle.py
+uv run python scripts/demo_two_cycle.py --start 2026-09-29T10:00:00+05:30
+```
+
+The script drives `POST /api/v1/control/clock`, `POST /api/v1/control/cloud`, `POST /api/v1/control/faults`, and `DELETE /api/v1/control/faults/{id}`, then runs `run_ingestion_window` for each window. It refuses when an ingestion cycle already overlaps that range. The saved run is `docs/evidence/phase-05/demo-run.log`. Its first window is `2026-09-29T10:00:00+05:30` on `mdb1-inverter-01-pv01` (mock id `BN2531044120:PV1`). Cloud factor 0.4 covers 10:00–10:10. A multiplier fault of 0.5 covers 10:30–11:00 and is deleted before 11:00–11:10. All seven cycles are `succeeded`, each with `received=62`, `stored=62`, `rejected=0`.
+
+| Window (Asia/Colombo) | pv01 evaluation | Confirmation and alert |
+|---|---|---|
+| 10:00–10:10 cloud | abnormal `low_current`, severity `high`, ratio 0.3903, actual 1.6040 A, expected 4.1100 A, irradiance 429 | `none` → `potential`, count 1. No alert. |
+| 10:10–10:20 clear | normal, ratio 0.9648 | `potential` → `none`. No alert. |
+| 10:20–10:30 gap | normal, ratio 0.9859 | No transition. No alert. |
+| 10:30–10:40 fault | abnormal `low_current`, severity `medium`, ratio 0.5097 | `none` → `potential`. No alert. |
+| 10:40–10:50 fault | abnormal `low_current`, severity `medium`, ratio 0.5915 | `potential` → `confirmed`, count 2. Alert `a8f2b77f-c8d3-44c9-b516-0fd2a24292e9` opened, status `open`, severity `medium`. `first_detected_at` 10:35, `confirmed_at` and `last_seen_at` 10:45. |
+| 10:50–11:00 fault | normal, ratio 0.8308, actual 5.5500 A, expected 6.6800 A, irradiance 654 | `confirmed` → `none`. `recovered_at` 10:55. Status stayed `open`. |
+| 11:00–11:10 clear | normal, ratio 0.9260 | No transition. The same alert row, still `open`, `recovered_at` still 10:55. |
+
+The 10:50 window stayed at or above the 0.60 ratio after the 0.5 scale, so that cycle recovered the alert. The log has no refresh line for pv01.
+
+`docs/evidence/phase-05/demo-tables.txt` is the psql dump of `alerts` and `anomaly_confirmation_states` after that run: 7 alerts and 24 confirmation rows. pv01 matches the log (`low_current`, `open`, `medium`, `recovered_at` `2026-09-29 05:25:00+00`, state `none`, count 0). Six other strings on inverter-01 (`pv09`, `pv10`, `pv11`, `pv12`, `pv15`, `pv16`) are open `high_current` alerts at severity `low`, with empty `recovered_at`, `first_detected_at` `2026-09-29 05:25:00+00`, `confirmed_at` `2026-09-29 05:35:00+00`, and confirmation state `confirmed` count 2. The other 18 confirmation rows are `none` with count 0. The dump does not list `pv05`, `pv14`, `pv19`, or `pv24`.
+
 ## Run
 
 From `backend/`:
@@ -179,7 +243,7 @@ uv run pytest -m "not integration"
 uv run pytest
 ```
 
-The full suite needs the compose databases. On 2026-10-13, `uv run pytest` reported 236 passed in 135.82s. See `docs/evidence/phase-04/`.
+The full suite needs the compose databases. On 2026-10-15, `uv run pytest` reported 348 passed in 164.55s. `uv run pytest tests/integration/test_detection_scenarios.py -v` reported 5 passed in 13.18s. See `docs/evidence/phase-05/`.
 
 ## Asset ids
 
@@ -212,19 +276,39 @@ These rules are final. Telemetry rows store asset and cycle ids as UUIDs and do 
 
 `TelemetryRepository.environment_at(plant_id, observed_at, tolerance)` returns the nearest `environment_readings` row within `tolerance` on either side of `observed_at`, or none. The repository receives the tolerance. It does not read settings. Phase 5 joins environment at evaluation time. Ingestion stores the raw rows.
 
-## Handoff to Phase 5
+## Handoff to Phase 6
 
-`BaselineLookup` takes the application session, the plant id, and settings. `expected(string_id, observed_at, irradiance)` returns `ExpectedCurrent` or `InsufficientBaseline`. `ExpectedCurrent` carries `expected_current_a`, `p10_current_a`, `p90_current_a`, `level` (`string`, `inverter`, `plant`, or `neighbour`), `confidence` (`high`, `medium`, or `low`), `sample_count`, and `version`. `InsufficientBaseline` carries `string_id` and `version`. `version` is `None` when the plant has no effective cells. Build one instance per cycle and reuse it for every `expected` call in that cycle.
+Phase 6 exposes these services over HTTP. There is no route in this tree yet. There is no `confirmation_transitions` table. A changed confirmation row is stored on the evaluation as `context_json`: `{"transitions": [{"fingerprint", "from_state", "to_state", "consecutive_count"}]}`. When nothing changes, `context_json` is null. Confirmation state lives in `anomaly_confirmation_states`, one row per `(string_id, fingerprint)`, state `none`, `potential`, or `confirmed`.
 
-On 2026-10-13, loading the version 1 snapshot for `vallibel-dolahena-plant-1` took 2.924 seconds (`time.perf_counter`). The next 10,051 `expected` calls took 0.372 seconds, 37.0 microseconds each. Those calls used every monitored-string reading from `2026-09-14T01:15:00+00:00` through `2026-09-14T05:05:00+00:00` whose nearest environment irradiance was at least 200 W/m2. 8,981 returned `string` (6,199 `high`, 2,782 `medium`), 642 returned `neighbour` (`low`), and 428 returned `InsufficientBaseline`.
+`AnalysisService(application_session, telemetry_session, settings, dispatcher, alerts).evaluate_cycle(cycle_id) -> CycleEvaluationResult`. `CycleEvaluationResult` has `cycle_id`, `status` (`evaluated` or `skipped`), `skip_reason`, and counts `normal`, `abnormal`, `ineligible`, `flags`, `confirmations`, `refreshes`, `recoveries`. Skip reasons are `status_not_evaluable`, `not_a_cycle_window`, and `already_evaluated`. An unknown `cycle_id` raises `ValueError`. The service has no list method. `AnomalyRepository` reads what Phase 6 will show: `get_evaluation(string_id, cycle_id)`, `list_evaluations(string_id, cycle_id)`, and `get_state(string_id, fingerprint)`.
 
-Every monitored string has at least one daylight string-level cell (bucket at least 200 W/m2 and `sample_count` at least 12). The rebuild report's `insufficient` list is empty, and no monitored string is limited to the plant level. Eight strings on the seeded inverters have expected current 0 A in all 90 of their qualifying daylight cells, local hours 6 through 17: `mdb1-inverter-01-pv05`, `mdb1-inverter-01-pv14`, `mdb1-inverter-01-pv19`, `mdb1-inverter-01-pv24`, and the same four indexes on `mdb1-inverter-02`. On inverters 03-09, sync stored the low-output strings as `monitored=false`. Inverters 01 and 02 already existed from seed, and sync leaves `monitored` as it is, so these eight stayed monitored. They are the candidates for `monitored=false`. `mdb1-inverter-04-pv04`, `mdb1-inverter-04-pv07`, and `mdb1-inverter-04-pv12` each have one qualifying daylight cell at 0 A, at local hour 6, and 89 other qualifying daylight cells. Phase 4 left every `monitored` flag as sync stored it.
+`ConfirmedAlertEvent` is a frozen dataclass with `string_id`, `fingerprint`, `severity`, `cycle_id`, `first_detected_at`, and `confirmed_at`. `EventDispatcher.subscribe(event_type, handler)` and `publish(event)` run handlers synchronously in order. The tick builds one dispatcher per cycle and subscribes `AlertService.on_confirmed`. There is no global dispatcher.
 
-All 252 strings have at least one string reading, including the 56 seeded on `mdb1-inverter-01` and `mdb1-inverter-02`. Thirty-eight strings on inverters 03-09 are already `monitored=false`. Their readings are stored and they are left out of the baseline.
+`AlertService(session)`:
 
-This load covers local 2026-08-27 00:00 through 2026-09-27 23:55 (`2026-08-26T18:30:00+00:00` through `2026-09-27T18:25:00+00:00`) for 9 inverters. The store holds 1,510,570 string readings, 54,195 inverter readings, 8,830 environment readings, and 8,971 plant readings. The backfill wrote 32 day cycles: 10 `succeeded` and 22 `partial`, with 6,890 readings rejected. `alerts` had 0 rows, so this rebuild excluded no reading for an alert. When an alert exists, that string's readings from `first_detected_at` until the earliest non-null of `resolved_at` and `recovered_at` are left out of the sample set. Both timestamps null means the exclusion stays open. Sibling and plant levels are computed from the string cells, so an excluded reading feeds no level. [ADR-0005](../docs/adr/ADR-0005-baseline-parameters.md) records that difference from plan 04 section 2.3.
+- `on_confirmed(event) -> None`. Creates the active alert, or refreshes it when one already exists. On the partial unique index it re-reads and refreshes. It does not commit.
+- `refresh(string_id, fingerprint, seen_at, severity) -> None`. Updates the active alert. With no active alert it returns.
+- `mark_recovered(string_id, fingerprint, at) -> None`. Sets `recovered_at` on the active alert. The arguments are the string and the fingerprint. Analysis does not hold alert ids. With no active alert it returns. Status is unchanged. There is no auto-resolve.
+- `acknowledge(alert_id, user_id) -> Alert`. `open` → `acknowledged`. Any other status raises `InvalidTransitionError`.
+- `resolve(alert_id, user_id, note) -> Alert`. `open` or `acknowledged` → `resolved`. A blank note raises `ValidationError`.
 
-`python -m app.cli` implements `migrate`, `seed`, `sync-assets`, `run-cycle`, `backfill`, and `rebuild-baselines`.
+`MaintenanceService(session)`:
+
+- `create_from_alert(alert_id, user_id, title, description=None, assignee=None) -> MaintenanceTask`. `asset_type='string'`, `asset_id` is the alert's string. Any alert status is allowed.
+- `create_for_asset(asset_type, asset_id, user_id, title, description=None, assignee=None) -> MaintenanceTask`. `asset_type` is `plant`, `inverter`, `string`, or `panel`. A missing asset raises `NotFoundError`.
+- `start(task_id, user_id) -> MaintenanceTask`. `open` → `in_progress`.
+- `complete(task_id, user_id, note) -> MaintenanceTask`. `open` or `in_progress` → `completed`. A blank note raises `ValidationError`. `completed` is terminal. The alert is left unchanged.
+- `list(status=None, alert_id=None, asset_type=None, asset_id=None) -> list[MaintenanceTask]`, ordered by `created_at`.
+
+An unknown alert or task id raises `NotFoundError`. `acknowledge`, `resolve`, and every maintenance action commit and write one audit row through `AuditService.record(user_id, action, resource_type, resource_id, context)`. Actions are `alert.acknowledge`, `alert.resolve`, `maintenance.create`, `maintenance.start`, and `maintenance.complete`. Resource types are `alert` and `maintenance_task`. `context` holds `from_status`, `to_status`, and any note.
+
+`app/core/errors.py`: `DomainError`, `NotFoundError`, `InvalidTransitionError`, `ValidationError`. Phase 6 maps those to HTTP responses.
+
+`python -m app.cli` implements `migrate`, `seed`, `sync-assets`, `run-cycle`, `backfill`, and `rebuild-baselines`. Those commands do not evaluate.
+
+The eight seeded strings with expected current 0 A in every qualifying daylight cell are still `monitored=true`: `mdb1-inverter-01-pv05`, `mdb1-inverter-01-pv14`, `mdb1-inverter-01-pv19`, `mdb1-inverter-01-pv24`, and the same four indexes on `mdb1-inverter-02`. Phase 5 did not change any `monitored` flag. Expected current at or below `ZERO_CURRENT_A` is `insufficient_baseline`.
+
+After the 2026-09-29 demo, `alerts` has 7 rows and `anomaly_confirmation_states` has 24. See `docs/evidence/phase-05/demo-tables.txt`.
 
 Telemetry has no retention or compression policy.
 
@@ -234,9 +318,6 @@ Values below stay provisional. Owners are in `plans/00-decisions.md`.
 
 | Decision | Owner | Provisional value already in this tree |
 |---|---|---|
-| Deviation threshold, direction, severity formula | Phase 5 | None in settings. Plan default: abnormal when actual is below 70% of expected at irradiance of at least 200 W/m2. |
-| Auto-resolve of alerts when the string recovers | Phase 5 | Alerts do not auto-resolve. |
-| Maintenance status set | Phase 5 | Schema allows `open`, `in_progress`, `completed`. |
 | Password hashing parameters, JWT algorithm and expiry | Phase 6 | argon2 via `PasswordHasher` defaults. `JWT_ALGORITHM=HS256`. `JWT_EXPIRES_MINUTES=720`. Nothing issues tokens. |
 | Northbound endpoint and field mapping | Phase 8 | `SOURCE_ADAPTER=northbound` raises `NotImplementedError`. |
 | Notification channels beyond email | Phase 9 | None. |
