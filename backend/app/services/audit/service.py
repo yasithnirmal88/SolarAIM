@@ -15,7 +15,7 @@ class AuditService:
 
     def record(
         self,
-        user_id: uuid.UUID,
+        user_id: uuid.UUID | None,
         action: str,
         resource_type: str,
         resource_id: str,

@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api.v1.health import StoreCheck, build_health_router
+from app.api.v1.router import router as api_v1_router
 from app.core.config import Settings, get_settings
 from app.database.application import application_store_is_up
 from app.database.telemetry import telemetry_store_is_up
@@ -40,6 +41,7 @@ def create_app(
             telemetry_store_check=telemetry_store_check,
         )
     )
+    app.include_router(api_v1_router)
     return app
 
 
