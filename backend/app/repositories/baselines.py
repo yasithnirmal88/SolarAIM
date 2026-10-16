@@ -70,3 +70,29 @@ class BaselineRepository(Repository):
             BaselineProfile.effective.is_(True),
         )
         return list(self._session.scalars(statement).all())
+
+    def effective_version(self, string_id: uuid.UUID) -> int | None:
+        version = self._session.scalar(
+            select(func.max(BaselineProfile.version)).where(
+                BaselineProfile.string_id == string_id,
+                BaselineProfile.effective.is_(True),
+            )
+        )
+        return None if version is None else int(version)
+
+    def list_for_string(
+        self, string_id: uuid.UUID, version: int
+    ) -> list[BaselineProfile]:
+        statement = (
+            select(BaselineProfile)
+            .where(
+                BaselineProfile.string_id == string_id,
+                BaselineProfile.version == version,
+            )
+            .order_by(
+                BaselineProfile.month,
+                BaselineProfile.hour_of_day_local,
+                BaselineProfile.irradiance_bucket,
+            )
+        )
+        return list(self._session.scalars(statement).all())

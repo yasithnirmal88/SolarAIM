@@ -2,11 +2,18 @@ import uuid
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.models.application.ingestion import IngestionCycle
 from app.repositories.base import Repository, RepositoryError
+
+
+def _source_filters(source_key: str, status: str | None) -> tuple[object, ...]:
+    filters: list[object] = [IngestionCycle.source_key == source_key]
+    if status is not None:
+        filters.append(IngestionCycle.status == status)
+    return tuple(filters)
 
 
 class IngestionCycleRepository(Repository):
@@ -57,6 +64,31 @@ class IngestionCycleRepository(Repository):
             )
             .limit(1)
         )
+
+    def list_by_source(
+        self,
+        source_key: str,
+        *,
+        limit: int,
+        offset: int,
+        status: str | None = None,
+    ) -> list[IngestionCycle]:
+        statement = (
+            select(IngestionCycle)
+            .where(*_source_filters(source_key, status))
+            .order_by(IngestionCycle.window_start.desc(), IngestionCycle.id)
+            .limit(limit)
+            .offset(offset)
+        )
+        return list(self._session.scalars(statement).all())
+
+    def count_by_source(self, source_key: str, *, status: str | None = None) -> int:
+        count = self._session.scalar(
+            select(func.count())
+            .select_from(IngestionCycle)
+            .where(*_source_filters(source_key, status))
+        )
+        return 0 if count is None else int(count)
 
     def close(
         self,

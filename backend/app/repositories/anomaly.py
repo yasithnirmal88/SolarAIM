@@ -1,6 +1,8 @@
 import uuid
+from collections.abc import Sequence
+from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 
@@ -48,6 +50,82 @@ class AnomalyRepository(Repository):
                 AnomalyEvaluation.cycle_id == cycle_id,
             )
         )
+
+    def list_for_cycle(self, cycle_id: uuid.UUID) -> list[AnomalyEvaluation]:
+        statement = (
+            select(AnomalyEvaluation)
+            .where(AnomalyEvaluation.cycle_id == cycle_id)
+            .order_by(
+                AnomalyEvaluation.observed_at.asc().nulls_last(),
+                AnomalyEvaluation.id,
+            )
+        )
+        return list(self._session.scalars(statement).all())
+
+    def list_for_string_between(
+        self, string_id: uuid.UUID, start: datetime, end: datetime
+    ) -> list[AnomalyEvaluation]:
+        """Evaluations whose ``observed_at`` falls in half-open ``[start, end)``."""
+        statement = (
+            select(AnomalyEvaluation)
+            .where(
+                AnomalyEvaluation.string_id == string_id,
+                AnomalyEvaluation.observed_at >= start,
+                AnomalyEvaluation.observed_at < end,
+            )
+            .order_by(AnomalyEvaluation.observed_at, AnomalyEvaluation.id)
+        )
+        return list(self._session.scalars(statement).all())
+
+    def count_outcomes(self, cycle_id: uuid.UUID) -> dict[str, int]:
+        counts = {"normal": 0, "abnormal": 0, "ineligible": 0}
+        rows = self._session.execute(
+            select(AnomalyEvaluation.outcome, func.count())
+            .where(AnomalyEvaluation.cycle_id == cycle_id)
+            .group_by(AnomalyEvaluation.outcome)
+        )
+        for outcome, count in rows:
+            if outcome in counts:
+                counts[outcome] = int(count)
+        return counts
+
+    def list_potential(
+        self,
+        string_ids: Sequence[uuid.UUID],
+        *,
+        limit: int,
+        offset: int,
+    ) -> list[AnomalyConfirmationState]:
+        if not string_ids:
+            return []
+        statement = (
+            select(AnomalyConfirmationState)
+            .where(
+                AnomalyConfirmationState.string_id.in_(tuple(string_ids)),
+                AnomalyConfirmationState.state == "potential",
+            )
+            .order_by(
+                AnomalyConfirmationState.updated_at.desc(),
+                AnomalyConfirmationState.string_id,
+                AnomalyConfirmationState.fingerprint,
+            )
+            .limit(limit)
+            .offset(offset)
+        )
+        return list(self._session.scalars(statement).all())
+
+    def count_potential(self, string_ids: Sequence[uuid.UUID]) -> int:
+        if not string_ids:
+            return 0
+        count = self._session.scalar(
+            select(func.count())
+            .select_from(AnomalyConfirmationState)
+            .where(
+                AnomalyConfirmationState.string_id.in_(tuple(string_ids)),
+                AnomalyConfirmationState.state == "potential",
+            )
+        )
+        return 0 if count is None else int(count)
 
     def has_evaluations(self, cycle_id: uuid.UUID) -> bool:
         found = self._session.scalar(
