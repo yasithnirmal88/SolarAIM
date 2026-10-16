@@ -1,6 +1,7 @@
 """Maintenance task CRUD and status transitions. Every action commits with audit."""
 
 import uuid
+from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
@@ -15,6 +16,14 @@ _OPEN = "open"
 _IN_PROGRESS = "in_progress"
 _COMPLETED = "completed"
 _ASSET_TYPES = frozenset({"plant", "inverter", "string", "panel"})
+
+
+@dataclass(frozen=True)
+class MaintenancePage:
+    items: list[MaintenanceTask]
+    total: int
+    limit: int
+    offset: int
 
 
 class MaintenanceService:
@@ -151,6 +160,47 @@ class MaintenanceService:
             asset_id=asset_id,
         )
 
+    def get(self, task_id: uuid.UUID) -> MaintenanceTask:
+        return self._require(task_id)
+
+    def list_for_plant(
+        self,
+        plant_id: uuid.UUID,
+        *,
+        status: str | None = None,
+        limit: int,
+        offset: int,
+    ) -> MaintenancePage:
+        """Tasks whose asset belongs to the plant, newest ``created_at`` first."""
+        if self._assets.get_plant(plant_id) is None:
+            raise NotFoundError(f"plant {plant_id} does not exist")
+        inverter_ids = [row.id for row in self._assets.list_inverters(plant_id)]
+        string_ids = [
+            row.id for row in self._assets.list_strings_for_plant(plant_id)
+        ]
+        panel_ids = self._assets.list_panel_ids_for_plant(plant_id)
+        chosen = _optional(status)
+        return MaintenancePage(
+            items=self._tasks.list_for_plant_assets(
+                plant_id,
+                inverter_ids,
+                string_ids,
+                panel_ids,
+                status=chosen,
+                limit=limit,
+                offset=offset,
+            ),
+            total=self._tasks.count_for_plant_assets(
+                plant_id,
+                inverter_ids,
+                string_ids,
+                panel_ids,
+                status=chosen,
+            ),
+            limit=limit,
+            offset=offset,
+        )
+
     def _require(self, task_id: uuid.UUID) -> MaintenanceTask:
         task = self._tasks.get(task_id)
         if task is None:
@@ -166,3 +216,12 @@ class MaintenanceService:
         }[asset_type]
         if exists is None:
             raise NotFoundError(f"{asset_type} {asset_id} does not exist")
+
+
+def _optional(value: str | None) -> str | None:
+    if value is None:
+        return None
+    chosen = value.strip()
+    if chosen == "":
+        return None
+    return chosen

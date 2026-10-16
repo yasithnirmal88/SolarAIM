@@ -1,0 +1,118 @@
+import uuid
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_app_session, get_current_user, require_permission
+from app.models.application.alert import Alert
+from app.models.application.anomaly import AnomalyEvaluation
+from app.models.application.user import User
+from app.schemas.alerts import AlertDetailResponse, AlertResolveRequest, AlertResponse
+from app.schemas.common import Page
+from app.schemas.evaluations import EvaluationResponse
+from app.services.alerts.service import AlertService
+from app.services.analysis.queries import AnalysisQuery
+
+router = APIRouter(tags=["alerts"])
+
+
+def _alert(alert: Alert) -> AlertResponse:
+    return AlertResponse(
+        id=alert.id,
+        string_id=alert.string_id,
+        fingerprint=alert.fingerprint,
+        status=alert.status,
+        severity=alert.severity,
+        first_detected_at=alert.first_detected_at,
+        confirmed_at=alert.confirmed_at,
+        last_seen_at=alert.last_seen_at,
+        recovered_at=alert.recovered_at,
+        acknowledged_by=alert.acknowledged_by,
+        acknowledged_at=alert.acknowledged_at,
+        resolved_by=alert.resolved_by,
+        resolved_at=alert.resolved_at,
+        resolution_note=alert.resolution_note,
+    )
+
+
+def _evaluation(row: AnomalyEvaluation) -> EvaluationResponse:
+    context: dict[str, Any] | None = row.context_json
+    return EvaluationResponse(
+        id=row.id,
+        string_id=row.string_id,
+        cycle_id=row.cycle_id,
+        observed_at=row.observed_at,
+        actual_current_a=row.actual_current_a,
+        expected_current_a=row.expected_current_a,
+        deviation_ratio=row.deviation_ratio,
+        irradiance_w_m2=row.irradiance_w_m2,
+        baseline_level=row.baseline_level,
+        baseline_confidence=row.baseline_confidence,
+        outcome=row.outcome,
+        fingerprint=row.fingerprint,
+        ineligibility_reason=row.ineligibility_reason,
+        severity=row.severity,
+        evaluated_at=row.evaluated_at,
+        context_json=context,
+    )
+
+
+@router.get("/plants/{plant_id}/alerts", summary="List alerts")
+def list_alerts(
+    plant_id: uuid.UUID,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    status: Annotated[str | None, Query()] = None,
+    severity: Annotated[str | None, Query()] = None,
+    _user: User = Depends(get_current_user),
+    session: Session = Depends(get_app_session),
+) -> Page[AlertResponse]:
+    page = AlertService(session).list(
+        plant_id,
+        status=status,
+        severity=severity,
+        limit=limit,
+        offset=offset,
+    )
+    return Page(
+        items=[_alert(alert) for alert in page.items],
+        total=page.total,
+        limit=page.limit,
+        offset=page.offset,
+    )
+
+
+@router.get("/alerts/{alert_id}", summary="Get an alert")
+def get_alert(
+    alert_id: uuid.UUID,
+    _user: User = Depends(get_current_user),
+    session: Session = Depends(get_app_session),
+) -> AlertDetailResponse:
+    alert = AlertService(session).get(alert_id)
+    timeline = AnalysisQuery(session).evaluations_inclusive(
+        alert.string_id, alert.first_detected_at, alert.last_seen_at
+    )
+    return AlertDetailResponse(
+        **_alert(alert).model_dump(),
+        timeline=[_evaluation(row) for row in timeline],
+    )
+
+
+@router.post("/alerts/{alert_id}/acknowledge", summary="Acknowledge an alert")
+def acknowledge_alert(
+    alert_id: uuid.UUID,
+    user: User = Depends(require_permission("acknowledge_alerts")),
+    session: Session = Depends(get_app_session),
+) -> AlertResponse:
+    return _alert(AlertService(session).acknowledge(alert_id, user.id))
+
+
+@router.post("/alerts/{alert_id}/resolve", summary="Resolve an alert")
+def resolve_alert(
+    alert_id: uuid.UUID,
+    body: AlertResolveRequest,
+    user: User = Depends(require_permission("resolve_alerts")),
+    session: Session = Depends(get_app_session),
+) -> AlertResponse:
+    return _alert(AlertService(session).resolve(alert_id, user.id, body.note))

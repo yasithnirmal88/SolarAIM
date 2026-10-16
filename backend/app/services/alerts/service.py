@@ -6,6 +6,7 @@ row in the same transaction. Opening and refreshing an alert is not audited.
 """
 
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
@@ -14,6 +15,7 @@ from app.core.errors import InvalidTransitionError, NotFoundError, ValidationErr
 from app.core.events import ConfirmedAlertEvent
 from app.models.application.alert import Alert
 from app.repositories.alerts import AlertRepository
+from app.repositories.assets import AssetRepository
 from app.repositories.base import RepositoryError
 from app.services.audit.service import AuditService
 
@@ -23,10 +25,19 @@ _ACKNOWLEDGED = "acknowledged"
 _RESOLVED = "resolved"
 
 
+@dataclass(frozen=True)
+class AlertPage:
+    items: list[Alert]
+    total: int
+    limit: int
+    offset: int
+
+
 class AlertService:
     def __init__(self, session: Session) -> None:
         self._session = session
         self._alerts = AlertRepository(session)
+        self._assets = AssetRepository(session)
         self._audit = AuditService(session)
 
     def on_confirmed(self, event: ConfirmedAlertEvent) -> None:
@@ -113,6 +124,41 @@ class AlertService:
         self._session.commit()
         return alert
 
+    def get(self, alert_id: uuid.UUID) -> Alert:
+        return self._require(alert_id)
+
+    def list(
+        self,
+        plant_id: uuid.UUID,
+        *,
+        status: str | None = None,
+        severity: str | None = None,
+        limit: int,
+        offset: int,
+    ) -> AlertPage:
+        """Alerts on the plant's strings, newest ``confirmed_at`` first."""
+        if self._assets.get_plant(plant_id) is None:
+            raise NotFoundError(f"plant {plant_id} does not exist")
+        string_ids = [
+            row.id for row in self._assets.list_strings_for_plant(plant_id)
+        ]
+        chosen_status = _optional(status)
+        chosen_severity = _optional(severity)
+        return AlertPage(
+            items=self._alerts.list_for_strings(
+                string_ids,
+                status=chosen_status,
+                severity=chosen_severity,
+                limit=limit,
+                offset=offset,
+            ),
+            total=self._alerts.count_for_strings(
+                string_ids, status=chosen_status, severity=chosen_severity
+            ),
+            limit=limit,
+            offset=offset,
+        )
+
     def _require(self, alert_id: uuid.UUID) -> Alert:
         alert = self._alerts.get(alert_id)
         if alert is None:
@@ -142,3 +188,12 @@ def _new_alert(event: ConfirmedAlertEvent) -> Alert:
 def _require_aware(value: datetime, name: str) -> None:
     if value.tzinfo is None or value.tzinfo.utcoffset(value) is None:
         raise ValueError(f"{name} must be timezone-aware")
+
+
+def _optional(value: str | None) -> str | None:
+    if value is None:
+        return None
+    chosen = value.strip()
+    if chosen == "":
+        return None
+    return chosen

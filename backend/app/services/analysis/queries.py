@@ -63,6 +63,12 @@ class AnalysisQuery:
             raise ValidationError("range longer than 7 days")
         return self._anomaly.list_for_string_between(string_id, start, end)
 
+    def evaluations_inclusive(
+        self, string_id: uuid.UUID, start: datetime, end: datetime
+    ) -> list[AnomalyEvaluation]:
+        """Evaluations whose ``observed_at`` falls in inclusive ``[start, end]``."""
+        return self._anomaly.list_observed_inclusive(string_id, start, end)
+
     def flags(
         self, plant_id: uuid.UUID, *, limit: int, offset: int
     ) -> FlagPage:

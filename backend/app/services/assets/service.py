@@ -22,6 +22,7 @@ from app.models.application.ingestion import IngestionCycle
 from app.repositories.alerts import AlertRepository
 from app.repositories.assets import AssetRepository
 from app.repositories.ingestion_cycles import IngestionCycleRepository
+from app.services.audit.service import AuditService
 from app.sources.base import ExternalSourceClient
 from app.sources.dto import SourceAsset
 
@@ -222,12 +223,14 @@ class PlantDetail:
 
 
 class AssetService:
-    """Plant, inverter, and string reads, including the plant summary."""
+    """Plant, inverter, and string reads, plus the monitored toggle."""
 
     def __init__(self, session: Session) -> None:
+        self._session = session
         self._assets = AssetRepository(session)
         self._alerts = AlertRepository(session)
         self._cycles = IngestionCycleRepository(session)
+        self._audit = AuditService(session)
 
     def list_plants(self) -> list[Plant]:
         return self._assets.list_plants()
@@ -270,6 +273,22 @@ class AssetService:
         if solar_string is None:
             raise NotFoundError(f"string {string_id} does not exist")
         return solar_string
+
+    def set_string_monitored(
+        self, string_id: uuid.UUID, monitored: bool, user_id: uuid.UUID
+    ) -> SolarString:
+        solar_string = self.get_string(string_id)
+        previous = solar_string.monitored
+        updated = self._assets.set_string_monitored(string_id, monitored)
+        self._audit.record(
+            user_id,
+            "string.monitored",
+            "string",
+            str(updated.id),
+            {"from_value": previous, "to_value": monitored},
+        )
+        self._session.commit()
+        return updated
 
     def _require_plant(self, plant_id: uuid.UUID) -> Plant:
         plant = self._assets.get_plant(plant_id)

@@ -144,6 +144,14 @@ class AssetRepository(Repository):
         self._session.flush()
         return solar_string
 
+    def set_string_monitored(
+        self, string_id: uuid.UUID, monitored: bool
+    ) -> SolarString:
+        solar_string = self._require(SolarString, string_id, "string")
+        solar_string.monitored = monitored
+        self._session.flush()
+        return solar_string
+
     def add_panel(self, panel: Panel) -> Panel:
         if self._session.get(SolarString, panel.string_id) is None:
             raise RepositoryError("parent string does not exist")
@@ -175,6 +183,15 @@ class AssetRepository(Repository):
     def list_panels(self, string_id: uuid.UUID) -> list[Panel]:
         statement = (
             select(Panel).where(Panel.string_id == string_id).order_by(Panel.position)
+        )
+        return list(self._session.scalars(statement).all())
+
+    def list_panel_ids_for_plant(self, plant_id: uuid.UUID) -> list[uuid.UUID]:
+        statement = (
+            select(Panel.id)
+            .join(SolarString, Panel.string_id == SolarString.id)
+            .join(Inverter, SolarString.inverter_id == Inverter.id)
+            .where(Inverter.plant_id == plant_id)
         )
         return list(self._session.scalars(statement).all())
 

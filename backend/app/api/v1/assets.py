@@ -3,7 +3,7 @@ import uuid
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_app_session, get_current_user
+from app.api.deps import get_app_session, get_current_user, require_permission
 from app.models.application.assets import Inverter, Plant, SolarString
 from app.models.application.ingestion import IngestionCycle
 from app.models.application.user import User
@@ -12,6 +12,7 @@ from app.schemas.assets import (
     LastCycleSummary,
     PlantDetailResponse,
     PlantResponse,
+    StringMonitoredPatch,
     StringResponse,
 )
 from app.services.assets.service import AssetService, PlantDetail
@@ -141,3 +142,16 @@ def get_string(
     session: Session = Depends(get_app_session),
 ) -> StringResponse:
     return _string(AssetService(session).get_string(string_id))
+
+
+@router.patch("/strings/{string_id}", summary="Set whether a string is monitored")
+def set_string_monitored(
+    string_id: uuid.UUID,
+    body: StringMonitoredPatch,
+    user: User = Depends(require_permission("toggle_monitored")),
+    session: Session = Depends(get_app_session),
+) -> StringResponse:
+    solar_string = AssetService(session).set_string_monitored(
+        string_id, body.monitored, user.id
+    )
+    return _string(solar_string)

@@ -10,6 +10,19 @@ from app.repositories.base import Repository
 _ACTIVE_STATUSES = ("open", "acknowledged")
 
 
+def _string_filters(
+    string_ids: Sequence[uuid.UUID],
+    status: str | None,
+    severity: str | None,
+) -> list[object]:
+    filters: list[object] = [Alert.string_id.in_(tuple(string_ids))]
+    if status is not None:
+        filters.append(Alert.status == status)
+    if severity is not None:
+        filters.append(Alert.severity == severity)
+    return filters
+
+
 class AlertRepository(Repository):
     def add(self, alert: Alert) -> Alert:
         self._persist(alert)
@@ -51,6 +64,43 @@ class AlertRepository(Repository):
                 Alert.string_id.in_(tuple(string_ids)),
                 Alert.status.in_(_ACTIVE_STATUSES),
             )
+        )
+        return 0 if count is None else int(count)
+
+    def list_for_strings(
+        self,
+        string_ids: Sequence[uuid.UUID],
+        *,
+        status: str | None,
+        severity: str | None,
+        limit: int,
+        offset: int,
+    ) -> list[Alert]:
+        """Newest ``confirmed_at`` first. Empty ``string_ids`` yields nothing."""
+        if not string_ids:
+            return []
+        statement = (
+            select(Alert)
+            .where(*_string_filters(string_ids, status, severity))
+            .order_by(Alert.confirmed_at.desc(), Alert.id.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        return list(self._session.scalars(statement).all())
+
+    def count_for_strings(
+        self,
+        string_ids: Sequence[uuid.UUID],
+        *,
+        status: str | None,
+        severity: str | None,
+    ) -> int:
+        if not string_ids:
+            return 0
+        count = self._session.scalar(
+            select(func.count())
+            .select_from(Alert)
+            .where(*_string_filters(string_ids, status, severity))
         )
         return 0 if count is None else int(count)
 

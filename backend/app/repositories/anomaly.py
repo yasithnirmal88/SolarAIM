@@ -77,6 +77,21 @@ class AnomalyRepository(Repository):
         )
         return list(self._session.scalars(statement).all())
 
+    def list_observed_inclusive(
+        self, string_id: uuid.UUID, start: datetime, end: datetime
+    ) -> list[AnomalyEvaluation]:
+        """Evaluations whose ``observed_at`` falls in inclusive ``[start, end]``."""
+        statement = (
+            select(AnomalyEvaluation)
+            .where(
+                AnomalyEvaluation.string_id == string_id,
+                AnomalyEvaluation.observed_at >= start,
+                AnomalyEvaluation.observed_at <= end,
+            )
+            .order_by(AnomalyEvaluation.observed_at, AnomalyEvaluation.id)
+        )
+        return list(self._session.scalars(statement).all())
+
     def count_outcomes(self, cycle_id: uuid.UUID) -> dict[str, int]:
         counts = {"normal": 0, "abnormal": 0, "ineligible": 0}
         rows = self._session.execute(
