@@ -2,7 +2,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Annotated
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -37,6 +37,7 @@ def get_telemetry_session() -> Iterator[Session]:
 
 
 def get_current_user(
+    request: Request,
     credentials: Annotated[
         HTTPAuthorizationCredentials | None, Depends(_bearer)
     ],
@@ -51,6 +52,7 @@ def get_current_user(
     user = AuthService(session).get_user(user_id)
     if user is None:
         raise HTTPException(status_code=401, detail="unauthenticated")
+    request.state.user_id = str(user.id)
     if not user.active:
         raise HTTPException(status_code=403, detail="forbidden")
     return user

@@ -56,6 +56,10 @@ def _bearer(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
+def _error(code: str) -> dict[str, dict[str, str]]:
+    return {"error": {"code": code, "message": code}}
+
+
 def test_login_as_seeded_master(
     application_session: Session,
     client: TestClient,
@@ -90,7 +94,7 @@ def test_wrong_password_is_unauthenticated(
     )
 
     assert response.status_code == 401
-    assert response.json() == {"detail": "unauthenticated"}
+    assert response.json() == _error("unauthenticated")
 
 
 def test_unknown_user_is_unauthenticated(client: TestClient) -> None:
@@ -100,7 +104,7 @@ def test_unknown_user_is_unauthenticated(client: TestClient) -> None:
     )
 
     assert response.status_code == 401
-    assert response.json() == {"detail": "unauthenticated"}
+    assert response.json() == _error("unauthenticated")
 
 
 def test_expired_token_is_unauthenticated(
@@ -116,7 +120,7 @@ def test_expired_token_is_unauthenticated(
     response = client.get(_ME, headers=_bearer(token))
 
     assert response.status_code == 401
-    assert response.json() == {"detail": "unauthenticated"}
+    assert response.json() == _error("unauthenticated")
 
 
 def test_truncated_token_is_unauthenticated(
@@ -135,7 +139,7 @@ def test_truncated_token_is_unauthenticated(
     response = client.get(_ME, headers=_bearer(token[:-4]))
 
     assert response.status_code == 401
-    assert response.json() == {"detail": "unauthenticated"}
+    assert response.json() == _error("unauthenticated")
 
 
 def test_inactive_user_is_forbidden(
@@ -152,7 +156,7 @@ def test_inactive_user_is_forbidden(
     )
 
     assert response.status_code == 403
-    assert response.json() == {"detail": "forbidden"}
+    assert response.json() == _error("forbidden")
 
 
 def test_me_returns_the_current_user(
@@ -202,7 +206,7 @@ def test_me_without_token_is_unauthenticated(client: TestClient) -> None:
     response = client.get(_ME)
 
     assert response.status_code == 401
-    assert response.json() == {"detail": "unauthenticated"}
+    assert response.json() == _error("unauthenticated")
 
 
 def test_failed_login_writes_an_audit_row_without_the_password(

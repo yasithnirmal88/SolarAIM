@@ -3,9 +3,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.api.errors import install_exception_handlers
+from app.api.middleware import RequestContextMiddleware
 from app.api.v1.health import StoreCheck, build_health_router
 from app.api.v1.router import router as api_v1_router
 from app.core.config import Settings, get_settings
+from app.core.logging import configure_logging
 from app.database.application import application_store_is_up
 from app.database.telemetry import telemetry_store_is_up
 from app.scheduler.runner import start_scheduler
@@ -22,9 +25,11 @@ def create_app(
     if telemetry_store_check is None:
         telemetry_store_check = telemetry_store_is_up
 
+    resolved = settings if settings is not None else get_settings()
+    configure_logging(resolved)
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        resolved = settings if settings is not None else get_settings()
         scheduler = start_scheduler(resolved) if resolved.scheduler_enabled else None
         app.state.scheduler = scheduler
         try:
@@ -42,6 +47,8 @@ def create_app(
         )
     )
     app.include_router(api_v1_router)
+    install_exception_handlers(app)
+    app.add_middleware(RequestContextMiddleware)
     return app
 
 
