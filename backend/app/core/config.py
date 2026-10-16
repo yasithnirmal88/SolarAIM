@@ -81,6 +81,8 @@ class Settings(BaseSettings):
     jwt_algorithm: str = _PROVISIONAL_JWT_ALGORITHM
     jwt_expires_minutes: int = Field(default=_PROVISIONAL_JWT_EXPIRES_MINUTES, ge=1)
     scheduler_enabled: bool = False
+    # Comma-separated browser origins allowed to call the API.
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     @field_validator("app_env", mode="before")
     @classmethod
@@ -139,3 +141,7 @@ class Settings(BaseSettings):
 
 def get_settings() -> Settings:
     return Settings()
+
+
+def cors_origin_list(origins: str) -> list[str]:
+    return [item.strip() for item in origins.split(",") if item.strip()]

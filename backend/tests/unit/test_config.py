@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.core.config import Settings
+from app.core.config import Settings, cors_origin_list
 
 
 def _settings(**overrides: object) -> Settings:
@@ -39,6 +39,7 @@ def test_valid_settings_use_provisional_defaults(
         "JWT_ALGORITHM",
         "JWT_EXPIRES_MINUTES",
         "SCHEDULER_ENABLED",
+        "CORS_ORIGINS",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -61,6 +62,13 @@ def test_valid_settings_use_provisional_defaults(
     assert settings.jwt_algorithm == "HS256"
     assert settings.jwt_expires_minutes == 720
     assert settings.scheduler_enabled is False
+    assert settings.cors_origins == (
+        "http://localhost:5173,http://127.0.0.1:5173"
+    )
+    assert cors_origin_list(settings.cors_origins) == [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]
     assert (
         settings.application_database_url
         == "postgresql+psycopg://solaraim:solaraim@localhost:5432/solaraim_app"

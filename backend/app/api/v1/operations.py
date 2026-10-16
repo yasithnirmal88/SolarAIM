@@ -54,7 +54,11 @@ def _cycle(result: CycleRun) -> RunCycleResponse:
     )
 
 
-@router.post("/run-cycle", summary="Run one ingestion cycle")
+@router.post(
+    "/run-cycle",
+    summary="Run one ingestion cycle",
+    description="Ingest one window and evaluate it. Returns the cycle report.",
+)
 def run_cycle(
     body: RunCycleRequest,
     request: Request,
@@ -68,7 +72,11 @@ def run_cycle(
     return _cycle(result)
 
 
-@router.post("/rebuild-baselines", summary="Rebuild baselines")
+@router.post(
+    "/rebuild-baselines",
+    summary="Rebuild baselines",
+    description="Rebuild baselines for every active plant.",
+)
 def rebuild_baselines(
     request: Request,
     body: RebuildBaselinesRequest | None = None,
@@ -97,7 +105,11 @@ def rebuild_baselines(
     )
 
 
-@router.post("/sync-assets", summary="Sync assets from the source")
+@router.post(
+    "/sync-assets",
+    summary="Sync assets from the source",
+    description="Sync plants, inverters, and strings from the configured source.",
+)
 def sync_assets(
     request: Request,
     _user: User = Depends(require_permission("run_operations")),
@@ -114,7 +126,11 @@ def sync_assets(
     )
 
 
-@router.get("/source-health", summary="Read source health")
+@router.get(
+    "/source-health",
+    summary="Read source health",
+    description="Return whether the configured source is reachable.",
+)
 def source_health(
     request: Request,
     _user: User = Depends(require_permission("run_operations")),

@@ -82,7 +82,11 @@ def _string(solar_string: SolarString) -> StringResponse:
     )
 
 
-@router.get("/plants", summary="List plants")
+@router.get(
+    "/plants",
+    summary="List plants",
+    description="Return every plant.",
+)
 def list_plants(
     _user: User = Depends(get_current_user),
     session: Session = Depends(get_app_session),
@@ -90,7 +94,11 @@ def list_plants(
     return [_plant(plant) for plant in AssetService(session).list_plants()]
 
 
-@router.get("/plants/{plant_id}", summary="Get a plant")
+@router.get(
+    "/plants/{plant_id}",
+    summary="Get a plant",
+    description="Return one plant with summary counts and the last cycle.",
+)
 def get_plant(
     plant_id: uuid.UUID,
     _user: User = Depends(get_current_user),
@@ -99,7 +107,11 @@ def get_plant(
     return _plant_detail(AssetService(session).get_plant(plant_id))
 
 
-@router.get("/plants/{plant_id}/inverters", summary="List inverters for a plant")
+@router.get(
+    "/plants/{plant_id}/inverters",
+    summary="List inverters for a plant",
+    description="Return the inverters of one plant.",
+)
 def list_inverters(
     plant_id: uuid.UUID,
     _user: User = Depends(get_current_user),
@@ -111,7 +123,11 @@ def list_inverters(
     ]
 
 
-@router.get("/inverters/{inverter_id}", summary="Get an inverter")
+@router.get(
+    "/inverters/{inverter_id}",
+    summary="Get an inverter",
+    description="Return one inverter.",
+)
 def get_inverter(
     inverter_id: uuid.UUID,
     _user: User = Depends(get_current_user),
@@ -123,6 +139,7 @@ def get_inverter(
 @router.get(
     "/inverters/{inverter_id}/strings",
     summary="List strings for an inverter",
+    description="Return the strings of one inverter.",
 )
 def list_strings(
     inverter_id: uuid.UUID,
@@ -135,7 +152,11 @@ def list_strings(
     ]
 
 
-@router.get("/strings/{string_id}", summary="Get a string")
+@router.get(
+    "/strings/{string_id}",
+    summary="Get a string",
+    description="Return one string.",
+)
 def get_string(
     string_id: uuid.UUID,
     _user: User = Depends(get_current_user),
@@ -144,7 +165,11 @@ def get_string(
     return _string(AssetService(session).get_string(string_id))
 
 
-@router.patch("/strings/{string_id}", summary="Set whether a string is monitored")
+@router.patch(
+    "/strings/{string_id}",
+    summary="Set whether a string is monitored",
+    description="Set monitored on one string.",
+)
 def set_string_monitored(
     string_id: uuid.UUID,
     body: StringMonitoredPatch,

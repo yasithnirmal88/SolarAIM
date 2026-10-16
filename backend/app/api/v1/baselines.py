@@ -27,7 +27,11 @@ def _cell(row: BaselineProfile) -> BaselineCellResponse:
     )
 
 
-@router.get("/strings/{string_id}/baselines", summary="List baseline cells")
+@router.get(
+    "/strings/{string_id}/baselines",
+    summary="List baseline cells",
+    description="Return baseline cells for one string and version.",
+)
 def list_baseline_cells(
     string_id: uuid.UUID,
     version: Annotated[int | None, Query(ge=1)] = None,

@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_app_session, get_current_user
@@ -17,8 +17,14 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 class LoginRequest(BaseModel):
-    username: str
-    password: str
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{"username": "master", "password": "change-me"}]
+        }
+    )
+
+    username: str = Field(examples=["master"])
+    password: str = Field(examples=["change-me"])
 
 
 class TokenResponse(BaseModel):
@@ -34,7 +40,11 @@ class MeResponse(BaseModel):
     active: bool
 
 
-@router.post("/login")
+@router.post(
+    "/login",
+    summary="Log in",
+    description="Exchange a username and password for a bearer access token.",
+)
 def login(
     body: LoginRequest,
     session: Session = Depends(get_app_session),
@@ -54,7 +64,11 @@ def login(
     )
 
 
-@router.get("/me")
+@router.get(
+    "/me",
+    summary="Current user",
+    description="Return the authenticated user.",
+)
 def me(user: User = Depends(get_current_user)) -> MeResponse:
     return MeResponse(
         id=user.id,
@@ -64,6 +78,11 @@ def me(user: User = Depends(get_current_user)) -> MeResponse:
     )
 
 
-@router.post("/logout", status_code=204)
+@router.post(
+    "/logout",
+    status_code=204,
+    summary="Log out",
+    description="Client-side logout. The access token is not revoked.",
+)
 def logout(_user: User = Depends(get_current_user)) -> None:
     return None

@@ -10,6 +10,54 @@ from app.api.v1.maintenance import router as maintenance_router
 from app.api.v1.operations import router as operations_router
 from app.api.v1.readings import router as readings_router
 
+OPENAPI_TAGS: list[dict[str, str]] = [
+    {
+        "name": "auth",
+        "description": (
+            "Sign in and read the current account. "
+            "Example login: POST /api/v1/auth/login "
+            '{"username": "master", "password": "change-me"} '
+            "returns access_token, token_type bearer, and expires_at."
+        ),
+    },
+    {
+        "name": "assets",
+        "description": "Plants, inverters, and strings.",
+    },
+    {
+        "name": "readings",
+        "description": "String readings, environment history, and latest values.",
+    },
+    {
+        "name": "cycles",
+        "description": "Ingestion cycles, potential flags, and evaluations.",
+    },
+    {
+        "name": "baselines",
+        "description": "Baseline cells for a string.",
+    },
+    {
+        "name": "alerts",
+        "description": "Confirmed alerts.",
+    },
+    {
+        "name": "maintenance",
+        "description": "Maintenance tasks.",
+    },
+    {
+        "name": "configuration",
+        "description": "Non-secret detection, baseline, and ingestion settings.",
+    },
+    {
+        "name": "operations",
+        "description": "Synchronous operator actions.",
+    },
+    {
+        "name": "health",
+        "description": "Process and database checks. No token required.",
+    },
+]
+
 router = APIRouter(prefix="/api/v1")
 router.include_router(auth_router)
 router.include_router(assets_router)

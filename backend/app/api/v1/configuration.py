@@ -19,7 +19,11 @@ def _items(pairs: list[tuple[str, Any]]) -> list[ConfigurationItem]:
     return [ConfigurationItem(key=key, value=value) for key, value in pairs]
 
 
-@router.get("/{category}", summary="Read configuration")
+@router.get(
+    "/{category}",
+    summary="Read configuration",
+    description="Return the live values for one allow-listed category.",
+)
 def get_configuration(
     category: str,
     request: Request,
@@ -32,7 +36,11 @@ def get_configuration(
     return ConfigurationCategoryResponse(category=category, items=_items(items))
 
 
-@router.put("/{category}/{key}", summary="Update a configuration value")
+@router.put(
+    "/{category}/{key}",
+    summary="Update a configuration value",
+    description="Update one non-secret configuration value.",
+)
 def update_configuration(
     category: str,
     key: str,

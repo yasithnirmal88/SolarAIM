@@ -58,7 +58,11 @@ def _evaluation(row: AnomalyEvaluation) -> EvaluationResponse:
     )
 
 
-@router.get("/plants/{plant_id}/alerts", summary="List alerts")
+@router.get(
+    "/plants/{plant_id}/alerts",
+    summary="List alerts",
+    description="Return alerts for one plant, newest first.",
+)
 def list_alerts(
     plant_id: uuid.UUID,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
@@ -83,7 +87,11 @@ def list_alerts(
     )
 
 
-@router.get("/alerts/{alert_id}", summary="Get an alert")
+@router.get(
+    "/alerts/{alert_id}",
+    summary="Get an alert",
+    description="Return one alert and the evaluations in its active window.",
+)
 def get_alert(
     alert_id: uuid.UUID,
     _user: User = Depends(get_current_user),
@@ -99,7 +107,11 @@ def get_alert(
     )
 
 
-@router.post("/alerts/{alert_id}/acknowledge", summary="Acknowledge an alert")
+@router.post(
+    "/alerts/{alert_id}/acknowledge",
+    summary="Acknowledge an alert",
+    description="Move an open alert to acknowledged.",
+)
 def acknowledge_alert(
     alert_id: uuid.UUID,
     user: User = Depends(require_permission("acknowledge_alerts")),
@@ -108,7 +120,11 @@ def acknowledge_alert(
     return _alert(AlertService(session).acknowledge(alert_id, user.id))
 
 
-@router.post("/alerts/{alert_id}/resolve", summary="Resolve an alert")
+@router.post(
+    "/alerts/{alert_id}/resolve",
+    summary="Resolve an alert",
+    description="Resolve an open or acknowledged alert. A note is required.",
+)
 def resolve_alert(
     alert_id: uuid.UUID,
     body: AlertResolveRequest,

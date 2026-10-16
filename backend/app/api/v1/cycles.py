@@ -86,7 +86,11 @@ def _flag(row: AnomalyConfirmationState) -> FlagResponse:
     )
 
 
-@router.get("/plants/{plant_id}/cycles", summary="List ingestion cycles")
+@router.get(
+    "/plants/{plant_id}/cycles",
+    summary="List ingestion cycles",
+    description="Return ingestion cycles for one plant, newest first.",
+)
 def list_plant_cycles(
     plant_id: uuid.UUID,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
@@ -106,7 +110,11 @@ def list_plant_cycles(
     )
 
 
-@router.get("/cycles/{cycle_id}", summary="Get an ingestion cycle")
+@router.get(
+    "/cycles/{cycle_id}",
+    summary="Get an ingestion cycle",
+    description="Return one cycle with evaluation counts by outcome.",
+)
 def get_cycle(
     cycle_id: uuid.UUID,
     _user: User = Depends(get_current_user),
@@ -124,7 +132,11 @@ def get_cycle(
     )
 
 
-@router.get("/plants/{plant_id}/flags", summary="List potential flags")
+@router.get(
+    "/plants/{plant_id}/flags",
+    summary="List potential flags",
+    description="Return confirmation rows still in the potential state.",
+)
 def list_flags(
     plant_id: uuid.UUID,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
@@ -144,6 +156,7 @@ def list_flags(
 @router.get(
     "/strings/{string_id}/evaluations",
     summary="List evaluations for a string",
+    description="Return evaluations for one string in a half-open time range.",
 )
 def list_string_evaluations(
     string_id: uuid.UUID,
@@ -160,6 +173,7 @@ def list_string_evaluations(
 @router.get(
     "/cycles/{cycle_id}/evaluations",
     summary="List evaluations for a cycle",
+    description="Return evaluations recorded for one cycle.",
 )
 def list_cycle_evaluations(
     cycle_id: uuid.UUID,

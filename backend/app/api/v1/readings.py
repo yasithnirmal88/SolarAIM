@@ -76,7 +76,11 @@ def _readings(
     return ReadingService(application, telemetry, get_settings())
 
 
-@router.get("/strings/{string_id}/readings", summary="List string readings")
+@router.get(
+    "/strings/{string_id}/readings",
+    summary="List string readings",
+    description="Return string readings in a half-open time range.",
+)
 def list_string_readings(
     string_id: uuid.UUID,
     bounds: Annotated[TimeRangeQuery, Depends(_time_range)],
@@ -93,6 +97,7 @@ def list_string_readings(
 @router.get(
     "/plants/{plant_id}/environment",
     summary="List environment readings",
+    description="Return environment readings in a half-open time range.",
 )
 def list_environment(
     plant_id: uuid.UUID,
@@ -107,7 +112,11 @@ def list_environment(
     return _page([_environment_point(point) for point in points])
 
 
-@router.get("/plants/{plant_id}/latest", summary="Latest reading per string")
+@router.get(
+    "/plants/{plant_id}/latest",
+    summary="Latest reading per string",
+    description="Return the latest reading for each string of one plant.",
+)
 def latest_readings(
     plant_id: uuid.UUID,
     _user: User = Depends(get_current_user),

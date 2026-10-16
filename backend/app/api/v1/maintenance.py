@@ -35,7 +35,11 @@ def _task(task: MaintenanceTask) -> MaintenanceTaskResponse:
     )
 
 
-@router.get("/plants/{plant_id}/maintenance", summary="List maintenance tasks")
+@router.get(
+    "/plants/{plant_id}/maintenance",
+    summary="List maintenance tasks",
+    description="Return maintenance tasks whose asset belongs to one plant.",
+)
 def list_maintenance(
     plant_id: uuid.UUID,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
@@ -55,7 +59,11 @@ def list_maintenance(
     )
 
 
-@router.post("/maintenance", summary="Create a maintenance task")
+@router.post(
+    "/maintenance",
+    summary="Create a maintenance task",
+    description="Create a task from an alert or from an asset.",
+)
 def create_maintenance(
     body: MaintenanceCreateRequest,
     user: User = Depends(require_permission("manage_maintenance")),
@@ -88,7 +96,11 @@ def create_maintenance(
     return _task(task)
 
 
-@router.get("/maintenance/{task_id}", summary="Get a maintenance task")
+@router.get(
+    "/maintenance/{task_id}",
+    summary="Get a maintenance task",
+    description="Return one maintenance task.",
+)
 def get_maintenance(
     task_id: uuid.UUID,
     _user: User = Depends(get_current_user),
@@ -97,7 +109,11 @@ def get_maintenance(
     return _task(MaintenanceService(session).get(task_id))
 
 
-@router.post("/maintenance/{task_id}/start", summary="Start a maintenance task")
+@router.post(
+    "/maintenance/{task_id}/start",
+    summary="Start a maintenance task",
+    description="Move an open task to in progress.",
+)
 def start_maintenance(
     task_id: uuid.UUID,
     user: User = Depends(require_permission("manage_maintenance")),
@@ -107,7 +123,9 @@ def start_maintenance(
 
 
 @router.post(
-    "/maintenance/{task_id}/complete", summary="Complete a maintenance task"
+    "/maintenance/{task_id}/complete",
+    summary="Complete a maintenance task",
+    description="Complete an open or in-progress task. A note is required.",
 )
 def complete_maintenance(
     task_id: uuid.UUID,
