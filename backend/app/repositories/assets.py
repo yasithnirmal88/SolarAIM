@@ -129,6 +129,15 @@ class AssetRepository(Repository):
         )
         return list(self._session.scalars(statement).all())
 
+    def list_strings_for_plant(self, plant_id: uuid.UUID) -> list[SolarString]:
+        statement = (
+            select(SolarString)
+            .join(Inverter, SolarString.inverter_id == Inverter.id)
+            .where(Inverter.plant_id == plant_id)
+            .order_by(Inverter.code, SolarString.code)
+        )
+        return list(self._session.scalars(statement).all())
+
     def set_string_active(self, string_id: uuid.UUID, active: bool) -> SolarString:
         solar_string = self._require(SolarString, string_id, "string")
         solar_string.active = active

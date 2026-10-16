@@ -40,6 +40,20 @@ class AlertRepository(Repository):
         )
         return list(self._session.scalars(statement).all())
 
+    def count_active_for_strings(self, string_ids: Sequence[uuid.UUID]) -> int:
+        """Alerts in ``open`` or ``acknowledged`` on these strings."""
+        if not string_ids:
+            return 0
+        count = self._session.scalar(
+            select(func.count())
+            .select_from(Alert)
+            .where(
+                Alert.string_id.in_(tuple(string_ids)),
+                Alert.status.in_(_ACTIVE_STATUSES),
+            )
+        )
+        return 0 if count is None else int(count)
+
     def exclusion_intervals(
         self, string_ids: Sequence[uuid.UUID], start: datetime, end: datetime
     ) -> list[tuple[uuid.UUID, datetime, datetime | None]]:

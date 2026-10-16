@@ -1,0 +1,118 @@
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import AwareDatetime
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_app_session, get_current_user, get_telemetry_session
+from app.core.config import get_settings
+from app.models.application.user import User
+from app.schemas.common import Page
+from app.schemas.readings import (
+    EnvironmentReadingPoint,
+    LatestStringReading,
+    StringReadingPoint,
+)
+from app.schemas.time import TimeRangeQuery
+from app.services.ingestion.readings import (
+    EnvironmentPoint,
+    LatestPoint,
+    ReadingService,
+    StringHistoryPoint,
+)
+
+router = APIRouter(tags=["readings"])
+
+
+def _time_range(
+    from_: Annotated[AwareDatetime, Query(alias="from")],
+    to: AwareDatetime,
+) -> TimeRangeQuery:
+    return TimeRangeQuery(from_=from_, to=to)
+
+
+def _page[T](items: list[T]) -> Page[T]:
+    count = len(items)
+    return Page(items=items, total=count, limit=count, offset=0)
+
+
+def _history_point(point: StringHistoryPoint) -> StringReadingPoint:
+    return StringReadingPoint(
+        observed_at=point.observed_at,
+        current_a=point.current_a,
+        voltage_v=point.voltage_v,
+        quality=point.quality,
+        expected_current_a=point.expected_current_a,
+        deviation_ratio=point.deviation_ratio,
+    )
+
+
+def _environment_point(point: EnvironmentPoint) -> EnvironmentReadingPoint:
+    return EnvironmentReadingPoint(
+        observed_at=point.observed_at,
+        irradiance_w_m2=point.irradiance_w_m2,
+        ambient_temp_c=point.ambient_temp_c,
+        module_temp_c=point.module_temp_c,
+        wind_speed_ms=point.wind_speed_ms,
+    )
+
+
+def _latest_point(point: LatestPoint) -> LatestStringReading:
+    return LatestStringReading(
+        string_id=point.string_id,
+        observed_at=point.observed_at,
+        current_a=point.current_a,
+        voltage_v=point.voltage_v,
+        quality=point.quality,
+        expected_current_a=point.expected_current_a,
+        deviation_ratio=point.deviation_ratio,
+    )
+
+
+def _readings(
+    application: Session, telemetry: Session
+) -> ReadingService:
+    return ReadingService(application, telemetry, get_settings())
+
+
+@router.get("/strings/{string_id}/readings", summary="List string readings")
+def list_string_readings(
+    string_id: uuid.UUID,
+    bounds: Annotated[TimeRangeQuery, Depends(_time_range)],
+    _user: User = Depends(get_current_user),
+    application: Session = Depends(get_app_session),
+    telemetry: Session = Depends(get_telemetry_session),
+) -> Page[StringReadingPoint]:
+    points = _readings(application, telemetry).string_history(
+        string_id, bounds.from_, bounds.to
+    )
+    return _page([_history_point(point) for point in points])
+
+
+@router.get(
+    "/plants/{plant_id}/environment",
+    summary="List environment readings",
+)
+def list_environment(
+    plant_id: uuid.UUID,
+    bounds: Annotated[TimeRangeQuery, Depends(_time_range)],
+    _user: User = Depends(get_current_user),
+    application: Session = Depends(get_app_session),
+    telemetry: Session = Depends(get_telemetry_session),
+) -> Page[EnvironmentReadingPoint]:
+    points = _readings(application, telemetry).environment_history(
+        plant_id, bounds.from_, bounds.to
+    )
+    return _page([_environment_point(point) for point in points])
+
+
+@router.get("/plants/{plant_id}/latest", summary="Latest reading per string")
+def latest_readings(
+    plant_id: uuid.UUID,
+    _user: User = Depends(get_current_user),
+    application: Session = Depends(get_app_session),
+    telemetry: Session = Depends(get_telemetry_session),
+) -> Page[LatestStringReading]:
+    points = _readings(application, telemetry).latest(plant_id)
+    return _page([_latest_point(point) for point in points])

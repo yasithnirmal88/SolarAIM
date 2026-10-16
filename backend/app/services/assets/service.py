@@ -1,4 +1,6 @@
-"""Reconcile source assets into the plant hierarchy.
+"""Asset sync from a source, and read-side asset queries for the API.
+
+Reconcile source assets into the plant hierarchy.
 
 Lookup is ``(source_key, source_asset_id)``, then ``code`` under the parent.
 A code match adopts that source mapping and may update ``name``. ``monitored``
@@ -7,14 +9,19 @@ not create panels, and assets the source does not mention are left in place.
 """
 
 import re
+import uuid
 from dataclasses import dataclass
 from typing import Literal
 
 from sqlalchemy.orm import Session
 
 from app.cli.catalog import mppt_group, stable_id
+from app.core.errors import NotFoundError
 from app.models.application.assets import Inverter, Plant, SolarString
+from app.models.application.ingestion import IngestionCycle
+from app.repositories.alerts import AlertRepository
 from app.repositories.assets import AssetRepository
+from app.repositories.ingestion_cycles import IngestionCycleRepository
 from app.sources.base import ExternalSourceClient
 from app.sources.dto import SourceAsset
 
@@ -203,3 +210,69 @@ def _monitored(asset: SourceAsset) -> bool:
     if asset.monitored_hint is None:
         return True
     return asset.monitored_hint
+
+
+@dataclass(frozen=True)
+class PlantDetail:
+    plant: Plant
+    string_count: int
+    monitored_count: int
+    open_alert_count: int
+    last_cycle: IngestionCycle | None
+
+
+class AssetService:
+    """Plant, inverter, and string reads, including the plant summary."""
+
+    def __init__(self, session: Session) -> None:
+        self._assets = AssetRepository(session)
+        self._alerts = AlertRepository(session)
+        self._cycles = IngestionCycleRepository(session)
+
+    def list_plants(self) -> list[Plant]:
+        return self._assets.list_plants()
+
+    def get_plant(self, plant_id: uuid.UUID) -> PlantDetail:
+        plant = self._require_plant(plant_id)
+        strings = self._assets.list_strings_for_plant(plant_id)
+        source_key = plant.source_key
+        last_cycle = (
+            None
+            if source_key is None
+            else self._cycles.latest_for_source(source_key)
+        )
+        return PlantDetail(
+            plant=plant,
+            string_count=len(strings),
+            monitored_count=sum(1 for row in strings if row.monitored),
+            open_alert_count=self._alerts.count_active_for_strings(
+                [row.id for row in strings]
+            ),
+            last_cycle=last_cycle,
+        )
+
+    def list_inverters(self, plant_id: uuid.UUID) -> list[Inverter]:
+        self._require_plant(plant_id)
+        return self._assets.list_inverters(plant_id)
+
+    def get_inverter(self, inverter_id: uuid.UUID) -> Inverter:
+        inverter = self._assets.get_inverter(inverter_id)
+        if inverter is None:
+            raise NotFoundError(f"inverter {inverter_id} does not exist")
+        return inverter
+
+    def list_strings(self, inverter_id: uuid.UUID) -> list[SolarString]:
+        self.get_inverter(inverter_id)
+        return self._assets.list_strings(inverter_id)
+
+    def get_string(self, string_id: uuid.UUID) -> SolarString:
+        solar_string = self._assets.get_string(string_id)
+        if solar_string is None:
+            raise NotFoundError(f"string {string_id} does not exist")
+        return solar_string
+
+    def _require_plant(self, plant_id: uuid.UUID) -> Plant:
+        plant = self._assets.get_plant(plant_id)
+        if plant is None:
+            raise NotFoundError(f"plant {plant_id} does not exist")
+        return plant

@@ -1,0 +1,198 @@
+"""String history, environment history, and latest values.
+
+Telemetry stays in the ingestion-owned store. Expected current comes from
+one baseline lookup per plant per request. Environment irradiance is
+memoised per distinct timestamp. This module does not call the source.
+"""
+
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+from sqlalchemy.orm import Session
+
+from app.core.config import Settings
+from app.core.errors import NotFoundError, ValidationError
+from app.repositories.assets import AssetRepository
+from app.repositories.telemetry import TelemetryRepository
+from app.services.baseline.lookup import (
+    BaselineLookup,
+    ExpectedCurrent,
+)
+
+_MAX_RANGE = timedelta(days=7)
+
+
+@dataclass(frozen=True)
+class StringHistoryPoint:
+    observed_at: datetime
+    current_a: float
+    voltage_v: float | None
+    quality: str
+    expected_current_a: float | None
+    deviation_ratio: float | None
+
+
+@dataclass(frozen=True)
+class EnvironmentPoint:
+    observed_at: datetime
+    irradiance_w_m2: float | None
+    ambient_temp_c: float | None
+    module_temp_c: float | None
+    wind_speed_ms: float | None
+
+
+@dataclass(frozen=True)
+class LatestPoint:
+    string_id: uuid.UUID
+    observed_at: datetime
+    current_a: float
+    voltage_v: float | None
+    quality: str
+    expected_current_a: float | None
+    deviation_ratio: float | None
+
+
+def _require_range(start: datetime, end: datetime) -> None:
+    if end - start > _MAX_RANGE:
+        raise ValidationError("range longer than 7 days")
+
+
+def _expected(
+    lookup: BaselineLookup,
+    string_id: uuid.UUID,
+    observed_at: datetime,
+    current_a: float,
+    irradiance: float | None,
+) -> tuple[float | None, float | None]:
+    found = lookup.expected(string_id, observed_at, irradiance)
+    if not isinstance(found, ExpectedCurrent):
+        return None, None
+    expected = found.expected_current_a
+    if expected == 0:
+        return expected, None
+    return expected, current_a / expected
+
+
+class ReadingService:
+    """History and latest readings, annotated with baseline expected current."""
+
+    def __init__(
+        self,
+        application_session: Session,
+        telemetry_session: Session,
+        settings: Settings,
+    ) -> None:
+        self._application = application_session
+        self._assets = AssetRepository(application_session)
+        self._telemetry = TelemetryRepository(telemetry_session)
+        self._settings = settings
+        self._env_tolerance = timedelta(
+            minutes=settings.environment_match_tolerance_minutes
+        )
+
+    def string_history(
+        self, string_id: uuid.UUID, start: datetime, end: datetime
+    ) -> list[StringHistoryPoint]:
+        solar_string = self._assets.get_string(string_id)
+        if solar_string is None:
+            raise NotFoundError(f"string {string_id} does not exist")
+        inverter = self._assets.get_inverter(solar_string.inverter_id)
+        if inverter is None:
+            raise NotFoundError(f"string {string_id} does not exist")
+        _require_range(start, end)
+        rows = self._telemetry.string_readings_in_range(string_id, start, end)
+        lookup = BaselineLookup(
+            self._application, inverter.plant_id, self._settings
+        )
+        irradiance_at: dict[datetime, float | None] = {}
+        points: list[StringHistoryPoint] = []
+        for row in rows:
+            irradiance = self._irradiance(
+                inverter.plant_id, row.observed_at, irradiance_at
+            )
+            expected, ratio = _expected(
+                lookup, string_id, row.observed_at, row.current_a, irradiance
+            )
+            points.append(
+                StringHistoryPoint(
+                    observed_at=row.observed_at,
+                    current_a=row.current_a,
+                    voltage_v=row.voltage_v,
+                    quality=row.quality,
+                    expected_current_a=expected,
+                    deviation_ratio=ratio,
+                )
+            )
+        return points
+
+    def environment_history(
+        self, plant_id: uuid.UUID, start: datetime, end: datetime
+    ) -> list[EnvironmentPoint]:
+        if self._assets.get_plant(plant_id) is None:
+            raise NotFoundError(f"plant {plant_id} does not exist")
+        _require_range(start, end)
+        rows = self._telemetry.environment_readings_in_range(plant_id, start, end)
+        return [
+            EnvironmentPoint(
+                observed_at=row.observed_at,
+                irradiance_w_m2=row.irradiance_w_m2,
+                ambient_temp_c=row.ambient_temp_c,
+                module_temp_c=row.module_temp_c,
+                wind_speed_ms=row.wind_speed_ms,
+            )
+            for row in rows
+        ]
+
+    def latest(self, plant_id: uuid.UUID) -> list[LatestPoint]:
+        if self._assets.get_plant(plant_id) is None:
+            raise NotFoundError(f"plant {plant_id} does not exist")
+        strings = self._assets.list_strings_for_plant(plant_id)
+        rows = self._telemetry.latest_per_string(
+            [solar_string.id for solar_string in strings]
+        )
+        by_string = {row.string_id: row for row in rows}
+        lookup = BaselineLookup(self._application, plant_id, self._settings)
+        irradiance_at: dict[datetime, float | None] = {}
+        points: list[LatestPoint] = []
+        for solar_string in strings:
+            row = by_string.get(solar_string.id)
+            if row is None:
+                continue
+            irradiance = self._irradiance(
+                plant_id, row.observed_at, irradiance_at
+            )
+            expected, ratio = _expected(
+                lookup,
+                solar_string.id,
+                row.observed_at,
+                row.current_a,
+                irradiance,
+            )
+            points.append(
+                LatestPoint(
+                    string_id=solar_string.id,
+                    observed_at=row.observed_at,
+                    current_a=row.current_a,
+                    voltage_v=row.voltage_v,
+                    quality=row.quality,
+                    expected_current_a=expected,
+                    deviation_ratio=ratio,
+                )
+            )
+        return points
+
+    def _irradiance(
+        self,
+        plant_id: uuid.UUID,
+        observed_at: datetime,
+        cache: dict[datetime, float | None],
+    ) -> float | None:
+        if observed_at not in cache:
+            environment = self._telemetry.environment_at(
+                plant_id, observed_at, self._env_tolerance
+            )
+            cache[observed_at] = (
+                None if environment is None else environment.irradiance_w_m2
+            )
+        return cache[observed_at]
