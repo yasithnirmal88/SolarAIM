@@ -1,0 +1,127 @@
+from fastapi import APIRouter, Depends, Request
+from sqlalchemy.orm import Session
+
+from app.api.deps import (
+    get_app_session,
+    get_telemetry_session,
+    require_permission,
+)
+from app.models.application.user import User
+from app.schemas.operations import (
+    BaselineBuildReportResponse,
+    CycleEvaluationSummary,
+    RebuildBaselinesRequest,
+    RebuildBaselinesResponse,
+    RunCycleRequest,
+    RunCycleResponse,
+    SourceHealthResponse,
+    SyncAssetsResponse,
+)
+from app.services.operations.service import CycleRun, OperationsService
+
+router = APIRouter(prefix="/operations", tags=["operations"])
+
+
+def _evaluation(result: CycleRun) -> CycleEvaluationSummary | None:
+    evaluation = result.evaluation
+    if evaluation is None or evaluation.status != "evaluated":
+        return None
+    return CycleEvaluationSummary(
+        cycle_id=evaluation.cycle_id,
+        status=evaluation.status,
+        skip_reason=evaluation.skip_reason,
+        normal=evaluation.normal,
+        abnormal=evaluation.abnormal,
+        ineligible=evaluation.ineligible,
+        flags=evaluation.flags,
+        confirmations=evaluation.confirmations,
+        refreshes=evaluation.refreshes,
+        recoveries=evaluation.recoveries,
+    )
+
+
+def _cycle(result: CycleRun) -> RunCycleResponse:
+    return RunCycleResponse(
+        cycle_id=result.cycle_id,
+        status=result.status,
+        window_start=result.window_start,
+        window_end=result.window_end,
+        readings_received=result.readings_received,
+        readings_stored=result.readings_stored,
+        readings_rejected=result.readings_rejected,
+        error_summary=result.error_summary,
+        evaluation=_evaluation(result),
+    )
+
+
+@router.post("/run-cycle", summary="Run one ingestion cycle")
+def run_cycle(
+    body: RunCycleRequest,
+    request: Request,
+    _user: User = Depends(require_permission("run_operations")),
+    application: Session = Depends(get_app_session),
+    telemetry: Session = Depends(get_telemetry_session),
+) -> RunCycleResponse:
+    result = OperationsService(
+        application, telemetry, request.app.state.settings
+    ).run_cycle(body.window_start)
+    return _cycle(result)
+
+
+@router.post("/rebuild-baselines", summary="Rebuild baselines")
+def rebuild_baselines(
+    request: Request,
+    body: RebuildBaselinesRequest | None = None,
+    _user: User = Depends(require_permission("run_operations")),
+    application: Session = Depends(get_app_session),
+    telemetry: Session = Depends(get_telemetry_session),
+) -> RebuildBaselinesResponse:
+    window_days = None if body is None else body.window_days
+    reports = OperationsService(
+        application, telemetry, request.app.state.settings
+    ).rebuild_baselines(window_days)
+    return RebuildBaselinesResponse(
+        reports=[
+            BaselineBuildReportResponse(
+                plant_id=report.plant_id,
+                version=report.version,
+                built_from_start=report.built_from_start,
+                built_from_end=report.built_from_end,
+                samples_used=report.samples_used,
+                cells_written=report.cells_written,
+                strings_with_string_cells=report.strings_with_string_cells,
+                strings_insufficient=list(report.strings_insufficient),
+            )
+            for report in reports
+        ]
+    )
+
+
+@router.post("/sync-assets", summary="Sync assets from the source")
+def sync_assets(
+    request: Request,
+    _user: User = Depends(require_permission("run_operations")),
+    application: Session = Depends(get_app_session),
+    telemetry: Session = Depends(get_telemetry_session),
+) -> SyncAssetsResponse:
+    result = OperationsService(
+        application, telemetry, request.app.state.settings
+    ).sync_assets()
+    return SyncAssetsResponse(
+        created=result.created,
+        updated=result.updated,
+        unchanged=result.unchanged,
+    )
+
+
+@router.get("/source-health", summary="Read source health")
+def source_health(
+    request: Request,
+    _user: User = Depends(require_permission("run_operations")),
+    application: Session = Depends(get_app_session),
+    telemetry: Session = Depends(get_telemetry_session),
+) -> SourceHealthResponse:
+    health = OperationsService(
+        application, telemetry, request.app.state.settings
+    ).source_health()
+    return SourceHealthResponse(ok=health.ok, source_time=health.source_time)

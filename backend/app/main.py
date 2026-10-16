@@ -12,6 +12,7 @@ from app.core.logging import configure_logging
 from app.database.application import application_store_is_up
 from app.database.telemetry import telemetry_store_is_up
 from app.scheduler.runner import start_scheduler
+from app.services.configuration.service import overlay_settings
 
 
 def create_app(
@@ -30,6 +31,7 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        overlay_settings(resolved)
         scheduler = start_scheduler(resolved) if resolved.scheduler_enabled else None
         app.state.scheduler = scheduler
         try:
@@ -39,6 +41,7 @@ def create_app(
                 scheduler.shutdown(wait=False)
 
     app = FastAPI(lifespan=lifespan)
+    app.state.settings = resolved
     app.state.scheduler = None
     app.include_router(
         build_health_router(

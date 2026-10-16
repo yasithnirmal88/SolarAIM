@@ -7,6 +7,7 @@ from stored readings, not the clock.
 
 import logging
 import uuid
+from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy.orm import Session
@@ -18,7 +19,7 @@ from app.database.telemetry import get_telemetry_session_factory
 from app.repositories.ingestion_cycles import IngestionCycleRepository
 from app.scheduler.windows import due_window_starts
 from app.services.alerts.service import AlertService
-from app.services.analysis.service import AnalysisService
+from app.services.analysis.service import AnalysisService, CycleEvaluationResult
 from app.services.baseline.builder import BaselineBuilder
 from app.services.ingestion.service import IngestionCycleResult, IngestionService
 from app.sources.base import (
@@ -31,6 +32,21 @@ from app.sources.registry import get_source_client
 logger = logging.getLogger(__name__)
 
 _EVALUABLE_CYCLE_STATUSES = frozenset({"succeeded", "partial"})
+
+
+@dataclass(frozen=True)
+class IngestionWindowResult:
+    """One ingested window plus the evaluation when analysis ran."""
+
+    cycle_id: uuid.UUID
+    status: str
+    window_start: datetime
+    window_end: datetime
+    readings_received: int
+    readings_stored: int
+    readings_rejected: int
+    error_summary: str | None
+    evaluation: CycleEvaluationResult | None = None
 
 
 def run_ingestion_tick(settings: Settings) -> None:
@@ -76,22 +92,24 @@ def run_ingestion_window(
     source: ExternalSourceClient,
     settings: Settings,
     window_start: datetime,
-) -> IngestionCycleResult:
+) -> IngestionWindowResult:
     """Ingest one window, then evaluate a succeeded or partial cycle.
 
     An analysis error is logged and rolled back. The ingestion cycle row
     stays as ingestion closed it, and the caller can run the next window.
+    A failed ingestion is returned with ``evaluation`` left empty.
     """
     result = IngestionService(
         application, telemetry, source, settings
     ).run_cycle(window_start)
     if result.status not in _EVALUABLE_CYCLE_STATUSES:
-        return result
+        return _window_result(result, None)
     dispatcher = EventDispatcher()
     alerts = AlertService(application)
     dispatcher.subscribe(ConfirmedAlertEvent, alerts.on_confirmed)
+    evaluation: CycleEvaluationResult | None = None
     try:
-        AnalysisService(
+        evaluation = AnalysisService(
             application, telemetry, settings, dispatcher, alerts
         ).evaluate_cycle(result.cycle_id)
     except Exception as error:
@@ -101,7 +119,25 @@ def run_ingestion_window(
             type(error).__name__,
         )
         application.rollback()
-    return result
+        evaluation = None
+    return _window_result(result, evaluation)
+
+
+def _window_result(
+    result: IngestionCycleResult,
+    evaluation: CycleEvaluationResult | None,
+) -> IngestionWindowResult:
+    return IngestionWindowResult(
+        cycle_id=result.cycle_id,
+        status=result.status,
+        window_start=result.window_start,
+        window_end=result.window_end,
+        readings_received=result.readings_received,
+        readings_stored=result.readings_stored,
+        readings_rejected=result.readings_rejected,
+        error_summary=result.error_summary,
+        evaluation=evaluation,
+    )
 
 
 def _source_time(source: ExternalSourceClient) -> datetime | None:
