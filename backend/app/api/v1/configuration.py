@@ -10,9 +10,11 @@ from app.schemas.configuration import (
     ConfigurationItem,
     ConfigurationUpdateRequest,
 )
+from app.scheduler.runner import reschedule
 from app.services.configuration.service import ConfigurationService
 
 router = APIRouter(prefix="/configuration", tags=["configuration"])
+_SCHEDULE_KEYS = frozenset({"cycle_interval_minutes", "baseline_rebuild_hour_local"})
 
 
 def _items(pairs: list[tuple[str, Any]]) -> list[ConfigurationItem]:
@@ -56,4 +58,7 @@ def update_configuration(
         user.id,
         request.app.state.settings,
     )
+    scheduler = request.app.state.scheduler
+    if scheduler is not None and key in _SCHEDULE_KEYS:
+        reschedule(scheduler, request.app.state.settings)
     return ConfigurationItem(key=key, value=stored)

@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import Iterator
+from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,6 +16,7 @@ from app.models.application.configuration import SystemConfiguration
 from app.models.application.user import User
 from app.repositories.audit import AuditRepository
 from app.repositories.users import UserRepository
+from app.scheduler.runner import INGESTION_JOB_ID
 from app.services.auth.service import hash_password
 from app.services.ingestion.normalization import default_inverter_status_map
 from app.sources.base import SourceUnavailableError
@@ -178,6 +180,40 @@ def test_put_low_current_ratio_persists_and_overlays(
     assert again.status_code == 200
     assert _values(again.json())["low_current_ratio"] == 0.75
     assert restarted.app.state.settings.low_current_ratio == 0.75
+
+
+def test_put_cycle_interval_reschedules_ingestion(
+    application_session: Session,
+) -> None:
+    password = os.environ["SEED_MASTER_PASSWORD"]
+    UserRepository(application_session).add(
+        User(
+            id=_CALLER,
+            username=MASTER_USERNAME,
+            email=None,
+            password_hash=hash_password(password),
+            active=True,
+        )
+    )
+    application_session.commit()
+    settings = _app_settings().model_copy(
+        update={"scheduler_enabled": True, "cycle_interval_minutes": 10}
+    )
+    with TestClient(create_app(settings=settings)) as client:
+        login = client.post(
+            "/api/v1/auth/login",
+            json={"username": MASTER_USERNAME, "password": password},
+        )
+        token = login.json()["access_token"]
+        updated = client.put(
+            f"{_CONFIGURATION}/detection/cycle_interval_minutes",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"value": 5},
+        )
+
+        assert updated.status_code == 200
+        job = client.app.state.scheduler.get_job(INGESTION_JOB_ID)
+        assert job.trigger.interval == timedelta(minutes=5)
 
 
 @pytest.mark.parametrize("key", ["jwt_secret", "api_token"])
