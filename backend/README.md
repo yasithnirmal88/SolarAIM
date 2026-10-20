@@ -1,6 +1,6 @@
 # SolarAIM backend
 
-Phase 5 detection on the Phase 4 baseline path. Each succeeded or partial cycle is evaluated per string. The same fingerprint on the next consecutive cycle confirms an alert. Maintenance tasks can be opened against an alert or an asset. HTTP routes start in Phase 6.
+Phase 6 REST API on the Phase 5 detection path. One master user signs in for an HS256 access token. The other `/api/v1` routes require that token. [ADR-0009](../docs/adr/ADR-0009-jwt-and-password-hashing.md) records the password hash and the token lifetime. The call reference is [docs/api.md](../docs/api.md).
 
 ## Setup
 
@@ -48,12 +48,14 @@ uv sync
 | `HIGH_CURRENT_RATIO` | Deviation ratio above this is high current. A ratio equal to this is normal. Default 1.40. |
 | `LOW_CURRENT_HIGH_SEVERITY_RATIO` | Low-current ratio below this is high severity. Default 0.50. |
 | `JWT_SECRET` | Required. Never commit a real value. |
-| `JWT_ALGORITHM` | Provisional `HS256` until Phase 6. |
-| `JWT_EXPIRES_MINUTES` | Provisional 720 (12 hours) until Phase 6. |
+| `JWT_ALGORITHM` | `HS256`. [ADR-0009](../docs/adr/ADR-0009-jwt-and-password-hashing.md). |
+| `JWT_EXPIRES_MINUTES` | Access-token lifetime in minutes. Default 720 (12 hours). |
+| `CORS_ORIGINS` | Comma-separated browser origins. Default `http://localhost:5173,http://127.0.0.1:5173`. |
 | `SCHEDULER_ENABLED` | Default `false`. When `true`, the process runs the ingestion job and one nightly baseline rebuild per plant. |
 | `SEED_MASTER_PASSWORD` | Required only by the seed command. Not a settings field. |
+| `CREATE_USER_PASSWORD` | Required only by `create-user`. Not a settings field. |
 
-`app.core.logging.configure_logging` redacts database-URL passwords, the JWT secret, bearer tokens, and query parameters named password, secret, token, or api_key. `create_app()` does not install that handler.
+`app.core.logging.configure_logging` redacts database-URL passwords, the JWT secret, bearer tokens, and query parameters named password, secret, token, or api_key. `create_app()` installs that handler.
 
 ## Adapters
 
@@ -222,6 +224,25 @@ The 10:50 window stayed at or above the 0.60 ratio after the 0.5 scale, so that 
 
 `docs/evidence/phase-05/demo-tables.txt` is the psql dump of `alerts` and `anomaly_confirmation_states` after that run: 7 alerts and 24 confirmation rows. pv01 matches the log (`low_current`, `open`, `medium`, `recovered_at` `2026-09-29 05:25:00+00`, state `none`, count 0). Six other strings on inverter-01 (`pv09`, `pv10`, `pv11`, `pv12`, `pv15`, `pv16`) are open `high_current` alerts at severity `low`, with empty `recovered_at`, `first_detected_at` `2026-09-29 05:25:00+00`, `confirmed_at` `2026-09-29 05:35:00+00`, and confirmation state `confirmed` count 2. The other 18 confirmation rows are `none` with count 0. The dump does not list `pv05`, `pv14`, `pv19`, or `pv24`.
 
+## Authentication
+
+One account signs in. There are no roles in this phase. The password hash is argon2-cffi `PasswordHasher()` with no arguments, the same hasher the seed command uses. The access token is HS256, lasts `JWT_EXPIRES_MINUTES` (default 720), and carries `sub`, `iat`, and `exp`. Send it as `Authorization: Bearer <access_token>`. [ADR-0009](../docs/adr/ADR-0009-jwt-and-password-hashing.md) records that choice.
+
+`POST /api/v1/auth/login` takes JSON `{"username", "password"}` and returns `access_token`, `token_type` (`bearer`), and `expires_at`. An unknown username and a wrong password are both 401. An inactive user whose password matches is 403. `GET /api/v1/auth/me` returns the account. `POST /api/v1/auth/logout` returns 204. The client discards the token. The server leaves it valid until `expires_at`.
+
+Every other `/api/v1` route requires a valid token. `GET /health/live` and `GET /health/ready` do not. Write routes declare a permission name (`acknowledge_alerts`, `resolve_alerts`, `manage_maintenance`, `toggle_monitored`, `edit_configuration`, `run_operations`). `require_permission` returns the current user and does not read a matrix. Phase 10 fills that check.
+
+Another account, still with no role:
+
+```powershell
+$env:CREATE_USER_PASSWORD = "choose-a-password"
+uv run python -m app.cli create-user --username NAME --email name@example.com
+```
+
+The id is `uuid5` of `user:<username>` in the asset namespace. A duplicate username exits 1. The password is read from `CREATE_USER_PASSWORD` and is not a settings field.
+
+The call list, the error envelope, and curl examples are in [docs/api.md](../docs/api.md). Sign-in steps for an operator are in [docs/user-guide/api-and-auth.md](../docs/user-guide/api-and-auth.md).
+
 ## Run
 
 From `backend/`:
@@ -232,7 +253,7 @@ uv run uvicorn app.main:app --reload
 
 Set `SCHEDULER_ENABLED=true` in the environment before starting the process when the ingestion job and the nightly baseline rebuild should run. The default is `false`.
 
-`GET /health/live` returns 200 and `{"status":"live"}` with no database. `GET /health/ready` checks both stores. It returns 200 and `"status":"ready"` when both are up, and 503 and `"status":"not_ready"` otherwise. The body includes `"application"` and `"telemetry"`, each `"up"` or `"down"`.
+`GET /health/live` returns 200 and `{"status":"live"}` with no database. `GET /health/ready` checks both stores. It returns 200 and `"status":"ready"` when both are up, and 503 and `"status":"not_ready"` otherwise. The body includes `"application"` and `"telemetry"`, each `"up"` or `"down"`. With the server running, `http://127.0.0.1:8000/docs` is the interactive API document. The committed copy is `docs/openapi.json`.
 
 ## Test
 
@@ -243,7 +264,7 @@ uv run pytest -m "not integration"
 uv run pytest
 ```
 
-The full suite needs the compose databases. On 2026-10-15, `uv run pytest` reported 348 passed in 164.55s. `uv run pytest tests/integration/test_detection_scenarios.py -v` reported 5 passed in 13.18s. See `docs/evidence/phase-05/`.
+The full suite needs the compose databases. On 2026-10-21, `uv run pytest --tb=line` from `backend/` with `POSTGRES_PORT=5433` reported 1 failed, 523 passed, and 133 warnings in 267.08s. The failure is `tests/unit/test_auth.py::test_issue_and_decode_token_round_trip`: the token is signed at 2026-10-15 12:00 UTC, so it expires at 2026-10-16 00:00 UTC, and decode checks the wall clock. See `docs/evidence/phase-06/`.
 
 ## Asset ids
 
@@ -276,41 +297,17 @@ These rules are final. Telemetry rows store asset and cycle ids as UUIDs and do 
 
 `TelemetryRepository.environment_at(plant_id, observed_at, tolerance)` returns the nearest `environment_readings` row within `tolerance` on either side of `observed_at`, or none. The repository receives the tolerance. It does not read settings. Phase 5 joins environment at evaluation time. Ingestion stores the raw rows.
 
-## Handoff to Phase 6
+## Handoff to Phase 7
 
-Phase 6 exposes these services over HTTP. There is no route in this tree yet. There is no `confirmation_transitions` table. A changed confirmation row is stored on the evaluation as `context_json`: `{"transitions": [{"fingerprint", "from_state", "to_state", "consecutive_count"}]}`. When nothing changes, `context_json` is null. Confirmation state lives in `anomaly_confirmation_states`, one row per `(string_id, fingerprint)`, state `none`, `potential`, or `confirmed`.
+The frontend calls this API only. The committed contract is `docs/openapi.json` (35 paths, written from `app.openapi()` on 2026-10-21). With the server running, the same document is at `http://127.0.0.1:8000/openapi.json`, Swagger UI at `/docs`, and ReDoc at `/redoc`. The narrative, the error envelope, and curl examples are in `docs/api.md`.
 
-`AnalysisService(application_session, telemetry_session, settings, dispatcher, alerts).evaluate_cycle(cycle_id) -> CycleEvaluationResult`. `CycleEvaluationResult` has `cycle_id`, `status` (`evaluated` or `skipped`), `skip_reason`, and counts `normal`, `abnormal`, `ineligible`, `flags`, `confirmations`, `refreshes`, `recoveries`. Skip reasons are `status_not_evaluable`, `not_a_cycle_window`, and `already_evaluated`. An unknown `cycle_id` raises `ValueError`. The service has no list method. `AnomalyRepository` reads what Phase 6 will show: `get_evaluation(string_id, cycle_id)`, `list_evaluations(string_id, cycle_id)`, and `get_state(string_id, fingerprint)`.
+`CORS_ORIGINS` defaults to `http://localhost:5173,http://127.0.0.1:5173`. Credentials are off. The allowed request headers are `Authorization` and `Content-Type`. The token is that header, not a cookie.
 
-`ConfirmedAlertEvent` is a frozen dataclass with `string_id`, `fingerprint`, `severity`, `cycle_id`, `first_detected_at`, and `confirmed_at`. `EventDispatcher.subscribe(event_type, handler)` and `publish(event)` run handlers synchronously in order. The tick builds one dispatcher per cycle and subscribes `AlertService.on_confirmed`. There is no global dispatcher.
+`require_permission(name)` returns the current user. It does not read a matrix, and the token has no `role` claim. Write routes already declare the Phase 10 names: `acknowledge_alerts`, `resolve_alerts`, `manage_maintenance`, `toggle_monitored`, `edit_configuration`, and `run_operations`. Read routes use `get_current_user` only. `POST /api/v1/auth/login` is the only `/api/v1` route with no token. Health stays at `GET /health/live` and `GET /health/ready`.
 
-`AlertService(session)`:
+`create_app` stores one `Settings` object on `app.state.settings`. On startup, `overlay_settings` copies stored allow-listed `system_configuration` values onto that object. A missing table or a down database leaves the environment defaults. `inverter_status_map` is not a `Settings` field, so the overlay skips it and `GET /configuration/ingestion` reads the JSON row. A PUT writes the row, audits `configuration.update`, and updates the in-memory field when the key is a `Settings` field. Reading routes use `app.state.settings`, so the next request on this process sees the PUT. When the scheduler is running and the key is `cycle_interval_minutes` or `baseline_rebuild_hour_local`, the route also rebuilds that job's trigger from the updated settings. With `SCHEDULER_ENABLED=false` (the default) there is no job to rebuild.
 
-- `on_confirmed(event) -> None`. Creates the active alert, or refreshes it when one already exists. On the partial unique index it re-reads and refreshes. It does not commit.
-- `refresh(string_id, fingerprint, seen_at, severity) -> None`. Updates the active alert. With no active alert it returns.
-- `mark_recovered(string_id, fingerprint, at) -> None`. Sets `recovered_at` on the active alert. The arguments are the string and the fingerprint. Analysis does not hold alert ids. With no active alert it returns. Status is unchanged. There is no auto-resolve.
-- `acknowledge(alert_id, user_id) -> Alert`. `open` → `acknowledged`. Any other status raises `InvalidTransitionError`.
-- `resolve(alert_id, user_id, note) -> Alert`. `open` or `acknowledged` → `resolved`. A blank note raises `ValidationError`.
-
-`MaintenanceService(session)`:
-
-- `create_from_alert(alert_id, user_id, title, description=None, assignee=None) -> MaintenanceTask`. `asset_type='string'`, `asset_id` is the alert's string. Any alert status is allowed.
-- `create_for_asset(asset_type, asset_id, user_id, title, description=None, assignee=None) -> MaintenanceTask`. `asset_type` is `plant`, `inverter`, `string`, or `panel`. A missing asset raises `NotFoundError`.
-- `start(task_id, user_id) -> MaintenanceTask`. `open` → `in_progress`.
-- `complete(task_id, user_id, note) -> MaintenanceTask`. `open` or `in_progress` → `completed`. A blank note raises `ValidationError`. `completed` is terminal. The alert is left unchanged.
-- `list(status=None, alert_id=None, asset_type=None, asset_id=None) -> list[MaintenanceTask]`, ordered by `created_at`.
-
-An unknown alert or task id raises `NotFoundError`. `acknowledge`, `resolve`, and every maintenance action commit and write one audit row through `AuditService.record(user_id, action, resource_type, resource_id, context)`. Actions are `alert.acknowledge`, `alert.resolve`, `maintenance.create`, `maintenance.start`, and `maintenance.complete`. Resource types are `alert` and `maintenance_task`. `context` holds `from_status`, `to_status`, and any note.
-
-`app/core/errors.py`: `DomainError`, `NotFoundError`, `InvalidTransitionError`, `ValidationError`. Phase 6 maps those to HTTP responses.
-
-`python -m app.cli` implements `migrate`, `seed`, `sync-assets`, `run-cycle`, `backfill`, and `rebuild-baselines`. Those commands do not evaluate.
-
-The eight seeded strings with expected current 0 A in every qualifying daylight cell are still `monitored=true`: `mdb1-inverter-01-pv05`, `mdb1-inverter-01-pv14`, `mdb1-inverter-01-pv19`, `mdb1-inverter-01-pv24`, and the same four indexes on `mdb1-inverter-02`. Phase 5 did not change any `monitored` flag. Expected current at or below `ZERO_CURRENT_A` is `insufficient_baseline`.
-
-After the 2026-09-29 demo, `alerts` has 7 rows and `anomaly_confirmation_states` has 24. See `docs/evidence/phase-05/demo-tables.txt`.
-
-Telemetry has no retention or compression policy.
+There is still no `confirmation_transitions` table. A changed confirmation row is stored on the evaluation as `context_json`. CLI `run-cycle` and `backfill` stay ingestion-only. `POST /api/v1/operations/run-cycle` calls `run_ingestion_window`, so analysis runs. `GET /plants/{id}/latest` does not include flags or alerts. Sync still does not overwrite `monitored`. Phase 5 left these eight strings `monitored=true`, and Phase 6 did not change that in seed or sync: `mdb1-inverter-01-pv05`, `mdb1-inverter-01-pv14`, `mdb1-inverter-01-pv19`, `mdb1-inverter-01-pv24`, and the same four indexes on `mdb1-inverter-02`. Expected current at or below `ZERO_CURRENT_A` is `insufficient_baseline`. Telemetry has no retention or compression policy.
 
 ## Open decisions carried forward
 
@@ -318,7 +315,6 @@ Values below stay provisional. Owners are in `plans/00-decisions.md`.
 
 | Decision | Owner | Provisional value already in this tree |
 |---|---|---|
-| Password hashing parameters, JWT algorithm and expiry | Phase 6 | argon2 via `PasswordHasher` defaults. `JWT_ALGORITHM=HS256`. `JWT_EXPIRES_MINUTES=720`. Nothing issues tokens. |
 | Northbound endpoint and field mapping | Phase 8 | `SOURCE_ADAPTER=northbound` raises `NotImplementedError`. |
 | Notification channels beyond email | Phase 9 | None. |
 | Retention and compression policy for telemetry | Not planned | No policy. |

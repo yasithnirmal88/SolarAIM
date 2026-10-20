@@ -1,0 +1,57 @@
+Captured 2026-10-21 from curl.exe against http://127.0.0.1:8000.
+Databases: solaraim_app_test and solaraim_telemetry_test on localhost:5433.
+SOURCE_ADAPTER=fake. SCHEDULER_ENABLED=false. JWT secret is the test harness value from tests/conftest.py.
+The mock process was not running, so run-cycle used the fake adapter and its fixture files.
+The master user was created by `python -m app.cli seed` on the test database. The password is the harness value from tests/conftest.py and is omitted below.
+One open alert was inserted on string mdb1-inverter-01-pv01 (8f66a20e-cf0b-568a-a83e-3158576711f3) so acknowledge had a target.
+access_token is redacted.
+
+== POST /api/v1/auth/login ==
+request body: {"username":"master","password":"<omitted>"}
+HTTP/1.1 200 OK
+date: Tue, 20 Oct 2026 19:16:11 GMT
+server: uvicorn
+content-length: 272
+content-type: application/json
+x-request-id: 001990b1-a5b1-4eb6-a75c-4f9cd408e257
+vary: Origin
+
+
+{"access_token":"<redacted>","token_type":"bearer","expires_at":"2026-10-21T07:16:12.322981Z"}
+
+== GET /api/v1/plants ==
+HTTP/1.1 200 OK
+date: Tue, 20 Oct 2026 19:16:12 GMT
+server: uvicorn
+content-length: 179
+content-type: application/json
+x-request-id: 71e44fbb-4c7d-4e2a-ad56-37043482da19
+vary: Origin
+
+
+[{"id":"0a3de9c5-93b6-5d13-b483-2cd15ac9475b","code":"vallibel-dolahena-plant-1","name":"Vallibel Dolahena - Plant 1","timezone":"Asia/Colombo","active":true,"source_key":"mock"}]
+
+== POST /api/v1/alerts/19cce6e5-544f-4063-b548-16663efbe977/acknowledge ==
+HTTP/1.1 200 OK
+date: Tue, 20 Oct 2026 19:16:12 GMT
+server: uvicorn
+content-length: 473
+content-type: application/json
+x-request-id: d178a958-82e2-49de-b705-f736c812e8b0
+vary: Origin
+
+
+{"id":"19cce6e5-544f-4063-b548-16663efbe977","string_id":"8f66a20e-cf0b-568a-a83e-3158576711f3","fingerprint":"low_current","status":"acknowledged","severity":"medium","first_detected_at":"2026-09-28T05:05:00Z","confirmed_at":"2026-09-28T05:15:00Z","last_seen_at":"2026-09-28T05:15:00Z","recovered_at":null,"acknowledged_by":"759a8aec-46cc-5b5e-a9e2-c312cf8bfc8b","acknowledged_at":"2026-10-20T19:16:12.636313Z","resolved_by":null,"resolved_at":null,"resolution_note":null}
+
+== POST /api/v1/operations/run-cycle ==
+request body: {"window_start":"2026-09-28T07:30:00+00:00"}
+HTTP/1.1 200 OK
+date: Tue, 20 Oct 2026 19:16:12 GMT
+server: uvicorn
+content-length: 435
+content-type: application/json
+x-request-id: 0ebdb8cc-47b0-4c6e-8396-45e9f6130067
+vary: Origin
+
+
+{"cycle_id":"3d420c7f-7933-47c1-8fb8-47a635289b5d","status":"succeeded","window_start":"2026-09-28T07:30:00Z","window_end":"2026-09-28T07:40:00Z","readings_received":12,"readings_stored":12,"readings_rejected":0,"error_summary":null,"evaluation":{"cycle_id":"3d420c7f-7933-47c1-8fb8-47a635289b5d","status":"evaluated","skip_reason":null,"normal":0,"abnormal":0,"ineligible":56,"flags":0,"confirmations":0,"refreshes":0,"recoveries":0}}

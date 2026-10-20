@@ -1,0 +1,93 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.1.1, pluggy-1.6.0
+rootdir: C:\Projects\SolarAIM\backend
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.15.1
+collected 524 items
+
+tests\integration\test_alert_routes.py .........................         [  4%]
+tests\integration\test_alert_service.py ...............                  [  7%]
+tests\integration\test_analysis_service.py ...............               [ 10%]
+tests\integration\test_application_migration.py .......                  [ 11%]
+tests\integration\test_asset_sync.py ..                                  [ 12%]
+tests\integration\test_auth_routes.py ..........                         [ 14%]
+tests\integration\test_baseline_builder.py ........                      [ 15%]
+tests\integration\test_baseline_cli.py ...                               [ 16%]
+tests\integration\test_baseline_lookup_rebuild.py .                      [ 16%]
+tests\integration\test_baseline_samples.py .........                     [ 18%]
+tests\integration\test_baseline_scheduler.py ..                          [ 18%]
+tests\integration\test_configuration_operations.py ..................... [ 22%]
+                                                                         [ 22%]
+tests\integration\test_create_user_cli.py ..                             [ 22%]
+tests\integration\test_cycle_routes.py .....................             [ 26%]
+tests\integration\test_database_sessions.py ....                         [ 27%]
+tests\integration\test_detection_repositories.py ............            [ 29%]
+tests\integration\test_detection_scenarios.py .....                      [ 30%]
+tests\integration\test_foundation_repositories.py ....................   [ 34%]
+tests\integration\test_harness.py ....                                   [ 35%]
+tests\integration\test_ingestion_cli.py ....                             [ 36%]
+tests\integration\test_ingestion_scheduler.py .....                      [ 37%]
+tests\integration\test_ingestion_service.py .......                      [ 38%]
+tests\integration\test_ingestion_telemetry_repositories.py ...........   [ 40%]
+tests\integration\test_maintenance_service.py ..........                 [ 42%]
+tests\integration\test_migrate_cli.py .                                  [ 42%]
+tests\integration\test_read_routes.py .........................          [ 47%]
+tests\integration\test_seed_cli.py .                                     [ 47%]
+tests\integration\test_telemetry_migration.py ....                       [ 48%]
+tests\unit\test_auth.py .F..                                             [ 49%]
+tests\unit\test_backfill_bounds.py .....                                 [ 50%]
+tests\unit\test_baseline_buckets.py ............                         [ 52%]
+tests\unit\test_baseline_cells.py .....                                  [ 53%]
+tests\unit\test_baseline_lookup.py .............                         [ 55%]
+tests\unit\test_config.py .............................                  [ 61%]
+tests\unit\test_confirmation.py ............................             [ 66%]
+tests\unit\test_cors_openapi.py ....                                     [ 67%]
+tests\unit\test_eligibility.py ................                          [ 70%]
+tests\unit\test_error_envelope.py .....................                  [ 74%]
+tests\unit\test_events.py ..                                             [ 75%]
+tests\unit\test_health.py .....                                          [ 75%]
+tests\unit\test_ingestion_validation.py ................................ [ 82%]
+..                                                                       [ 82%]
+tests\unit\test_logging.py .                                             [ 82%]
+tests\unit\test_mock_adapter.py .............                            [ 85%]
+tests\unit\test_outcome.py ..................                            [ 88%]
+tests\unit\test_scheduler.py ......                                      [ 89%]
+tests\unit\test_schemas.py ..........................................    [ 97%]
+tests\unit\test_seed.py ....                                             [ 98%]
+tests\unit\test_sources.py ........                                      [100%]
+
+================================== FAILURES ===================================
+E   jwt.exceptions.ExpiredSignatureError: Signature has expired
+
+The above exception was the direct cause of the following exception:
+E   app.services.auth.service.TokenError: invalid token
+C:\Projects\SolarAIM\backend\app\services\auth\service.py:78: app.services.auth.service.TokenError: invalid token
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\Projects\SolarAIM\backend\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/integration/test_alert_routes.py: 14 warnings
+tests/integration/test_auth_routes.py: 5 warnings
+tests/integration/test_configuration_operations.py: 15 warnings
+tests/integration/test_cycle_routes.py: 14 warnings
+tests/integration/test_read_routes.py: 16 warnings
+tests/unit/test_auth.py: 2 warnings
+  C:\Projects\SolarAIM\backend\.venv\Lib\site-packages\jwt\api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 15 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+    return self._jws.encode(
+
+tests/integration/test_alert_routes.py: 16 warnings
+tests/integration/test_auth_routes.py: 3 warnings
+tests/integration/test_configuration_operations.py: 15 warnings
+tests/integration/test_cycle_routes.py: 14 warnings
+tests/integration/test_read_routes.py: 16 warnings
+tests/unit/test_auth.py: 2 warnings
+  C:\Projects\SolarAIM\backend\.venv\Lib\site-packages\jwt\api_jwt.py:370: InsecureKeyLengthWarning: The HMAC key is 15 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+    decoded = self.decode_complete(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/unit/test_auth.py::test_issue_and_decode_token_round_trip - app....
+=========== 1 failed, 523 passed, 133 warnings in 267.08s (0:04:27) ===========
+
