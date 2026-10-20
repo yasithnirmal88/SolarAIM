@@ -459,6 +459,37 @@ def test_expected_current_follows_the_baseline_cell(
     assert unmatched["deviation_ratio"] is None
 
 
+def test_readings_use_the_app_settings(
+    application_session: Session,
+    telemetry_session: Session,
+    asset_factory: AssetFactory,
+    client: TestClient,
+    headers: dict[str, str],
+) -> None:
+    plant = asset_factory.plant(timezone="Asia/Colombo")
+    solar_string = asset_factory.string(asset_factory.inverter(plant))
+    _baseline_cell(
+        application_session, solar_string.id, _MATCHED, plant.timezone
+    )
+    application_session.commit()
+    _reading(telemetry_session, solar_string.id, _MATCHED, 4.0)
+    _environment(telemetry_session, plant.id, _MATCHED, _IRRADIANCE)
+    telemetry_session.commit()
+    settings = client.app.state.settings
+    settings.baseline_min_samples = get_settings().baseline_min_samples + 1
+
+    response = client.get(
+        f"{_STRINGS}/{solar_string.id}/readings",
+        params={"from": _START.isoformat(), "to": _END.isoformat()},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    (item,) = response.json()["items"]
+    assert item["expected_current_a"] is None
+    assert item["deviation_ratio"] is None
+
+
 def test_latest_returns_one_row_per_string(
     application_session: Session,
     telemetry_session: Session,

@@ -1,12 +1,11 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import AwareDatetime
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_app_session, get_current_user, get_telemetry_session
-from app.core.config import get_settings
 from app.models.application.user import User
 from app.schemas.common import Page
 from app.schemas.readings import (
@@ -71,9 +70,9 @@ def _latest_point(point: LatestPoint) -> LatestStringReading:
 
 
 def _readings(
-    application: Session, telemetry: Session
+    request: Request, application: Session, telemetry: Session
 ) -> ReadingService:
-    return ReadingService(application, telemetry, get_settings())
+    return ReadingService(application, telemetry, request.app.state.settings)
 
 
 @router.get(
@@ -84,11 +83,12 @@ def _readings(
 def list_string_readings(
     string_id: uuid.UUID,
     bounds: Annotated[TimeRangeQuery, Depends(_time_range)],
+    request: Request,
     _user: User = Depends(get_current_user),
     application: Session = Depends(get_app_session),
     telemetry: Session = Depends(get_telemetry_session),
 ) -> Page[StringReadingPoint]:
-    points = _readings(application, telemetry).string_history(
+    points = _readings(request, application, telemetry).string_history(
         string_id, bounds.from_, bounds.to
     )
     return _page([_history_point(point) for point in points])
@@ -102,11 +102,12 @@ def list_string_readings(
 def list_environment(
     plant_id: uuid.UUID,
     bounds: Annotated[TimeRangeQuery, Depends(_time_range)],
+    request: Request,
     _user: User = Depends(get_current_user),
     application: Session = Depends(get_app_session),
     telemetry: Session = Depends(get_telemetry_session),
 ) -> Page[EnvironmentReadingPoint]:
-    points = _readings(application, telemetry).environment_history(
+    points = _readings(request, application, telemetry).environment_history(
         plant_id, bounds.from_, bounds.to
     )
     return _page([_environment_point(point) for point in points])
@@ -119,9 +120,10 @@ def list_environment(
 )
 def latest_readings(
     plant_id: uuid.UUID,
+    request: Request,
     _user: User = Depends(get_current_user),
     application: Session = Depends(get_app_session),
     telemetry: Session = Depends(get_telemetry_session),
 ) -> Page[LatestStringReading]:
-    points = _readings(application, telemetry).latest(plant_id)
+    points = _readings(request, application, telemetry).latest(plant_id)
     return _page([_latest_point(point) for point in points])
