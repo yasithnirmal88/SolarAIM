@@ -1,11 +1,30 @@
-import { AppShell, Burger, Group, NavLink, Title } from '@mantine/core'
+import { AppShell, Burger, Button, Group, NavLink, Text, Title } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
-import { Link, Outlet, useLocation } from 'react-router'
+import { useQueryClient } from '@tanstack/react-query'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router'
+import { api } from '../api/client.ts'
+import { clearSession } from '../api/session.ts'
+import { useCurrentUser } from '../features/auth/useCurrentUser.ts'
 import { isNavItemActive, navItems } from './navItems.ts'
 
 export function AppLayout() {
   const [opened, { toggle }] = useDisclosure(false)
   const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const currentUser = useCurrentUser()
+  const username = currentUser.data?.username
+
+  async function handleLogout(): Promise<void> {
+    try {
+      await api.post('/api/v1/auth/logout')
+    } catch {
+      // The server does not revoke the token. Drop it locally either way.
+    }
+    clearSession()
+    queryClient.clear()
+    void navigate('/login', { replace: true })
+  }
 
   return (
     <AppShell
@@ -14,15 +33,23 @@ export function AppLayout() {
       padding="md"
     >
       <AppShell.Header>
-        <Group h="100%" px="md">
-          <Burger
-            opened={opened}
-            onClick={toggle}
-            hiddenFrom="sm"
-            size="sm"
-            aria-label="Navigation menu"
-          />
-          <Title order={4}>SolarAIM</Title>
+        <Group h="100%" px="md" justify="space-between">
+          <Group>
+            <Burger
+              opened={opened}
+              onClick={toggle}
+              hiddenFrom="sm"
+              size="sm"
+              aria-label="Navigation menu"
+            />
+            <Title order={4}>SolarAIM</Title>
+          </Group>
+          <Group>
+            {username ? <Text size="sm">{username}</Text> : null}
+            <Button variant="subtle" onClick={() => void handleLogout()}>
+              Log out
+            </Button>
+          </Group>
         </Group>
       </AppShell.Header>
       <AppShell.Navbar p="sm">
