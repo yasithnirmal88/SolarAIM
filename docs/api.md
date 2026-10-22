@@ -8,7 +8,7 @@ The process serves a versioned JSON API under `/api/v1`. Interactive documents a
 | `http://127.0.0.1:8000/redoc` | ReDoc |
 | `http://127.0.0.1:8000/openapi.json` | The live OpenAPI document |
 
-The committed copy of that document is [`docs/openapi.json`](openapi.json), written from `app.openapi()` on 2026-10-21. It has 35 paths. The `info` block is the FastAPI default (`title` `FastAPI`, `version` `0.1.0`). Tags match the route modules: auth, assets, readings, cycles, baselines, alerts, maintenance, configuration, operations, and health.
+The committed copy of that document is [`docs/openapi.json`](openapi.json), written from `app.openapi()` on 2026-10-22 with `APP_ENV=development`. It has 36 paths. The `info` block is the FastAPI default (`title` `FastAPI`, `version` `0.1.0`). Tags match the route modules: auth, assets, readings, cycles, baselines, alerts, maintenance, configuration, operations, and health.
 
 Start the server from `backend/` with `uv run uvicorn app.main:app --reload`. The default listen address is `http://127.0.0.1:8000`.
 
@@ -85,6 +85,10 @@ Cycles, flags, alerts, and maintenance take `limit` (default 50, maximum 200) an
 
 `expected_current_a` and `deviation_ratio` on a reading are numbers when a baseline cell exists for that point, and `null` otherwise.
 
+`GET /plants/{id}/plant-reading` returns one object: `observed_at`, `active_power_kw`, `daily_yield_kwh`, and `total_yield_kwh`. It is the latest `plant_readings` row by `observed_at`. A plant with no stored row is 200 and every field is null. A missing plant is 404 `not_found`.
+
+Each flag item includes `window_start` and `window_end` from the ingestion cycle in `last_abnormal_cycle_id`. Both are null when that id is null.
+
 ## Calls
 
 The password below is the seed password. The plant id and the alert id come from the responses. Times are timezone-aware.
@@ -150,6 +154,7 @@ Write routes name a permission. The name is not checked yet. Any active user wit
 | `GET` | `/api/v1/strings/{string_id}/readings` | authenticated |
 | `GET` | `/api/v1/plants/{plant_id}/environment` | authenticated |
 | `GET` | `/api/v1/plants/{plant_id}/latest` | authenticated |
+| `GET` | `/api/v1/plants/{plant_id}/plant-reading` | authenticated |
 | `GET` | `/api/v1/plants/{plant_id}/cycles` | authenticated |
 | `GET` | `/api/v1/cycles/{cycle_id}` | authenticated |
 | `GET` | `/api/v1/plants/{plant_id}/flags` | authenticated |

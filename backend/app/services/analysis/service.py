@@ -26,7 +26,10 @@ from app.models.application.ingestion import IngestionCycle
 from app.repositories.alerts import AlertRepository
 from app.repositories.anomaly import AnomalyRepository
 from app.repositories.assets import AssetRepository
-from app.repositories.ingestion_cycles import IngestionCycleRepository
+from app.repositories.ingestion_cycles import (
+    CycleWindow,
+    IngestionCycleRepository,
+)
 from app.repositories.telemetry import TelemetryRepository
 from app.services.analysis.confirmation import (
     CycleOutcome,
@@ -313,22 +316,25 @@ class AnalysisService:
         self,
         verdict: _Verdict,
         rows: Sequence[AnomalyConfirmationState],
-        windows: dict[uuid.UUID, datetime],
+        windows: dict[uuid.UUID, CycleWindow],
         cycle: IngestionCycle,
         counts: dict[str, int],
     ) -> None:
         transitions: list[dict[str, Any]] = []
         effects: list[tuple[str, Effect, StateSnapshot]] = []
         for row in rows:
+            window = (
+                None
+                if row.last_abnormal_cycle_id is None
+                else windows.get(row.last_abnormal_cycle_id)
+            )
             before = StateSnapshot(
                 state=row.state,
                 consecutive_count=row.consecutive_count,
                 first_abnormal_cycle_id=row.first_abnormal_cycle_id,
                 last_abnormal_cycle_id=row.last_abnormal_cycle_id,
                 last_abnormal_window_start=(
-                    None
-                    if row.last_abnormal_cycle_id is None
-                    else windows.get(row.last_abnormal_cycle_id)
+                    None if window is None else window.window_start
                 ),
             )
             after, row_effects = transition(

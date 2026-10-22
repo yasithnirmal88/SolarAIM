@@ -43,6 +43,14 @@ class EnvironmentPoint:
 
 
 @dataclass(frozen=True)
+class PlantReadingPoint:
+    observed_at: datetime | None
+    active_power_kw: float | None
+    daily_yield_kwh: float | None
+    total_yield_kwh: float | None
+
+
+@dataclass(frozen=True)
 class LatestPoint:
     string_id: uuid.UUID
     observed_at: datetime
@@ -181,6 +189,19 @@ class ReadingService:
                 )
             )
         return points
+
+    def plant_reading(self, plant_id: uuid.UUID) -> PlantReadingPoint:
+        if self._assets.get_plant(plant_id) is None:
+            raise NotFoundError(f"plant {plant_id} does not exist")
+        row = self._telemetry.latest_plant_reading(plant_id)
+        if row is None:
+            return PlantReadingPoint(None, None, None, None)
+        return PlantReadingPoint(
+            observed_at=row.observed_at,
+            active_power_kw=row.active_power_kw,
+            daily_yield_kwh=row.daily_yield_kwh,
+            total_yield_kwh=row.total_yield_kwh,
+        )
 
     def _irradiance(
         self,

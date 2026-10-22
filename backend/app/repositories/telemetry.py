@@ -122,6 +122,14 @@ class TelemetryRepository(Repository):
         )
         return list(self._session.scalars(statement).all())
 
+    def latest_plant_reading(self, plant_id: uuid.UUID) -> PlantReading | None:
+        return self._session.scalar(
+            select(PlantReading)
+            .where(PlantReading.plant_id == plant_id)
+            .order_by(PlantReading.observed_at.desc(), PlantReading.source_key)
+            .limit(1)
+        )
+
     def latest_string_observed_at(
         self, string_ids: Sequence[uuid.UUID]
     ) -> datetime | None:

@@ -11,12 +11,14 @@ from app.schemas.common import Page
 from app.schemas.readings import (
     EnvironmentReadingPoint,
     LatestStringReading,
+    PlantReadingResponse,
     StringReadingPoint,
 )
 from app.schemas.time import TimeRangeQuery
 from app.services.ingestion.readings import (
     EnvironmentPoint,
     LatestPoint,
+    PlantReadingPoint,
     ReadingService,
     StringHistoryPoint,
 )
@@ -54,6 +56,15 @@ def _environment_point(point: EnvironmentPoint) -> EnvironmentReadingPoint:
         ambient_temp_c=point.ambient_temp_c,
         module_temp_c=point.module_temp_c,
         wind_speed_ms=point.wind_speed_ms,
+    )
+
+
+def _plant_point(point: PlantReadingPoint) -> PlantReadingResponse:
+    return PlantReadingResponse(
+        observed_at=point.observed_at,
+        active_power_kw=point.active_power_kw,
+        daily_yield_kwh=point.daily_yield_kwh,
+        total_yield_kwh=point.total_yield_kwh,
     )
 
 
@@ -127,3 +138,22 @@ def latest_readings(
 ) -> Page[LatestStringReading]:
     points = _readings(request, application, telemetry).latest(plant_id)
     return _page([_latest_point(point) for point in points])
+
+
+@router.get(
+    "/plants/{plant_id}/plant-reading",
+    summary="Latest plant power",
+    description=(
+        "Return the latest plant power reading. "
+        "Every field is null when the plant has no stored row."
+    ),
+)
+def get_plant_reading(
+    plant_id: uuid.UUID,
+    request: Request,
+    _user: User = Depends(get_current_user),
+    application: Session = Depends(get_app_session),
+    telemetry: Session = Depends(get_telemetry_session),
+) -> PlantReadingResponse:
+    point = _readings(request, application, telemetry).plant_reading(plant_id)
+    return _plant_point(point)

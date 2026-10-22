@@ -14,7 +14,11 @@ from app.models.application.alert import Alert
 from app.models.application.baseline import BaselineProfile
 from app.models.application.ingestion import IngestionCycle
 from app.models.application.user import User
-from app.models.telemetry.readings import EnvironmentReading, StringReading
+from app.models.telemetry.readings import (
+    EnvironmentReading,
+    PlantReading,
+    StringReading,
+)
 from app.repositories.users import UserRepository
 from app.services.auth.service import hash_password
 from app.services.baseline.buckets import irradiance_bucket, local_hour, local_month
@@ -182,6 +186,7 @@ def _baseline_cell(
         f"{_STRINGS}/{_MISSING}/readings",
         f"{_PLANTS}/{_MISSING}/environment",
         f"{_PLANTS}/{_MISSING}/latest",
+        f"{_PLANTS}/{_MISSING}/plant-reading",
     ],
 )
 def test_missing_token_is_unauthenticated(
@@ -311,6 +316,7 @@ def test_plant_detail_counts_strings_alerts_and_last_cycle(
         f"{_STRINGS}/{_MISSING}/readings",
         f"{_PLANTS}/{_MISSING}/environment",
         f"{_PLANTS}/{_MISSING}/latest",
+        f"{_PLANTS}/{_MISSING}/plant-reading",
     ],
 )
 def test_unknown_asset_is_not_found(
@@ -534,3 +540,68 @@ def test_latest_returns_one_row_per_string(
     assert second["expected_current_a"] is None
     assert second["deviation_ratio"] is None
     assert str(other_string.id) not in {row["string_id"] for row in body["items"]}
+
+
+def _plant_reading(
+    session: Session,
+    plant_id: uuid.UUID,
+    observed_at: datetime,
+    active_power_kw: float,
+) -> None:
+    session.add(
+        PlantReading(
+            plant_id=plant_id,
+            observed_at=observed_at,
+            ingestion_cycle_id=uuid.uuid4(),
+            source_key="fake",
+            active_power_kw=active_power_kw,
+            daily_yield_kwh=12.5,
+            total_yield_kwh=400.0,
+        )
+    )
+
+
+def test_plant_reading_is_null_when_none_is_stored(
+    application_session: Session,
+    asset_factory: AssetFactory,
+    client: TestClient,
+    headers: dict[str, str],
+) -> None:
+    plant = asset_factory.plant()
+    application_session.commit()
+
+    response = client.get(f"{_PLANTS}/{plant.id}/plant-reading", headers=headers)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "observed_at": None,
+        "active_power_kw": None,
+        "daily_yield_kwh": None,
+        "total_yield_kwh": None,
+    }
+
+
+def test_plant_reading_returns_the_latest_row(
+    application_session: Session,
+    telemetry_session: Session,
+    asset_factory: AssetFactory,
+    client: TestClient,
+    headers: dict[str, str],
+) -> None:
+    plant = asset_factory.plant()
+    other = asset_factory.plant()
+    application_session.commit()
+    later = _MATCHED + timedelta(minutes=10)
+    _plant_reading(telemetry_session, plant.id, _MATCHED, 10.0)
+    _plant_reading(telemetry_session, plant.id, later, 22.5)
+    _plant_reading(telemetry_session, other.id, later + timedelta(minutes=10), 99.0)
+    telemetry_session.commit()
+
+    response = client.get(f"{_PLANTS}/{plant.id}/plant-reading", headers=headers)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert _instant(body["observed_at"]) == later
+    assert body["active_power_kw"] == 22.5
+    assert body["daily_yield_kwh"] == 12.5
+    assert body["total_yield_kwh"] == 400.0

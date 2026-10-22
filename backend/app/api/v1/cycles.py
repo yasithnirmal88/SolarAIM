@@ -12,6 +12,7 @@ from app.models.application.anomaly import (
 )
 from app.models.application.ingestion import IngestionCycle
 from app.models.application.user import User
+from app.repositories.ingestion_cycles import CycleWindow, IngestionCycleRepository
 from app.schemas.common import Page
 from app.schemas.cycles import (
     EvaluationCounts,
@@ -77,12 +78,21 @@ def _evaluation(row: AnomalyEvaluation) -> EvaluationResponse:
     )
 
 
-def _flag(row: AnomalyConfirmationState) -> FlagResponse:
+def _flag(
+    row: AnomalyConfirmationState, windows: dict[uuid.UUID, CycleWindow]
+) -> FlagResponse:
+    window = (
+        None
+        if row.last_abnormal_cycle_id is None
+        else windows.get(row.last_abnormal_cycle_id)
+    )
     return FlagResponse(
         string_id=row.string_id,
         fingerprint=row.fingerprint,
         consecutive_count=row.consecutive_count,
         last_abnormal_cycle_id=row.last_abnormal_cycle_id,
+        window_start=None if window is None else window.window_start,
+        window_end=None if window is None else window.window_end,
     )
 
 
@@ -135,7 +145,10 @@ def get_cycle(
 @router.get(
     "/plants/{plant_id}/flags",
     summary="List potential flags",
-    description="Return confirmation rows still in the potential state.",
+    description=(
+        "Return confirmation rows still in the potential state. "
+        "window_start and window_end come from the last abnormal cycle."
+    ),
 )
 def list_flags(
     plant_id: uuid.UUID,
@@ -145,8 +158,15 @@ def list_flags(
     session: Session = Depends(get_app_session),
 ) -> Page[FlagResponse]:
     page = AnalysisQuery(session).flags(plant_id, limit=limit, offset=offset)
+    windows = IngestionCycleRepository(session).window_starts(
+        [
+            row.last_abnormal_cycle_id
+            for row in page.items
+            if row.last_abnormal_cycle_id is not None
+        ]
+    )
     return Page(
-        items=[_flag(row) for row in page.items],
+        items=[_flag(row, windows) for row in page.items],
         total=page.total,
         limit=page.limit,
         offset=page.offset,

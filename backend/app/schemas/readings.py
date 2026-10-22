@@ -21,6 +21,13 @@ class EnvironmentReadingPoint(ResponseSchema):
     wind_speed_ms: float | None
 
 
+class PlantReadingResponse(ResponseSchema):
+    observed_at: datetime | None
+    active_power_kw: float | None
+    daily_yield_kwh: float | None
+    total_yield_kwh: float | None
+
+
 class LatestStringReading(ResponseSchema):
     string_id: uuid.UUID
     observed_at: datetime

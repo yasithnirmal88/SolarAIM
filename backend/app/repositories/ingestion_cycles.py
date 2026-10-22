@@ -1,12 +1,18 @@
 import uuid
 from collections.abc import Sequence
 from datetime import datetime
+from typing import NamedTuple
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.models.application.ingestion import IngestionCycle
 from app.repositories.base import Repository, RepositoryError
+
+
+class CycleWindow(NamedTuple):
+    window_start: datetime
+    window_end: datetime
 
 
 def _source_filters(source_key: str, status: str | None) -> tuple[object, ...]:
@@ -26,15 +32,20 @@ class IngestionCycleRepository(Repository):
 
     def window_starts(
         self, cycle_ids: Sequence[uuid.UUID]
-    ) -> dict[uuid.UUID, datetime]:
+    ) -> dict[uuid.UUID, CycleWindow]:
         if not cycle_ids:
             return {}
         rows = self._session.execute(
-            select(IngestionCycle.id, IngestionCycle.window_start).where(
-                IngestionCycle.id.in_(tuple(cycle_ids))
-            )
+            select(
+                IngestionCycle.id,
+                IngestionCycle.window_start,
+                IngestionCycle.window_end,
+            ).where(IngestionCycle.id.in_(tuple(cycle_ids)))
         )
-        return {cycle_id: window_start for cycle_id, window_start in rows}
+        return {
+            cycle_id: CycleWindow(window_start, window_end)
+            for cycle_id, window_start, window_end in rows
+        }
 
     def has_succeeded_window(
         self,

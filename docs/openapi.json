@@ -668,6 +668,55 @@
         }
       }
     },
+    "/api/v1/plants/{plant_id}/plant-reading": {
+      "get": {
+        "tags": [
+          "readings"
+        ],
+        "summary": "Latest plant power",
+        "description": "Return the latest plant power reading. Every field is null when the plant has no stored row.",
+        "operationId": "get_plant_reading_api_v1_plants__plant_id__plant_reading_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plant Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlantReadingResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/plants/{plant_id}/cycles": {
       "get": {
         "tags": [
@@ -811,7 +860,7 @@
           "cycles"
         ],
         "summary": "List potential flags",
-        "description": "Return confirmation rows still in the potential state.",
+        "description": "Return confirmation rows still in the potential state. window_start and window_end come from the last abnormal cycle.",
         "operationId": "list_flags_api_v1_plants__plant_id__flags_get",
         "security": [
           {
@@ -2707,6 +2756,30 @@
               }
             ],
             "title": "Last Abnormal Cycle Id"
+          },
+          "window_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Start"
+          },
+          "window_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window End"
           }
         },
         "type": "object",
@@ -2714,7 +2787,9 @@
           "string_id",
           "fingerprint",
           "consecutive_count",
-          "last_abnormal_cycle_id"
+          "last_abnormal_cycle_id",
+          "window_start",
+          "window_end"
         ],
         "title": "FlagResponse"
       },
@@ -3629,6 +3704,63 @@
           "last_cycle"
         ],
         "title": "PlantDetailResponse"
+      },
+      "PlantReadingResponse": {
+        "properties": {
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
+          "active_power_kw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Power Kw"
+          },
+          "daily_yield_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Yield Kwh"
+          },
+          "total_yield_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Yield Kwh"
+          }
+        },
+        "type": "object",
+        "required": [
+          "observed_at",
+          "active_power_kw",
+          "daily_yield_kwh",
+          "total_yield_kwh"
+        ],
+        "title": "PlantReadingResponse"
       },
       "PlantResponse": {
         "properties": {

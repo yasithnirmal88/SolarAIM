@@ -358,6 +358,87 @@ def test_plant_replay_and_conflict(telemetry_session: Session) -> None:
     assert stored[0].ingestion_cycle_id == cycle_id
 
 
+def test_latest_plant_reading_is_the_newest_row(
+    telemetry_session: Session,
+) -> None:
+    repo = TelemetryRepository(telemetry_session)
+    plant_id = uuid.uuid4()
+    other_id = uuid.uuid4()
+    later = _START + timedelta(minutes=10)
+    repo.insert_plant_reading(
+        PlantReading(
+            plant_id=plant_id,
+            observed_at=_START,
+            ingestion_cycle_id=uuid.uuid4(),
+            source_key="mock",
+            active_power_kw=10.0,
+            daily_yield_kwh=1.0,
+            total_yield_kwh=100.0,
+        )
+    )
+    repo.insert_plant_reading(
+        PlantReading(
+            plant_id=plant_id,
+            observed_at=later,
+            ingestion_cycle_id=uuid.uuid4(),
+            source_key="mock",
+            active_power_kw=22.5,
+            daily_yield_kwh=2.0,
+            total_yield_kwh=122.5,
+        )
+    )
+    repo.insert_plant_reading(
+        PlantReading(
+            plant_id=other_id,
+            observed_at=later + timedelta(minutes=10),
+            ingestion_cycle_id=uuid.uuid4(),
+            source_key="mock",
+            active_power_kw=99.0,
+            daily_yield_kwh=9.0,
+            total_yield_kwh=999.0,
+        )
+    )
+
+    latest = repo.latest_plant_reading(plant_id)
+
+    assert latest is not None
+    assert latest.observed_at == later
+    assert latest.active_power_kw == 22.5
+    assert repo.latest_plant_reading(uuid.uuid4()) is None
+
+
+def test_window_starts_include_window_end(application_session: Session) -> None:
+    repo = IngestionCycleRepository(application_session)
+    first_start = datetime(2026, 9, 28, 7, 30, tzinfo=UTC)
+    second_start = first_start + timedelta(minutes=10)
+    first = repo.add(
+        IngestionCycle(
+            source_key="mock",
+            window_start=first_start,
+            window_end=first_start + timedelta(minutes=10),
+            started_at=first_start,
+            status="succeeded",
+        )
+    )
+    second = repo.add(
+        IngestionCycle(
+            source_key="mock",
+            window_start=second_start,
+            window_end=second_start + timedelta(minutes=10),
+            started_at=second_start,
+            status="succeeded",
+        )
+    )
+
+    windows = repo.window_starts([first.id, second.id, uuid.uuid4()])
+
+    assert repo.window_starts([]) == {}
+    assert set(windows) == {first.id, second.id}
+    assert windows[first.id].window_start == first.window_start
+    assert windows[first.id].window_end == first.window_end
+    assert windows[second.id].window_end == second.window_end
+
+
 def test_latest_per_string(telemetry_session: Session) -> None:
     repo = TelemetryRepository(telemetry_session)
     first_string = uuid.uuid4()

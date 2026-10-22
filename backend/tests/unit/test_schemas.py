@@ -53,6 +53,7 @@ from app.schemas.operations import (
 from app.schemas.readings import (
     EnvironmentReadingPoint,
     LatestStringReading,
+    PlantReadingResponse,
     StringReadingPoint,
 )
 from app.schemas.time import TimeRangeQuery
@@ -226,6 +227,17 @@ SCHEMA_EXAMPLES: list[tuple[type, dict[str, Any]]] = [
             "fingerprint": "low_current",
             "consecutive_count": 1,
             "last_abnormal_cycle_id": _ID,
+            "window_start": _TS,
+            "window_end": datetime(2026, 1, 15, 12, 10, tzinfo=UTC),
+        },
+    ),
+    (
+        PlantReadingResponse,
+        {
+            "observed_at": _TS,
+            "active_power_kw": 83.9,
+            "daily_yield_kwh": 197.3,
+            "total_yield_kwh": 51234.6,
         },
     ),
     (

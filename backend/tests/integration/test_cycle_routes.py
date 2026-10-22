@@ -606,6 +606,8 @@ def test_flags_are_potential_only(
             "fingerprint": "low_current",
             "consecutive_count": 1,
             "last_abnormal_cycle_id": str(cycle.id),
+            "window_start": "2026-01-15T00:00:00Z",
+            "window_end": "2026-01-15T00:10:00Z",
         }
     ]
 
@@ -620,6 +622,8 @@ def test_flags_are_potential_only(
             "fingerprint": "high_current",
             "consecutive_count": 2,
             "last_abnormal_cycle_id": str(cycle.id),
+            "window_start": "2026-01-15T00:00:00Z",
+            "window_end": "2026-01-15T00:10:00Z",
         }
     ]
     assert rest.json()["total"] == 2
@@ -662,6 +666,40 @@ def test_flags_are_empty_when_every_state_is_none(
         "limit": 50,
         "offset": 0,
     }
+
+
+def test_flag_window_is_null_without_a_cycle(
+    application_session: Session,
+    asset_factory: AssetFactory,
+    client: TestClient,
+    headers: dict[str, str],
+) -> None:
+    plant = asset_factory.plant()
+    solar_string = asset_factory.string(asset_factory.inverter(plant))
+    _state(
+        application_session,
+        solar_string.id,
+        "low_current",
+        "potential",
+        count=1,
+        cycle_id=None,
+        updated_at=_START,
+    )
+    application_session.commit()
+
+    response = client.get(f"{_PLANTS}/{plant.id}/flags", headers=headers)
+
+    assert response.status_code == 200
+    assert response.json()["items"] == [
+        {
+            "string_id": str(solar_string.id),
+            "fingerprint": "low_current",
+            "consecutive_count": 1,
+            "last_abnormal_cycle_id": None,
+            "window_start": None,
+            "window_end": None,
+        }
+    ]
 
 
 def test_baselines_default_to_the_effective_version(

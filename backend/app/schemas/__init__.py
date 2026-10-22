@@ -46,6 +46,7 @@ from app.schemas.operations import (
 from app.schemas.readings import (
     EnvironmentReadingPoint,
     LatestStringReading,
+    PlantReadingResponse,
     StringReadingPoint,
 )
 from app.schemas.time import TimeRangeQuery
@@ -78,6 +79,7 @@ __all__ = [
     "MeResponse",
     "Page",
     "PlantDetailResponse",
+    "PlantReadingResponse",
     "PlantResponse",
     "RebuildBaselinesRequest",
     "RebuildBaselinesResponse",

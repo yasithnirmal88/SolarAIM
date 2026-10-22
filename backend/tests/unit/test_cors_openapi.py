@@ -28,6 +28,7 @@ _PHASE_OPERATIONS = {
     ("/api/v1/strings/{string_id}/readings", "get"),
     ("/api/v1/plants/{plant_id}/environment", "get"),
     ("/api/v1/plants/{plant_id}/latest", "get"),
+    ("/api/v1/plants/{plant_id}/plant-reading", "get"),
     ("/api/v1/plants/{plant_id}/cycles", "get"),
     ("/api/v1/cycles/{cycle_id}", "get"),
     ("/api/v1/plants/{plant_id}/flags", "get"),
