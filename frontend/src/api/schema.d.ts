@@ -288,6 +288,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plants/{plant_id}/plant-reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Latest plant power
+         * @description Return the latest plant power reading. Every field is null when the plant has no stored row.
+         */
+        get: operations["get_plant_reading_api_v1_plants__plant_id__plant_reading_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plants/{plant_id}/cycles": {
         parameters: {
             query?: never;
@@ -337,7 +357,7 @@ export interface paths {
         };
         /**
          * List potential flags
-         * @description Return confirmation rows still in the potential state.
+         * @description Return confirmation rows still in the potential state. window_start and window_end come from the last abnormal cycle.
          */
         get: operations["list_flags_api_v1_plants__plant_id__flags_get"];
         put?: never;
@@ -1016,6 +1036,10 @@ export interface components {
             consecutive_count: number;
             /** Last Abnormal Cycle Id */
             last_abnormal_cycle_id: string | null;
+            /** Window Start */
+            window_start: string | null;
+            /** Window End */
+            window_end: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1363,6 +1387,17 @@ export interface components {
             /** Open Alert Count */
             open_alert_count: number;
             last_cycle: components["schemas"]["LastCycleSummary"] | null;
+        };
+        /** PlantReadingResponse */
+        PlantReadingResponse: {
+            /** Observed At */
+            observed_at: string | null;
+            /** Active Power Kw */
+            active_power_kw: number | null;
+            /** Daily Yield Kwh */
+            daily_yield_kwh: number | null;
+            /** Total Yield Kwh */
+            total_yield_kwh: number | null;
         };
         /** PlantResponse */
         PlantResponse: {
@@ -1939,6 +1974,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_LatestStringReading_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_plant_reading_api_v1_plants__plant_id__plant_reading_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlantReadingResponse"];
                 };
             };
             /** @description Validation Error */

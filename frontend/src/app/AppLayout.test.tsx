@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearSession, setSession } from '../api/session.ts'
+import { clearStoredPlantId } from './plantStorage.ts'
 import { AppProviders } from './providers.tsx'
 import { AppRouter } from './router.tsx'
 
@@ -21,6 +22,29 @@ const currentUser = {
   active: true,
 }
 
+function requestUrl(input: RequestInfo | URL): string {
+  if (typeof input === 'string') {
+    return input
+  }
+  if (input instanceof URL) {
+    return input.toString()
+  }
+  return input.url
+}
+
+function mockFetch() {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = requestUrl(input)
+      if (url.includes('/api/v1/plants')) {
+        return Response.json([])
+      }
+      return Response.json(currentUser, { status: 200 })
+    }),
+  )
+}
+
 function renderApp() {
   render(
     <AppProviders>
@@ -32,24 +56,19 @@ function renderApp() {
 describe('app shell', () => {
   beforeEach(() => {
     clearSession()
+    clearStoredPlantId()
     window.history.pushState({}, '', '/')
   })
 
   afterEach(() => {
     clearSession()
+    clearStoredPlantId()
     vi.unstubAllGlobals()
   })
 
   it('renders the navigation labels when a session is stored', async () => {
     setSession('token', '2026-10-23T00:00:00Z')
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () =>
-        Response.json(currentUser, {
-          status: 200,
-        }),
-      ),
-    )
+    mockFetch()
 
     renderApp()
 
@@ -62,14 +81,7 @@ describe('app shell', () => {
 
   it('sends a stored token from the login page to the overview', async () => {
     setSession('token', '2026-10-23T00:00:00Z')
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () =>
-        Response.json(currentUser, {
-          status: 200,
-        }),
-      ),
-    )
+    mockFetch()
     window.history.pushState({}, '', '/login')
 
     renderApp()

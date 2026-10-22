@@ -1,0 +1,56 @@
+{
+  "sourceHealth": {
+    "ok": false,
+    "source_time": null
+  },
+  "cycles": {
+    "items": [
+      {
+        "id": "33333333-3333-4333-8333-333333333331",
+        "source_key": "mock",
+        "window_start": "2026-10-22T12:10:00Z",
+        "window_end": "2026-10-22T12:20:00Z",
+        "started_at": "2026-10-22T12:20:01Z",
+        "finished_at": "2026-10-22T12:20:02Z",
+        "status": "failed",
+        "readings_received": 0,
+        "readings_stored": 0,
+        "readings_rejected": 0,
+        "error_summary": "fetch failed: TimeoutError"
+      },
+      {
+        "id": "33333333-3333-4333-8333-333333333332",
+        "source_key": "mock",
+        "window_start": "2026-10-22T12:00:00Z",
+        "window_end": "2026-10-22T12:10:00Z",
+        "started_at": "2026-10-22T12:10:01Z",
+        "finished_at": "2026-10-22T12:10:04Z",
+        "status": "succeeded",
+        "readings_received": 18,
+        "readings_stored": 18,
+        "readings_rejected": 0,
+        "error_summary": null
+      }
+    ],
+    "total": 2,
+    "limit": 50,
+    "offset": 0
+  },
+  "user": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "username": "master",
+    "email": null,
+    "active": true
+  },
+  "runResult": {
+    "cycle_id": "33333333-3333-4333-8333-333333333339",
+    "status": "failed",
+    "window_start": "2026-10-22T12:00:00+05:30",
+    "window_end": "2026-10-22T12:10:00+05:30",
+    "readings_received": 8,
+    "readings_stored": 5,
+    "readings_rejected": 3,
+    "error_summary": "fetch failed: TimeoutError",
+    "evaluation": null
+  }
+}

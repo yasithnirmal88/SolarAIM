@@ -1,0 +1,110 @@
+const MINUTE_MS = 60_000
+const HOUR_MS = 60 * MINUTE_MS
+
+interface ZonedParts {
+  year: number
+  month: number
+  day: number
+  hour: number
+  minute: number
+  second: number
+}
+
+function partValue(parts: readonly Intl.DateTimeFormatPart[], type: Intl.DateTimeFormatPartTypes): number {
+  const part = parts.find((item) => item.type === type)
+  return part === undefined ? 0 : Number(part.value)
+}
+
+function zonedParts(instant: Date, timeZone: string): ZonedParts {
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  })
+  const parts = formatter.formatToParts(instant)
+  let year = partValue(parts, 'year')
+  let month = partValue(parts, 'month')
+  let day = partValue(parts, 'day')
+  let hour = partValue(parts, 'hour')
+  const minute = partValue(parts, 'minute')
+  const second = partValue(parts, 'second')
+  if (hour === 24) {
+    hour = 0
+    const next = new Date(Date.UTC(year, month - 1, day + 1))
+    year = next.getUTCFullYear()
+    month = next.getUTCMonth() + 1
+    day = next.getUTCDate()
+  }
+  return { year, month, day, hour, minute, second }
+}
+
+function offsetMsAt(instant: Date, timeZone: string): number {
+  const parts = zonedParts(instant, timeZone)
+  const asUtc = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second)
+  return asUtc - instant.getTime()
+}
+
+function pad(value: number): string {
+  return String(value).padStart(2, '0')
+}
+
+export function formatInTimeZone(iso: string, timeZone: string): string {
+  const instant = new Date(iso)
+  if (Number.isNaN(instant.getTime())) {
+    return iso
+  }
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      year: 'numeric',
+      month: 'short',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+      timeZoneName: 'short',
+    }).format(instant)
+  } catch {
+    return instant.toISOString()
+  }
+}
+
+export function dateTimeLocalInZone(instant: Date, timeZone: string): string {
+  const parts = zonedParts(instant, timeZone)
+  return `${String(parts.year)}-${pad(parts.month)}-${pad(parts.day)}T${pad(parts.hour)}:${pad(parts.minute)}`
+}
+
+/** Wall time from datetime-local, interpreted in the plant timezone, as an offset timestamp. */
+export function plantLocalToOffsetIso(localValue: string, timeZone: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(localValue)
+  if (match === null) {
+    throw new Error('Enter a date and time')
+  }
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const hour = Number(match[4])
+  const minute = Number(match[5])
+  const second = Number(match[6] ?? '0')
+  const wallAsUtc = Date.UTC(year, month - 1, day, hour, minute, second)
+  let utcMs = wallAsUtc - offsetMsAt(new Date(wallAsUtc), timeZone)
+  utcMs = wallAsUtc - offsetMsAt(new Date(utcMs), timeZone)
+  const offset = offsetMsAt(new Date(utcMs), timeZone)
+  const sign = offset >= 0 ? '+' : '-'
+  const absolute = Math.abs(offset)
+  const offsetHours = Math.floor(absolute / HOUR_MS)
+  const offsetMinutes = Math.floor((absolute % HOUR_MS) / MINUTE_MS)
+  return `${match[1]}-${match[2]}-${match[3]}T${pad(hour)}:${pad(minute)}:${pad(second)}${sign}${pad(offsetHours)}:${pad(offsetMinutes)}`
+}
+
+export function lastHourRange(now: Date): { from: string; to: string } {
+  return {
+    from: new Date(now.getTime() - HOUR_MS).toISOString(),
+    to: now.toISOString(),
+  }
+}

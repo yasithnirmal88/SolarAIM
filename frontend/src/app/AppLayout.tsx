@@ -6,6 +6,7 @@ import { api } from '../api/client.ts'
 import { clearSession } from '../api/session.ts'
 import { useCurrentUser } from '../features/auth/useCurrentUser.ts'
 import { isNavItemActive, navItems } from './navItems.ts'
+import { PlantSelector } from './PlantSelector.tsx'
 
 export function AppLayout() {
   const [opened, { toggle }] = useDisclosure(false)
@@ -43,6 +44,7 @@ export function AppLayout() {
               aria-label="Navigation menu"
             />
             <Title order={4}>SolarAIM</Title>
+            <PlantSelector />
           </Group>
           <Group>
             {username ? <Text size="sm">{username}</Text> : null}
