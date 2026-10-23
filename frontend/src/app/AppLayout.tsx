@@ -5,6 +5,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { api } from '../api/client.ts'
 import { clearSession } from '../api/session.ts'
 import { useCurrentUser } from '../features/auth/useCurrentUser.ts'
+import { InstallButton } from './InstallButton.tsx'
 import { isNavItemActive, navItems } from './navItems.ts'
 import { PlantSelector } from './PlantSelector.tsx'
 
@@ -47,6 +48,7 @@ export function AppLayout() {
             <PlantSelector />
           </Group>
           <Group>
+            <InstallButton />
             {username ? <Text size="sm">{username}</Text> : null}
             <Button variant="subtle" onClick={() => void handleLogout()}>
               Log out
