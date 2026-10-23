@@ -1,0 +1,137 @@
+# Dashboard
+
+The operator dashboard is the Vite app in `frontend/`. It talks only to the SolarAIM API. Start the API with the steps in `backend/README.md`, then from `frontend/`:
+
+```text
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173/login`. The dev server uses port 5173. The API origin is `VITE_API_BASE_URL`, default `http://127.0.0.1:8000`.
+
+## Sign in
+
+The username is `master`. The password is the value of `SEED_MASTER_PASSWORD` from the seed command, the same account described in [api-and-auth.md](api-and-auth.md).
+
+![Sign in](../evidence/phase-07/login.png)
+
+A successful sign-in opens the overview. The token stays in this browser tab. **Log out** calls `POST /api/v1/auth/logout` and then drops the token in the tab. The server leaves the token valid until `expires_at`. Closing the tab ends the sign-in as well. There is no refresh token.
+
+A failed sign-in shows the API message. An unknown username and a wrong password both come back as unauthenticated.
+
+## A flag and an alert
+
+A flag and a confirmed alert stay distinct on every screen that shows either.
+
+A flag is one abnormal cycle on a string. The badge is an outline labelled **Flag**. An alert is a row in the alerts list. Its badge is filled, and the colour follows the severity (`high`, `medium`, or `low`). A recovered time adds the word **Recovered**. The row is still an alert until it is resolved. Resolved alerts are not shown as badges on the heatmap.
+
+The flags screen, and the flag badge tooltip, use this sentence:
+
+> A flag becomes an alert only if the same fingerprint is seen again on the next consecutive cycle. A normal or ineligible cycle clears it. Missing, stale, or invalid readings never confirm it.
+
+Flags are not notified.
+
+## Screens
+
+Times on screen use the plant timezone from the plant record. On the seeded plant that is `Asia/Colombo`.
+
+Plant detail, the latest string readings, plant power, flags, alerts, cycles, and source health refresh every 30 seconds. Settings do not. The string chart refreshes on that same interval while the selected range ends at the current time.
+
+| Path | Screen |
+|---|---|
+| `/login` | Sign in, outside the shell |
+| `/` | Overview |
+| `/inverters` | Inverter heatmap |
+| `/strings/:stringId` | String detail |
+| `/flags` | Flags |
+| `/alerts` | Alert list |
+| `/alerts/:alertId` | Alert detail |
+| `/maintenance` | Maintenance list and create form |
+| `/settings` | Detection, baseline, and ingestion settings |
+| `/ingestion` | Ingestion health |
+
+### Overview
+
+The plant tile shows the name, timezone, string count, monitored count, open alerts (status `open` or `acknowledged`) split by severity, the flag total, and the last cycle status and window.
+
+Plant power is the latest stored plant reading, in kW, or the text **No plant reading**. Irradiance is the latest environment point in the last 60 minutes, or **No environment**. The timeline keeps alerts whose `confirmed_at` is within the last 24 hours. If that list is cut short, the page says the timeline is truncated.
+
+![Overview](../evidence/phase-07/overview.png)
+
+The capture on 23 October 2026 is Vallibel Dolahena - Plant 1: 252 strings, 214 monitored, 7 open alerts (0 high, 1 medium, 6 low), 0 flags, and a succeeded cycle for 29 September 2026, 11:00–11:10. Plant power is 2,659.75 kW at 11:05 that day. The last hour had no environment point, and no alert had been confirmed in the last 24 hours.
+
+### Heatmap
+
+`/inverters` is one grid per inverter. A cell opens that string.
+
+A string with `monitored` false is grey and reads **Not monitored**. It has no flag or alert badge. A monitored string with no deviation ratio reads **No baseline**. Otherwise the cell compares the latest deviation ratio with the live low and high ratios from detection settings. Until those settings load, the page uses 0.60 and 1.40. Below the low ratio the cell is red, and the red deepens as the ratio falls. Between the two ratios it is green. Above the high ratio it is amber. The line under the title states the two ratios in use.
+
+A flag badge and an alert badge can both sit on one cell.
+
+![Heatmap](../evidence/phase-07/heatmap.png)
+
+On this capture the thresholds are 0.60 and 1.40. Inverter 01 shows green cells inside that band, amber cells above 1.40 with an **Alert** badge, a light-blue **No baseline** cell, and **Alert Recovered** on `mdb1-inverter-01-pv01`.
+
+### String detail
+
+The chart range buttons are **6h**, **24h**, **3d**, and **7d**. The default is 24h ending at the current time. When the range has readings, the chart draws current as a solid line, expected current as a dashed line, and irradiance on a second axis. Dots mark evaluations: green is normal, red is abnormal, and grey is ineligible. Baseline level and confidence come from the newest evaluation in the range that has them. An empty range says **No readings in this range**.
+
+The page also has the monitored switch and the open alerts and maintenance tasks for this string. Turning monitoring off waits for the API. It does not update the switch early.
+
+![String detail](../evidence/phase-07/string-detail.png)
+
+`mdb1-inverter-01-pv01` (PV1) on inverter 01, with monitoring on. The 24h window ended at the time of the capture, 23 October 2026, and the newest stored cycle is 29 September, so the chart has no points and the baseline level and confidence are none. The open alert is `low_current`, severity medium, status open, recovered at 29 September 2026, 10:45. There is no maintenance task for the string.
+
+### Flags
+
+The table lists the string, fingerprint, cycle window, and consecutive count. The string name links to string detail. The explanation quoted above is on the page.
+
+![Flags](../evidence/phase-07/flags.png)
+
+This capture has no flag rows. The explanation is still on the page.
+
+### Alerts
+
+Filter by status (`open`, `acknowledged`, `resolved`) and severity (`high`, `medium`, `low`). Open a row for the detail: first detected, confirmed, last seen, recovered, and the evaluation timeline.
+
+**Acknowledge** marks an open alert acknowledged. **Resolve** needs a resolution note. A blank note is not sent. **Create maintenance task** opens maintenance with that alert id. Acknowledge and resolve update the alert on screen immediately, and put the previous value back if the request fails, including a second acknowledge.
+
+![Alerts](../evidence/phase-07/alerts.png)
+
+Seven open alerts. Six are `high_current` at severity low, confirmed 29 September 2026, 11:05. `mdb1-inverter-01-pv01` is `low_current` at severity medium, status open, and recovered.
+
+![Alert detail](../evidence/phase-07/alert-detail.png)
+
+`mdb1-inverter-01-pv12`: first detected 29 September 2026, 10:55, confirmed and last seen 11:05, not recovered. The timeline has two `abnormal` / `high_current` rows, both evaluated 14 October 2026, 20:23. Acknowledge, the resolution note, Resolve, and Create maintenance task are on the page.
+
+### Maintenance
+
+Filter by `open`, `in_progress`, and `completed`. Create a task from an alert when the address has `alert_id`. Otherwise create it from an asset type and asset id. **Start** moves a task to in progress. **Complete** asks for a note. Completing a task does not resolve the alert.
+
+![Maintenance](../evidence/phase-07/maintenance.png)
+
+This capture has no tasks. The form is **Create from asset**.
+
+### Settings
+
+Detection, baseline, and ingestion. The numbers on the page come from the API. The help text under each known key quotes the provisional default. Username `master` gets an input and **Save** for each key. Any other username sees the same values as text, with no save control. A failed save shows the API message and leaves the previous value on screen.
+
+![Settings](../evidence/phase-07/settings.png)
+
+Signed in as `master`, so each key has Save. The help lines include default 15 for stale tolerance, 0.60 and 1.40 for the current ratios, 100 and 12 for the baseline bucket and minimum samples, and 30 A / 1500 V for the ingestion limits.
+
+### Ingestion health
+
+Recent cycles show status, window, received, stored, rejected, and the error summary. A failed status stays on the page. Source health is reachable or unreachable, with the source time when the API sends one.
+
+**Run cycle** takes a window start. The field is read in the plant timezone and sent with that offset. The page then shows the counts from the response. **Rebuild baselines** starts a rebuild. There is no separate sync-assets button.
+
+![Ingestion health](../evidence/phase-07/ingestion.png)
+
+Source health was reachable. The source time on this capture is 28 September 2026, 00:03, which is the mock clock after that process had just started. The cycle list runs from late August through the succeeded 10-minute windows on 29 September, including partial days whose error summary is `out_of_range`.
+
+## Install and offline data
+
+The app can be installed. The name is SolarAIM, and the display mode is standalone. **Install** appears in the shell when the browser offers to install the app, and it hides when the app is already installed. The captures above were taken in a browser session that did not offer install, so the button is not in those pictures.
+
+The installed app keeps a copy of the application shell. It does not keep plant data for offline use. Readings, flags, alerts, and settings still come from the API while the browser is online. Offline plant data is a later phase.
