@@ -1,16 +1,24 @@
 import { Button } from '@mantine/core'
-import { useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
 }
+
+interface InstallPromptValue {
+  promptEvent: BeforeInstallPromptEvent | null
+  installed: boolean
+  clearPrompt: () => void
+}
+
+const InstallPromptContext = createContext<InstallPromptValue | null>(null)
 
 function isInstalledDisplay(): boolean {
   const standalone = window.navigator as Navigator & { standalone?: boolean }
   return standalone.standalone === true || window.matchMedia('(display-mode: standalone)').matches
 }
 
-export function InstallButton() {
+export function InstallPromptProvider({ children }: { readonly children: ReactNode }) {
   const [promptEvent, setPromptEvent] = useState<BeforeInstallPromptEvent | null>(null)
   const [installed, setInstalled] = useState(isInstalledDisplay)
 
@@ -36,6 +44,25 @@ export function InstallButton() {
     }
   }, [])
 
+  const value = useMemo(
+    () => ({
+      promptEvent,
+      installed,
+      clearPrompt: () => setPromptEvent(null),
+    }),
+    [promptEvent, installed],
+  )
+
+  return <InstallPromptContext.Provider value={value}>{children}</InstallPromptContext.Provider>
+}
+
+export function InstallButton() {
+  const prompt = useContext(InstallPromptContext)
+  if (prompt === null) {
+    throw new Error('InstallButton must be rendered inside InstallPromptProvider')
+  }
+  const { promptEvent, installed, clearPrompt } = prompt
+
   if (installed || promptEvent === null) {
     return null
   }
@@ -45,7 +72,7 @@ export function InstallButton() {
       variant="light"
       onClick={() => {
         const pending = promptEvent
-        setPromptEvent(null)
+        clearPrompt()
         void pending.prompt()
       }}
     >

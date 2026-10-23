@@ -1,7 +1,7 @@
 import { MantineProvider } from '@mantine/core'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { InstallButton } from './InstallButton.tsx'
+import { InstallButton, InstallPromptProvider } from './InstallButton.tsx'
 
 function installPrompt(prompt: () => Promise<void> = () => Promise.resolve()) {
   const event = new Event('beforeinstallprompt', { cancelable: true })
@@ -12,7 +12,9 @@ function installPrompt(prompt: () => Promise<void> = () => Promise.resolve()) {
 function renderButton() {
   render(
     <MantineProvider>
-      <InstallButton />
+      <InstallPromptProvider>
+        <InstallButton />
+      </InstallPromptProvider>
     </MantineProvider>,
   )
 }
@@ -71,6 +73,28 @@ describe('install button', () => {
     })
 
     expect(screen.queryByRole('button', { name: 'Install' })).not.toBeInTheDocument()
+  })
+
+  it('shows an offer that arrived before the button mounted', () => {
+    function Host({ showButton }: { readonly showButton: boolean }) {
+      return (
+        <MantineProvider>
+          <InstallPromptProvider>
+            {showButton ? <InstallButton /> : null}
+          </InstallPromptProvider>
+        </MantineProvider>
+      )
+    }
+
+    const view = render(<Host showButton={false} />)
+
+    act(() => {
+      window.dispatchEvent(installPrompt())
+    })
+    expect(screen.queryByRole('button', { name: 'Install' })).not.toBeInTheDocument()
+
+    view.rerender(<Host showButton />)
+    expect(screen.getByRole('button', { name: 'Install' })).toBeInTheDocument()
   })
 
   it('calls the deferred install prompt', () => {
