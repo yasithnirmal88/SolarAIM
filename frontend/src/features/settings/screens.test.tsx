@@ -1,0 +1,188 @@
+import { MantineProvider } from '@mantine/core'
+import { Notifications } from '@mantine/notifications'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { setupServer } from 'msw/node'
+import { type ReactNode } from 'react'
+import { MemoryRouter } from 'react-router'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { clearSession, setSession } from '../../api/session.ts'
+import { theme } from '../../app/theme.ts'
+import { SettingsPage } from './SettingsPage.tsx'
+
+const origin = 'http://127.0.0.1:8000'
+
+let username = 'master'
+
+const detection = {
+  category: 'detection',
+  items: [
+    { key: 'low_current_ratio', value: 0.6 },
+    { key: 'custom_note', value: 'east roof' },
+  ],
+}
+
+const baseline = {
+  category: 'baseline',
+  items: [{ key: 'baseline_min_samples', value: 12 }],
+}
+
+const ingestion = {
+  category: 'ingestion',
+  items: [
+    { key: 'inverter_status_map', value: { normal: 'online' } },
+    { key: 'max_string_current_a', value: 30 },
+  ],
+}
+
+const puts: { path: string; body: unknown }[] = []
+
+function categoryBody(category: string) {
+  if (category === 'baseline') {
+    return baseline
+  }
+  if (category === 'ingestion') {
+    return ingestion
+  }
+  return detection
+}
+
+const server = setupServer(
+  http.get(`${origin}/api/v1/auth/me`, () =>
+    HttpResponse.json({
+      id: '00000000-0000-4000-8000-000000000001',
+      username,
+      email: null,
+      active: true,
+    }),
+  ),
+  http.get(`${origin}/api/v1/configuration/:category`, ({ params }) => {
+    const category = typeof params.category === 'string' ? params.category : ''
+    return HttpResponse.json(categoryBody(category))
+  }),
+  http.put(`${origin}/api/v1/configuration/:category/:key`, async ({ request }) => {
+    const path = new URL(request.url).pathname
+    const body = await request.json()
+    puts.push({ path, body })
+    const key = path.split('/').at(-1) ?? ''
+    const value = typeof body === 'object' && body !== null && 'value' in body ? body.value : null
+    return HttpResponse.json({ key, value })
+  }),
+)
+
+function renderSettings() {
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, refetchOnWindowFocus: false },
+      mutations: { retry: false },
+    },
+  })
+  function Wrapper({ children }: { readonly children: ReactNode }) {
+    return (
+      <QueryClientProvider client={client}>
+        <MantineProvider theme={theme}>
+          <Notifications />
+          <MemoryRouter>{children}</MemoryRouter>
+        </MantineProvider>
+      </QueryClientProvider>
+    )
+  }
+  return render(<SettingsPage />, { wrapper: Wrapper })
+}
+
+describe('settings', () => {
+  beforeAll(() => {
+    server.listen({ onUnhandledRequest: 'error' })
+  })
+
+  afterEach(() => {
+    username = 'master'
+    puts.length = 0
+    server.resetHandlers()
+    clearSession()
+  })
+
+  afterAll(() => {
+    server.close()
+  })
+
+  it('shows live values and no save control for a non-master user', async () => {
+    username = 'operator'
+    setSession('token', '2026-10-23T00:00:00Z')
+    renderSettings()
+
+    const ratio = await screen.findByRole('group', { name: 'low_current_ratio' })
+    expect(within(ratio).getByText('0.6')).toBeInTheDocument()
+    expect(within(ratio).getByText('Default 0.60')).toBeInTheDocument()
+    const unknown = screen.getByRole('group', { name: 'custom_note' })
+    expect(within(unknown).getByText('custom_note')).toBeInTheDocument()
+    expect(within(unknown).getByText('east roof')).toBeInTheDocument()
+    expect(within(unknown).queryByText(/default/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('puts the edited value when master saves a setting', async () => {
+    setSession('token', '2026-10-23T00:00:00Z')
+    renderSettings()
+
+    const form = await screen.findByRole('form', { name: 'low_current_ratio' })
+    fireEvent.change(within(form).getByRole('textbox', { name: 'low_current_ratio' }), {
+      target: { value: '0.55' },
+    })
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(puts).toContainEqual({
+        path: '/api/v1/configuration/detection/low_current_ratio',
+        body: { value: 0.55 },
+      })
+    })
+  })
+
+  it('puts an object when master saves the inverter status map', async () => {
+    setSession('token', '2026-10-23T00:00:00Z')
+    renderSettings()
+
+    const form = await screen.findByRole('form', { name: 'inverter_status_map' })
+    fireEvent.change(within(form).getByRole('textbox', { name: 'inverter_status_map' }), {
+      target: { value: '{"fault":"offline"}' },
+    })
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(puts).toContainEqual({
+        path: '/api/v1/configuration/ingestion/inverter_status_map',
+        body: { value: { fault: 'offline' } },
+      })
+    })
+  })
+
+  it('shows the envelope message and keeps the previous value when a save fails', async () => {
+    setSession('token', '2026-10-23T00:00:00Z')
+    server.use(
+      http.put(`${origin}/api/v1/configuration/:category/:key`, async ({ request }) => {
+        const path = new URL(request.url).pathname
+        const body = await request.json()
+        puts.push({ path, body })
+        return HttpResponse.json(
+          { error: { code: 'validation_error', message: 'configuration value is not valid' } },
+          { status: 400 },
+        )
+      }),
+    )
+    renderSettings()
+
+    const form = await screen.findByRole('form', { name: 'low_current_ratio' })
+    const field = within(form).getByRole('textbox', { name: 'low_current_ratio' })
+    fireEvent.change(field, { target: { value: '0.55' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText('configuration value is not valid')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(within(form).getByRole('textbox', { name: 'low_current_ratio' })).toHaveValue('0.6')
+    })
+    expect(puts[0]?.body).toEqual({ value: 0.55 })
+  })
+})

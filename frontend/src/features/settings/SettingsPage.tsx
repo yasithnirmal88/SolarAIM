@@ -1,5 +1,178 @@
-import { PlaceholderPage } from '../../components/PlaceholderPage.tsx'
+import { Button, Stack, Text, Textarea, TextInput, Title } from '@mantine/core'
+import { notifications } from '@mantine/notifications'
+import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
+import { useState, type FormEvent } from 'react'
+import { putJson } from '../../api/json.ts'
+import type { components } from '../../api/schema.d.ts'
+import { apiErrorMessage } from '../../lib/apiError.ts'
+import { canEditConfiguration } from '../auth/permissions.ts'
+import { useCurrentUser } from '../auth/useCurrentUser.ts'
+import { categoryTitle, settingHelp } from './catalog.ts'
+import {
+  useConfigurationCategories,
+  type ConfigurationCategory,
+  type ConfigurationItem,
+} from './queries.ts'
+import { formatSettingValue, isJsonSetting, parseSettingValue } from './values.ts'
+
+type ConfigurationUpdate = components['schemas']['ConfigurationItem']
+
+function notifyFailure(error: unknown, fallback: string): void {
+  notifications.show({ color: 'red', message: apiErrorMessage(error, fallback) })
+}
 
 export function SettingsPage() {
-  return <PlaceholderPage title="Settings" />
+  const user = useCurrentUser()
+  const editable = user.isSuccess && canEditConfiguration(user.data)
+  const categories = useConfigurationCategories()
+
+  return (
+    <Stack gap="lg">
+      <Title order={1}>Settings</Title>
+      {categories.map(({ category, query }) =>
+        query === undefined ? null : (
+          <CategorySection key={category} category={category} query={query} editable={editable} />
+        ),
+      )}
+    </Stack>
+  )
+}
+
+function CategorySection({
+  category,
+  query,
+  editable,
+}: {
+  readonly category: string
+  readonly query: UseQueryResult<ConfigurationCategory>
+  readonly editable: boolean
+}) {
+  return (
+    <section aria-label={categoryTitle(category)}>
+      <Title order={2}>{categoryTitle(category)}</Title>
+      {query.error != null ? (
+        <Text c="red">{apiErrorMessage(query.error, `Could not load ${category} settings`)}</Text>
+      ) : null}
+      {query.isPending ? <Text>Loading {categoryTitle(category).toLowerCase()}</Text> : null}
+      {query.data ? (
+        query.data.items.length === 0 ? (
+          <Text>No values</Text>
+        ) : (
+          <Stack gap="md" mt="sm">
+            {query.data.items.map((item) =>
+              editable ? (
+                <SettingEditor
+                  key={`${category}:${item.key}:${formatSettingValue(item.value)}`}
+                  category={category}
+                  item={item}
+                />
+              ) : (
+                <SettingReadout key={`${category}:${item.key}`} item={item} />
+              ),
+            )}
+          </Stack>
+        )
+      ) : null}
+    </section>
+  )
+}
+
+function SettingReadout({ item }: { readonly item: ConfigurationItem }) {
+  const help = settingHelp(item.key)
+  return (
+    <Stack gap={2} role="group" aria-label={item.key}>
+      <Text fw={600}>{item.key}</Text>
+      {help !== undefined ? (
+        <Text size="sm" c="dimmed">
+          {help}
+        </Text>
+      ) : null}
+      <Text style={{ whiteSpace: 'pre-wrap' }}>{formatSettingValue(item.value)}</Text>
+    </Stack>
+  )
+}
+
+function SettingEditor({
+  category,
+  item,
+}: {
+  readonly category: string
+  readonly item: ConfigurationItem
+}) {
+  const saved = formatSettingValue(item.value)
+  const [draft, setDraft] = useState(saved)
+  const queryClient = useQueryClient()
+  const help = settingHelp(item.key)
+  const jsonField = isJsonSetting(item.key, saved)
+  const save = useMutation({
+    mutationFn: (value: unknown) => {
+      const body: { value: unknown } = { value }
+      return putJson<ConfigurationUpdate>(
+        `/api/v1/configuration/${encodeURIComponent(category)}/${encodeURIComponent(item.key)}`,
+        body,
+      )
+    },
+    onSuccess: (updated) => {
+      queryClient.setQueryData<ConfigurationCategory>(['configuration', category], (current) => {
+        if (current === undefined) {
+          return current
+        }
+        return {
+          ...current,
+          items: current.items.map((entry) => (entry.key === updated.key ? updated : entry)),
+        }
+      })
+    },
+    onError: (error) => {
+      setDraft(saved)
+      notifyFailure(error, 'Could not save the setting')
+    },
+  })
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault()
+    if (draft.trim() === '') {
+      return
+    }
+    let value: unknown
+    try {
+      value = parseSettingValue(item.key, draft)
+    } catch (error) {
+      notifyFailure(error, 'Could not save the setting')
+      return
+    }
+    save.mutate(value)
+  }
+
+  return (
+    <form aria-label={item.key} onSubmit={handleSubmit}>
+      <Stack gap="xs" maw={520}>
+        {jsonField ? (
+          <Textarea
+            label={item.key}
+            description={help}
+            value={draft}
+            onChange={(event) => {
+              setDraft(event.currentTarget.value)
+            }}
+            minRows={4}
+            required
+          />
+        ) : (
+          <TextInput
+            label={item.key}
+            description={help}
+            value={draft}
+            onChange={(event) => {
+              setDraft(event.currentTarget.value)
+            }}
+            required
+          />
+        )}
+        <Button type="submit" loading={save.isPending}>
+          Save
+        </Button>
+      </Stack>
+    </form>
+  )
 }

@@ -24,7 +24,7 @@ interface ErrorBody {
   }
 }
 
-type Method = 'GET' | 'POST' | 'PATCH'
+type Method = 'GET' | 'POST' | 'PATCH' | 'PUT'
 
 let unauthorizedHandler: (() => void) | null = null
 
@@ -122,5 +122,8 @@ export const api = {
   },
   patch<T>(path: string, body?: unknown): Promise<T | null> {
     return request<T>('PATCH', path, body)
+  },
+  put<T>(path: string, body?: unknown): Promise<T | null> {
+    return request<T>('PUT', path, body)
   },
 }
