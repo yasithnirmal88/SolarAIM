@@ -8,6 +8,7 @@ one retry per cycle. Plant rows on the batch are persisted with the rest.
 
 ``backfill`` persists each ``fetch_history`` day batch as its own cycle.
 A day that already succeeded is skipped. Failed and partial days run again.
+Asset ids resolve from ``asset_source_mappings`` first, then the source columns.
 """
 
 import logging
@@ -229,7 +230,7 @@ class IngestionService:
 
         string_ids = self._ids(
             {row.source_asset_id for row in batch.strings},
-            lambda source_id: self._assets.get_string_by_source(source_key, source_id),
+            lambda source_id: self._assets.resolve_string(source_key, source_id),
         )
         validation = validate_string_readings(
             batch.strings,
@@ -246,9 +247,7 @@ class IngestionService:
 
         inverter_ids = self._ids(
             {row.source_asset_id for row in batch.inverters},
-            lambda source_id: self._assets.get_inverter_by_source(
-                source_key, source_id
-            ),
+            lambda source_id: self._assets.resolve_inverter(source_key, source_id),
         )
         for row in batch.inverters:
             inverter_id = inverter_ids.get(row.source_asset_id)
@@ -259,7 +258,7 @@ class IngestionService:
 
         plant_ids = self._ids(
             {row.plant_source_asset_id for row in batch.environment},
-            lambda source_id: self._assets.get_plant_by_source(source_key, source_id),
+            lambda source_id: self._assets.resolve_plant(source_key, source_id),
         )
         for row in batch.environment:
             plant_id = plant_ids.get(row.plant_source_asset_id)
@@ -270,7 +269,7 @@ class IngestionService:
 
         plant_reading_ids = self._ids(
             {row.source_asset_id for row in batch.plant},
-            lambda source_id: self._assets.get_plant_by_source(source_key, source_id),
+            lambda source_id: self._assets.resolve_plant(source_key, source_id),
         )
         for row in batch.plant:
             plant_id = plant_reading_ids.get(row.source_asset_id)

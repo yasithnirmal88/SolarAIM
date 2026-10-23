@@ -26,6 +26,7 @@ APPLICATION_TABLES = {
     "users",
     "system_configuration",
     "audit_records",
+    "asset_source_mappings",
 }
 
 
@@ -101,6 +102,14 @@ def test_asset_hierarchy_constraints(engine: Engine) -> None:
     assert _foreign_keys(engine, "inverters") == {("plant_id", "plants")}
     assert _foreign_keys(engine, "strings") == {("inverter_id", "inverters")}
     assert _foreign_keys(engine, "panels") == {("string_id", "strings")}
+    assert {
+        ("source_key", "source_asset_id"),
+        ("asset_type", "asset_id", "source_key"),
+    } <= _unique_column_sets(engine, "asset_source_mappings")
+    assert "ck_asset_source_mappings_asset_type" in _check_names(
+        engine, "asset_source_mappings"
+    )
+    assert _foreign_keys(engine, "asset_source_mappings") == set()
 
     for table in ("plants", "inverters", "strings"):
         mapping = _index(engine, table, f"uq_{table}_source_mapping")

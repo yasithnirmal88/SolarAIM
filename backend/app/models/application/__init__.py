@@ -1,6 +1,12 @@
 from app.models.application.alert import Alert
 from app.models.application.anomaly import AnomalyConfirmationState, AnomalyEvaluation
-from app.models.application.assets import Inverter, Panel, Plant, SolarString
+from app.models.application.assets import (
+    AssetSourceMapping,
+    Inverter,
+    Panel,
+    Plant,
+    SolarString,
+)
 from app.models.application.audit import AuditRecord
 from app.models.application.baseline import BaselineProfile
 from app.models.application.configuration import SystemConfiguration
@@ -12,6 +18,7 @@ __all__ = [
     "Alert",
     "AnomalyConfirmationState",
     "AnomalyEvaluation",
+    "AssetSourceMapping",
     "AuditRecord",
     "BaselineProfile",
     "IngestionCycle",

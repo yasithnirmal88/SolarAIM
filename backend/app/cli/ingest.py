@@ -16,6 +16,7 @@ from app.core.config import get_settings
 from app.database.application import get_application_session_factory
 from app.database.telemetry import get_telemetry_session_factory
 from app.scheduler.windows import floor_to_interval
+from app.services.assets.mapping import AssetMappingService, MappingDryRun
 from app.services.assets.service import AssetSyncError, AssetSyncService
 from app.services.ingestion.service import (
     BackfillDay,
@@ -30,7 +31,11 @@ from app.sources.base import (
 from app.sources.registry import get_source_client
 
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-_SYNC_USAGE = "usage: python -m app.cli sync-assets"
+_ADAPTERS = frozenset({"mock", "northbound", "fake"})
+_SYNC_USAGE = (
+    "usage: python -m app.cli sync-assets "
+    "[--source {mock,northbound,fake}] [--dry-run]"
+)
 _RUN_CYCLE_USAGE = "usage: python -m app.cli run-cycle --window-start <ISO-8601>"
 _BACKFILL_USAGE = (
     "usage: python -m app.cli backfill --days N\n"
@@ -47,21 +52,27 @@ def run_sync_assets(argv: list[str] | None = None) -> int:
     if args in (["-h"], ["--help"]):
         print(_SYNC_USAGE, file=sys.stderr)
         return 0
-    if args:
+    try:
+        source_name, dry_run = _parse_sync_args(args)
+    except CliUsageError as exc:
+        print(str(exc), file=sys.stderr)
         print(_SYNC_USAGE, file=sys.stderr)
         return 2
 
     try:
-        settings = get_settings()
-        source = get_source_client(settings)
+        source = _client_for(source_name)
     except (NotImplementedError, SourceContractError) as exc:
         print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
 
     session = get_application_session_factory()()
     try:
-        result = AssetSyncService(session, source).sync(source.source_key)
-        session.commit()
+        if dry_run:
+            report = AssetMappingService(session).dry_run(source)
+            session.rollback()
+        else:
+            result = AssetSyncService(session, source).sync(source.source_key)
+            session.commit()
     except (SourceUnavailableError, SourceContractError, AssetSyncError) as exc:
         session.rollback()
         print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
@@ -69,11 +80,69 @@ def run_sync_assets(argv: list[str] | None = None) -> int:
     finally:
         session.close()
 
+    if dry_run:
+        _print_dry_run(report)
+        return 0
     print(
         f"created={result.created} updated={result.updated} "
         f"unchanged={result.unchanged}"
     )
     return 0
+
+
+def _parse_sync_args(argv: list[str]) -> tuple[str | None, bool]:
+    source_name: str | None = None
+    dry_run = False
+    index = 0
+    while index < len(argv):
+        flag = argv[index]
+        if flag == "--dry-run":
+            if dry_run:
+                raise CliUsageError("duplicate argument: --dry-run")
+            dry_run = True
+            index += 1
+            continue
+        if flag == "--source":
+            if source_name is not None:
+                raise CliUsageError("duplicate argument: --source")
+            if index + 1 >= len(argv):
+                raise CliUsageError("missing value for --source")
+            source_name = argv[index + 1]
+            index += 2
+            continue
+        raise CliUsageError(f"unknown argument: {flag}")
+    if source_name is not None and source_name not in _ADAPTERS:
+        raise CliUsageError("--source must be mock, northbound, or fake")
+    return source_name, dry_run
+
+
+def _client_for(source_name: str | None) -> ExternalSourceClient:
+    settings = get_settings()
+    if source_name is None:
+        return get_source_client(settings)
+    return get_source_client(
+        settings.model_copy(update={"source_adapter": source_name})
+    )
+
+
+def _print_dry_run(report: MappingDryRun) -> None:
+    for row in report.proposed:
+        print(
+            "proposed "
+            f"asset_type={row.asset_type} "
+            f"asset_id={row.asset_id} "
+            f"source_key={row.source_key} "
+            f"source_asset_id={row.source_asset_id} "
+            f"code={row.code}"
+        )
+    for row in report.unmatched:
+        print(
+            "unmatched "
+            f"asset_type={row.asset_type} "
+            f"source_key={row.source_key} "
+            f"source_asset_id={row.source_asset_id} "
+            f"code={row.code}"
+        )
 
 
 def run_cycle_command(argv: list[str] | None = None) -> int:

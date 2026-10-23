@@ -3,7 +3,13 @@ from typing import Any
 
 from sqlalchemy import select
 
-from app.models.application.assets import Inverter, Panel, Plant, SolarString
+from app.models.application.assets import (
+    AssetSourceMapping,
+    Inverter,
+    Panel,
+    Plant,
+    SolarString,
+)
 from app.repositories.base import Repository, RepositoryError
 
 
@@ -200,6 +206,81 @@ class AssetRepository(Repository):
         panel.active = active
         self._session.flush()
         return panel
+
+    def add_source_mapping(
+        self, mapping: AssetSourceMapping
+    ) -> AssetSourceMapping:
+        self._persist(mapping)
+        return mapping
+
+    def get_source_mapping(
+        self, source_key: str, source_asset_id: str
+    ) -> AssetSourceMapping | None:
+        return self._session.scalar(
+            select(AssetSourceMapping).where(
+                AssetSourceMapping.source_key == source_key,
+                AssetSourceMapping.source_asset_id == source_asset_id,
+            )
+        )
+
+    def get_source_mapping_for_asset(
+        self, asset_type: str, asset_id: uuid.UUID, source_key: str
+    ) -> AssetSourceMapping | None:
+        return self._session.scalar(
+            select(AssetSourceMapping).where(
+                AssetSourceMapping.asset_type == asset_type,
+                AssetSourceMapping.asset_id == asset_id,
+                AssetSourceMapping.source_key == source_key,
+            )
+        )
+
+    def get_asset(
+        self, asset_type: str, asset_id: uuid.UUID
+    ) -> Plant | Inverter | SolarString | None:
+        if asset_type == "plant":
+            return self.get_plant(asset_id)
+        if asset_type == "inverter":
+            return self.get_inverter(asset_id)
+        if asset_type == "string":
+            return self.get_string(asset_id)
+        return None
+
+    def resolve_plant(
+        self, source_key: str, source_asset_id: str
+    ) -> Plant | None:
+        """Mapping row first, then the plant source columns."""
+        mapped = self._asset_from_mapping("plant", source_key, source_asset_id)
+        if isinstance(mapped, Plant):
+            return mapped
+        return self.get_plant_by_source(source_key, source_asset_id)
+
+    def resolve_inverter(
+        self, source_key: str, source_asset_id: str
+    ) -> Inverter | None:
+        """Mapping row first, then the inverter source columns."""
+        mapped = self._asset_from_mapping(
+            "inverter", source_key, source_asset_id
+        )
+        if isinstance(mapped, Inverter):
+            return mapped
+        return self.get_inverter_by_source(source_key, source_asset_id)
+
+    def resolve_string(
+        self, source_key: str, source_asset_id: str
+    ) -> SolarString | None:
+        """Mapping row first, then the string source columns."""
+        mapped = self._asset_from_mapping("string", source_key, source_asset_id)
+        if isinstance(mapped, SolarString):
+            return mapped
+        return self.get_string_by_source(source_key, source_asset_id)
+
+    def _asset_from_mapping(
+        self, asset_type: str, source_key: str, source_asset_id: str
+    ) -> Plant | Inverter | SolarString | None:
+        mapping = self.get_source_mapping(source_key, source_asset_id)
+        if mapping is None or mapping.asset_type != asset_type:
+            return None
+        return self.get_asset(asset_type, mapping.asset_id)
 
     def _reject_if_taken(self, statement: Any, message: str) -> None:
         if self._session.scalar(statement.limit(1)) is not None:

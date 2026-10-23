@@ -3,6 +3,7 @@ from datetime import datetime
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
@@ -108,3 +109,28 @@ class Panel(ApplicationBase):
     code: Mapped[str] = mapped_column(String(64))
     position: Mapped[int] = mapped_column(Integer)
     active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+
+
+class AssetSourceMapping(ApplicationBase):
+    """A confirmed source identity for an existing plant, inverter, or string.
+
+    ``asset_id`` has no foreign key: ``asset_type`` picks the table. Rows are
+    inserted when an operator confirms a match. Proposals are not stored.
+    """
+
+    __tablename__ = "asset_source_mappings"
+    __table_args__ = (
+        CheckConstraint(
+            "asset_type IN ('plant', 'inverter', 'string')",
+            name="asset_type",
+        ),
+        UniqueConstraint("source_key", "source_asset_id"),
+        UniqueConstraint("asset_type", "asset_id", "source_key"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    asset_type: Mapped[str] = mapped_column(String(16))
+    asset_id: Mapped[uuid.UUID]
+    source_key: Mapped[str] = mapped_column(String(64))
+    source_asset_id: Mapped[str] = mapped_column(String(200))
+    confirmed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
