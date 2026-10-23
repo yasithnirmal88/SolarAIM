@@ -1,0 +1,171 @@
+import { useQueries, useQuery } from '@tanstack/react-query'
+import { apiPath, getJson } from '../../api/json.ts'
+import type { components } from '../../api/schema.d.ts'
+import { LIVE_REFETCH_INTERVAL_MS } from '../../lib/liveQuery.ts'
+import {
+  chartRange,
+  chartRangeEndsAtNow,
+  type ChartPreset,
+} from './chartData.ts'
+import {
+  configNumber,
+  DEFAULT_HIGH_CURRENT_RATIO,
+  DEFAULT_LOW_CURRENT_RATIO,
+} from './heatmap.ts'
+
+export type InverterItem = components['schemas']['InverterResponse']
+export type StringItem = components['schemas']['StringResponse']
+export type LatestPage = components['schemas']['Page_LatestStringReading_']
+export type LatestItem = components['schemas']['LatestStringReading']
+export type FlagItem = components['schemas']['FlagResponse']
+export type AlertItem = components['schemas']['AlertResponse']
+export type MaintenanceItem = components['schemas']['MaintenanceTaskResponse']
+export type StringReadingPage = components['schemas']['Page_StringReadingPoint_']
+export type EnvironmentPage = components['schemas']['Page_EnvironmentReadingPoint_']
+export type EvaluationPage = components['schemas']['Page_EvaluationResponse_']
+export type ConfigurationCategory = components['schemas']['ConfigurationCategoryResponse']
+
+const PAGE_LIMIT = 200
+
+interface ItemPage<T> {
+  items: T[]
+  total: number
+}
+
+const live = { refetchInterval: LIVE_REFETCH_INTERVAL_MS } as const
+
+async function fetchAll<T>(
+  path: string,
+  query: Record<string, string | number | undefined>,
+): Promise<T[]> {
+  const items: T[] = []
+  let offset = 0
+  let total = Number.POSITIVE_INFINITY
+  while (offset < total) {
+    const page = await getJson<ItemPage<T>>(
+      apiPath(path, { ...query, limit: PAGE_LIMIT, offset }),
+    )
+    items.push(...page.items)
+    total = page.total
+    if (page.items.length === 0 || page.items.length < PAGE_LIMIT) {
+      break
+    }
+    offset += page.items.length
+  }
+  return items
+}
+
+export function useInverters(plantId: string | null) {
+  return useQuery({
+    queryKey: ['plants', plantId, 'inverters'],
+    enabled: plantId !== null,
+    queryFn: () => getJson<InverterItem[]>(`/api/v1/plants/${plantId}/inverters`),
+  })
+}
+
+export function useInverterStringLists(inverterIds: readonly string[]) {
+  return useQueries({
+    queries: inverterIds.map((inverterId) => ({
+      queryKey: ['inverters', inverterId, 'strings'],
+      queryFn: () => getJson<StringItem[]>(`/api/v1/inverters/${inverterId}/strings`),
+    })),
+  })
+}
+
+export function useLatestReadings(plantId: string | null) {
+  return useQuery({
+    queryKey: ['plants', plantId, 'latest'],
+    enabled: plantId !== null,
+    ...live,
+    queryFn: () => getJson<LatestPage>(`/api/v1/plants/${plantId}/latest`),
+  })
+}
+
+export function useFlags(plantId: string | null) {
+  return useQuery({
+    queryKey: ['plants', plantId, 'flags', 'all'],
+    enabled: plantId !== null,
+    ...live,
+    queryFn: () => fetchAll<FlagItem>(`/api/v1/plants/${plantId}/flags`, {}),
+  })
+}
+
+function useAlertsByStatus(plantId: string | null, status: 'open' | 'acknowledged') {
+  return useQuery({
+    queryKey: ['plants', plantId, 'alerts', { status, scope: 'all' }],
+    enabled: plantId !== null,
+    ...live,
+    queryFn: () => fetchAll<AlertItem>(`/api/v1/plants/${plantId}/alerts`, { status }),
+  })
+}
+
+export function useAlertBadges(plantId: string | null) {
+  const open = useAlertsByStatus(plantId, 'open')
+  const acknowledged = useAlertsByStatus(plantId, 'acknowledged')
+  return {
+    alerts: [...(open.data ?? []), ...(acknowledged.data ?? [])],
+    isLoading: open.isLoading || acknowledged.isLoading,
+    isSuccess: open.isSuccess && acknowledged.isSuccess,
+    error: open.error ?? acknowledged.error,
+  }
+}
+
+export function useDetectionThresholds() {
+  const query = useQuery({
+    queryKey: ['configuration', 'detection'],
+    queryFn: () => getJson<ConfigurationCategory>('/api/v1/configuration/detection'),
+  })
+  return {
+    low:
+      query.data === undefined
+        ? DEFAULT_LOW_CURRENT_RATIO
+        : configNumber(query.data.items, 'low_current_ratio', DEFAULT_LOW_CURRENT_RATIO),
+    high:
+      query.data === undefined
+        ? DEFAULT_HIGH_CURRENT_RATIO
+        : configNumber(query.data.items, 'high_current_ratio', DEFAULT_HIGH_CURRENT_RATIO),
+    error: query.error,
+  }
+}
+
+export function useString(stringId: string | null) {
+  return useQuery({
+    queryKey: ['strings', stringId],
+    enabled: stringId !== null,
+    queryFn: () => getJson<StringItem>(`/api/v1/strings/${stringId}`),
+  })
+}
+
+export function useInverter(inverterId: string | null) {
+  return useQuery({
+    queryKey: ['inverters', inverterId],
+    enabled: inverterId !== null,
+    queryFn: () => getJson<InverterItem>(`/api/v1/inverters/${inverterId}`),
+  })
+}
+
+export function useStringChart(stringId: string | null, plantId: string | null, preset: ChartPreset) {
+  return useQuery({
+    queryKey: ['strings', stringId, 'chart', preset],
+    enabled: stringId !== null && plantId !== null,
+    // Poll only while the selected range ends at now.
+    refetchInterval: chartRangeEndsAtNow(preset) ? LIVE_REFETCH_INTERVAL_MS : false,
+    queryFn: async () => {
+      const range = chartRange(preset, new Date())
+      const [readings, environment, evaluations] = await Promise.all([
+        getJson<StringReadingPage>(apiPath(`/api/v1/strings/${stringId}/readings`, range)),
+        getJson<EnvironmentPage>(apiPath(`/api/v1/plants/${plantId}/environment`, range)),
+        getJson<EvaluationPage>(apiPath(`/api/v1/strings/${stringId}/evaluations`, range)),
+      ])
+      return { readings, environment, evaluations }
+    },
+  })
+}
+
+export function useMaintenanceTasks(plantId: string | null) {
+  return useQuery({
+    queryKey: ['plants', plantId, 'maintenance', 'all'],
+    enabled: plantId !== null,
+    queryFn: () => fetchAll<MaintenanceItem>(`/api/v1/plants/${plantId}/maintenance`, {}),
+  })
+}

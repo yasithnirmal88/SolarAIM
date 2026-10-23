@@ -16,6 +16,14 @@ export async function postJson<T>(path: string, body?: unknown): Promise<T> {
   return result
 }
 
+export async function patchJson<T>(path: string, body?: unknown): Promise<T> {
+  const result = await api.patch<T>(path, body)
+  if (result === null) {
+    throw new ApiError(500, 'empty_response', 'Empty response')
+  }
+  return result
+}
+
 export function apiPath(path: string, query?: Record<string, string | number | undefined>): string {
   if (query === undefined) {
     return path

@@ -1,5 +1,210 @@
-import { PlaceholderPage } from '../../components/PlaceholderPage.tsx'
+import { Anchor, Badge, SegmentedControl, Stack, Switch, Table, Text, Title } from '@mantine/core'
+import { notifications } from '@mantine/notifications'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { PlantStatus } from '../../app/PlantProvider.tsx'
+import { useSelectedPlant } from '../../app/selectedPlant.ts'
+import { patchJson } from '../../api/json.ts'
+import { useCan } from '../auth/permissions.ts'
+import { apiErrorMessage } from '../../lib/apiError.ts'
+import { formatInTimeZone } from '../../lib/time.ts'
+import { chartPresets, isChartPreset, type ChartPreset } from './chartData.ts'
+import { alertSeverityColor } from './heatmap.ts'
+import {
+  useAlertBadges,
+  useInverter,
+  useMaintenanceTasks,
+  useString,
+  useStringChart,
+  type AlertItem,
+  type MaintenanceItem,
+  type StringItem,
+} from './queries.ts'
+import { StringChart } from './StringChart.tsx'
+
+function notifyFailure(error: unknown, fallback: string): void {
+  notifications.show({ color: 'red', message: apiErrorMessage(error, fallback) })
+}
 
 export function StringDetailPage() {
-  return <PlaceholderPage title="String detail" />
+  const { stringId } = useParams()
+  const id = stringId ?? null
+  const { plantId, plant } = useSelectedPlant()
+  const timeZone = plant?.timezone ?? 'UTC'
+  const [preset, setPreset] = useState<ChartPreset>('24h')
+  const stringQuery = useString(id)
+  const inverterQuery = useInverter(stringQuery.data?.inverter_id ?? null)
+  const chartQuery = useStringChart(id, plantId, preset)
+  const alertsQuery = useAlertBadges(plantId)
+  const tasksQuery = useMaintenanceTasks(plantId)
+  const canToggle = useCan('toggle_monitored')
+  const queryClient = useQueryClient()
+  const toggle = useMutation({
+    mutationFn: (monitored: boolean) =>
+      patchJson<StringItem>(`/api/v1/strings/${id}`, { monitored }),
+    onSuccess: async (updated) => {
+      queryClient.setQueryData(['strings', updated.id], updated)
+      await queryClient.invalidateQueries({ queryKey: ['inverters', updated.inverter_id, 'strings'] })
+    },
+    onError: (error) => {
+      notifyFailure(error, 'Could not update monitored')
+    },
+  })
+
+  const stringAlerts =
+    id === null
+      ? []
+      : alertsQuery.alerts.filter(
+          (alert) =>
+            alert.string_id === id && (alert.status === 'open' || alert.status === 'acknowledged'),
+        )
+  const stringTasks =
+    id === null || tasksQuery.data === undefined
+      ? []
+      : tasksQuery.data.filter((task) => task.asset_id === id)
+
+  return (
+    <Stack gap="lg">
+      <Title order={1}>{stringQuery.data?.name ?? 'String'}</Title>
+      <PlantStatus />
+      {id === null ? <Text>Missing string</Text> : null}
+      {stringQuery.error != null ? (
+        <Text c="red">{apiErrorMessage(stringQuery.error, 'Could not load the string')}</Text>
+      ) : null}
+      {stringQuery.isLoading ? <Text>Loading string</Text> : null}
+      {stringQuery.data ? (
+        <Stack gap={4}>
+          <Text>{stringQuery.data.code}</Text>
+          <Text>
+            Inverter:{' '}
+            {inverterQuery.data
+              ? `${inverterQuery.data.name} (${inverterQuery.data.code})`
+              : stringQuery.data.inverter_id}
+          </Text>
+          {canToggle ? (
+            <Switch
+              label="Monitored"
+              checked={stringQuery.data.monitored}
+              disabled={toggle.isPending}
+              onChange={(event) => {
+                toggle.mutate(event.currentTarget.checked)
+              }}
+            />
+          ) : (
+            <Text>Monitored: {stringQuery.data.monitored ? 'yes' : 'no'}</Text>
+          )}
+        </Stack>
+      ) : null}
+      <section aria-label="History">
+        <Title order={2}>Current and expected</Title>
+        <SegmentedControl
+          aria-label="Chart range"
+          value={preset}
+          onChange={(value) => {
+            if (isChartPreset(value)) {
+              setPreset(value)
+            }
+          }}
+          data={chartPresets.map((item) => ({ label: item, value: item }))}
+        />
+        {chartQuery.error != null ? (
+          <Text c="red">{apiErrorMessage(chartQuery.error, 'Could not load the chart')}</Text>
+        ) : null}
+        {plantId !== null && chartQuery.isLoading ? <Text>Loading chart</Text> : null}
+        {chartQuery.data ? (
+          <StringChart
+            readings={chartQuery.data.readings.items}
+            environment={chartQuery.data.environment.items}
+            evaluations={chartQuery.data.evaluations.items}
+            timeZone={timeZone}
+          />
+        ) : null}
+      </section>
+      <section aria-label="Open alerts">
+        <Title order={2}>Open alerts</Title>
+        {alertsQuery.error != null ? (
+          <Text c="red">{apiErrorMessage(alertsQuery.error, 'Could not load alerts')}</Text>
+        ) : null}
+        {alertsQuery.isLoading ? <Text>Loading alerts</Text> : null}
+        {alertsQuery.isSuccess ? (
+          <AlertTable alerts={stringAlerts} timeZone={timeZone} />
+        ) : null}
+      </section>
+      <section aria-label="Maintenance">
+        <Title order={2}>Maintenance</Title>
+        {tasksQuery.error != null ? (
+          <Text c="red">{apiErrorMessage(tasksQuery.error, 'Could not load maintenance')}</Text>
+        ) : null}
+        {tasksQuery.isLoading ? <Text>Loading maintenance</Text> : null}
+        {tasksQuery.isSuccess ? <TaskTable tasks={stringTasks} /> : null}
+      </section>
+    </Stack>
+  )
+}
+
+function AlertTable({
+  alerts,
+  timeZone,
+}: {
+  readonly alerts: readonly AlertItem[]
+  readonly timeZone: string
+}) {
+  if (alerts.length === 0) {
+    return <Text>No open alerts</Text>
+  }
+  return (
+    <Table>
+      <Table.Thead>
+        <Table.Tr>
+          <Table.Th>Fingerprint</Table.Th>
+          <Table.Th>Severity</Table.Th>
+          <Table.Th>Status</Table.Th>
+          <Table.Th>Confirmed</Table.Th>
+        </Table.Tr>
+      </Table.Thead>
+      <Table.Tbody>
+        {alerts.map((alert) => (
+          <Table.Tr key={alert.id}>
+            <Table.Td>
+              <Anchor component={Link} to={`/alerts/${alert.id}`}>
+                {alert.fingerprint}
+              </Anchor>
+            </Table.Td>
+            <Table.Td>
+              <Badge variant="filled" color={alertSeverityColor(alert.severity)}>
+                {alert.severity}
+              </Badge>
+            </Table.Td>
+            <Table.Td>{alert.recovered_at === null ? alert.status : `${alert.status} Recovered`}</Table.Td>
+            <Table.Td>{formatInTimeZone(alert.confirmed_at, timeZone)}</Table.Td>
+          </Table.Tr>
+        ))}
+      </Table.Tbody>
+    </Table>
+  )
+}
+
+function TaskTable({ tasks }: { readonly tasks: readonly MaintenanceItem[] }) {
+  if (tasks.length === 0) {
+    return <Text>No maintenance tasks</Text>
+  }
+  return (
+    <Table>
+      <Table.Thead>
+        <Table.Tr>
+          <Table.Th>Title</Table.Th>
+          <Table.Th>Status</Table.Th>
+        </Table.Tr>
+      </Table.Thead>
+      <Table.Tbody>
+        {tasks.map((task) => (
+          <Table.Tr key={task.id}>
+            <Table.Td>{task.title}</Table.Td>
+            <Table.Td>{task.status}</Table.Td>
+          </Table.Tr>
+        ))}
+      </Table.Tbody>
+    </Table>
+  )
 }

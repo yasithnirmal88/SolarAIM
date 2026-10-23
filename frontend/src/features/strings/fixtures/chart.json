@@ -1,0 +1,50 @@
+{
+  "currentSeries": "4.2|7|8",
+  "expectedSeries": "9.5||8",
+  "irradianceSeries": "500|520|",
+  "readings": [
+    {
+      "observed_at": "2026-10-22T06:00:00Z",
+      "current_a": 4.2,
+      "expected_current_a": 9.5
+    },
+    {
+      "observed_at": "2026-10-22T06:10:00Z",
+      "current_a": 7,
+      "expected_current_a": null
+    },
+    {
+      "observed_at": "2026-10-22T06:20:00Z",
+      "current_a": 8,
+      "expected_current_a": 8
+    }
+  ],
+  "environment": [
+    {
+      "observed_at": "2026-10-22T06:00:00Z",
+      "irradiance_w_m2": 500
+    },
+    {
+      "observed_at": "2026-10-22T06:10:00Z",
+      "irradiance_w_m2": 520
+    }
+  ],
+  "evaluations": [
+    {
+      "observed_at": "2026-10-22T06:00:00Z",
+      "evaluated_at": "2026-10-22T06:10:00Z",
+      "actual_current_a": 4.2,
+      "baseline_level": "inverter",
+      "baseline_confidence": "low",
+      "outcome": "abnormal"
+    },
+    {
+      "observed_at": "2026-10-22T06:20:00Z",
+      "evaluated_at": "2026-10-22T06:30:00Z",
+      "actual_current_a": 8,
+      "baseline_level": "string",
+      "baseline_confidence": "high",
+      "outcome": "normal"
+    }
+  ]
+}
