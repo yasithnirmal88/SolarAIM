@@ -64,3 +64,10 @@ class SyncAssetsResponse(ResponseSchema):
 class SourceHealthResponse(ResponseSchema):
     ok: bool
     source_time: datetime | None
+
+
+class DemoScenarioResponse(ResponseSchema):
+    plant_id: uuid.UUID
+    flag_string_id: uuid.UUID
+    alert_id: uuid.UUID
+    toggle_string_id: uuid.UUID

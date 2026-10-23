@@ -36,6 +36,7 @@ from app.schemas.maintenance import (
 from app.schemas.operations import (
     BaselineBuildReportResponse,
     CycleEvaluationSummary,
+    DemoScenarioResponse,
     RebuildBaselinesRequest,
     RebuildBaselinesResponse,
     RunCycleRequest,
@@ -61,6 +62,7 @@ __all__ = [
     "ConfigurationItem",
     "ConfigurationUpdateRequest",
     "CycleEvaluationSummary",
+    "DemoScenarioResponse",
     "ErrorBody",
     "ErrorEnvelope",
     "EvaluationCounts",

@@ -51,6 +51,11 @@ def create_app(
         )
     )
     app.include_router(api_v1_router)
+    if resolved.app_env == "test":
+        # Imported only for this env, so other apps do not register the path.
+        from app.api.v1.demo_scenario import router as demo_scenario_router
+
+        app.include_router(demo_scenario_router, prefix="/api/v1")
     install_exception_handlers(app)
     app.add_middleware(RequestContextMiddleware)
     app.add_middleware(
