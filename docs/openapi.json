@@ -1936,6 +1936,78 @@
           }
         ]
       }
+    },
+    "/api/v1/operations/asset-mappings": {
+      "get": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "List asset mappings",
+        "description": "Return confirmed mappings and proposals for the configured source. Proposals are computed on read and are not stored.",
+        "operationId": "list_asset_mappings_api_v1_operations_asset_mappings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetMappingsResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Confirm an asset mapping",
+        "description": "Store one confirmed source identity for an existing asset. Does not change the asset.",
+        "operationId": "confirm_asset_mapping_api_v1_operations_asset_mappings_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmAssetMappingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetMappingResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -2221,6 +2293,115 @@
         ],
         "title": "AlertResponse"
       },
+      "AssetMappingProposalResponse": {
+        "properties": {
+          "asset_type": {
+            "type": "string",
+            "enum": [
+              "plant",
+              "inverter",
+              "string"
+            ],
+            "title": "Asset Type"
+          },
+          "asset_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Asset Id"
+          },
+          "source_key": {
+            "type": "string",
+            "title": "Source Key"
+          },
+          "source_asset_id": {
+            "type": "string",
+            "title": "Source Asset Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_type",
+          "asset_id",
+          "source_key",
+          "source_asset_id",
+          "code"
+        ],
+        "title": "AssetMappingProposalResponse"
+      },
+      "AssetMappingResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "asset_type": {
+            "type": "string",
+            "enum": [
+              "plant",
+              "inverter",
+              "string"
+            ],
+            "title": "Asset Type"
+          },
+          "asset_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Asset Id"
+          },
+          "source_key": {
+            "type": "string",
+            "title": "Source Key"
+          },
+          "source_asset_id": {
+            "type": "string",
+            "title": "Source Asset Id"
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Confirmed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "asset_type",
+          "asset_id",
+          "source_key",
+          "source_asset_id",
+          "confirmed_at"
+        ],
+        "title": "AssetMappingResponse"
+      },
+      "AssetMappingsResponse": {
+        "properties": {
+          "confirmed": {
+            "items": {
+              "$ref": "#/components/schemas/AssetMappingResponse"
+            },
+            "type": "array",
+            "title": "Confirmed"
+          },
+          "proposed": {
+            "items": {
+              "$ref": "#/components/schemas/AssetMappingProposalResponse"
+            },
+            "type": "array",
+            "title": "Proposed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "confirmed",
+          "proposed"
+        ],
+        "title": "AssetMappingsResponse"
+      },
       "BaselineBuildReportResponse": {
         "properties": {
           "plant_id": {
@@ -2405,6 +2586,41 @@
           "value"
         ],
         "title": "ConfigurationUpdateRequest"
+      },
+      "ConfirmAssetMappingRequest": {
+        "properties": {
+          "asset_type": {
+            "type": "string",
+            "enum": [
+              "plant",
+              "inverter",
+              "string"
+            ],
+            "title": "Asset Type"
+          },
+          "asset_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Asset Id"
+          },
+          "source_key": {
+            "type": "string",
+            "title": "Source Key"
+          },
+          "source_asset_id": {
+            "type": "string",
+            "title": "Source Asset Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "asset_type",
+          "asset_id",
+          "source_key",
+          "source_asset_id"
+        ],
+        "title": "ConfirmAssetMappingRequest"
       },
       "CycleEvaluationSummary": {
         "properties": {

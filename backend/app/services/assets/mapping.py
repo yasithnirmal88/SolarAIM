@@ -58,9 +58,22 @@ class MappingDryRun:
     unmatched: tuple[UnmatchedSourceAsset, ...]
 
 
+@dataclass(frozen=True)
+class AssetMappingListing:
+    confirmed: tuple[AssetSourceMapping, ...]
+    proposed: tuple[MappingProposal, ...]
+
+
 class AssetMappingService:
     def __init__(self, session: Session) -> None:
         self._assets = AssetRepository(session)
+
+    def list_for_source(
+        self, source: ExternalSourceClient
+    ) -> AssetMappingListing:
+        confirmed = tuple(self._assets.list_source_mappings())
+        proposed = self.dry_run(source).proposed
+        return AssetMappingListing(confirmed, proposed)
 
     def dry_run(self, source: ExternalSourceClient) -> MappingDryRun:
         selected = [

@@ -234,6 +234,15 @@ class AssetRepository(Repository):
             )
         )
 
+    def list_source_mappings(self) -> list[AssetSourceMapping]:
+        statement = select(AssetSourceMapping).order_by(
+            AssetSourceMapping.asset_type,
+            AssetSourceMapping.source_key,
+            AssetSourceMapping.source_asset_id,
+            AssetSourceMapping.id,
+        )
+        return list(self._session.scalars(statement).all())
+
     def get_asset(
         self, asset_type: str, asset_id: uuid.UUID
     ) -> Plant | Inverter | SolarString | None:

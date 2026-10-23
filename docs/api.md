@@ -8,7 +8,7 @@ The process serves a versioned JSON API under `/api/v1`. Interactive documents a
 | `http://127.0.0.1:8000/redoc` | ReDoc |
 | `http://127.0.0.1:8000/openapi.json` | The live OpenAPI document |
 
-The committed copy of that document is [`docs/openapi.json`](openapi.json), written from `app.openapi()` on 2026-10-22 with `APP_ENV=development`. It has 36 paths. The `info` block is the FastAPI default (`title` `FastAPI`, `version` `0.1.0`). Tags match the route modules: auth, assets, readings, cycles, baselines, alerts, maintenance, configuration, operations, and health.
+The committed copy of that document is [`docs/openapi.json`](openapi.json), written from `app.openapi()` on 2026-10-24 with `APP_ENV=development`. It has 37 paths. The `info` block is the FastAPI default (`title` `FastAPI`, `version` `0.1.0`). Tags match the route modules: auth, assets, readings, cycles, baselines, alerts, maintenance, configuration, operations, and health.
 
 Start the server from `backend/` with `uv run uvicorn app.main:app --reload`. The default listen address is `http://127.0.0.1:8000`.
 
@@ -135,6 +135,10 @@ That capture returned 200. Ingestion stored 12 readings and rejected 0. Evaluati
 
 The full exchange, with response headers, is in [`docs/evidence/phase-06/curl.txt`](evidence/phase-06/curl.txt). The access token there is redacted.
 
+## Asset mappings
+
+`GET /api/v1/operations/asset-mappings` returns confirmed mapping rows and proposals for the configured source. Proposals are computed on that read and are not stored. `POST /api/v1/operations/asset-mappings` confirms one row. The body is `asset_type`, `asset_id`, `source_key`, and `source_asset_id`. An unknown asset is 404 `not_found`. A source id that is already mapped, or an asset that already has that `source_key`, is 409 `conflict`. The asset UUID and its existing source columns stay as they are.
+
 ## Routes
 
 Write routes name a permission. The name is not checked yet. Any active user with a valid token passes.
@@ -176,5 +180,7 @@ Write routes name a permission. The name is not checked yet. Any active user wit
 | `POST` | `/api/v1/operations/rebuild-baselines` | `run_operations` |
 | `POST` | `/api/v1/operations/sync-assets` | `run_operations` |
 | `GET` | `/api/v1/operations/source-health` | `run_operations` |
+| `GET` | `/api/v1/operations/asset-mappings` | `run_operations` |
+| `POST` | `/api/v1/operations/asset-mappings` | `run_operations` |
 
 `GET /health/live` and `GET /health/ready` are on the same server and are not under `/api/v1`.

@@ -12,6 +12,7 @@ from starlette.responses import JSONResponse
 
 from app.api.middleware import correlation_id_from_request
 from app.core.errors import InvalidTransitionError, NotFoundError, ValidationError
+from app.services.assets.mapping import MappingConflictError
 
 logger = logging.getLogger("solaraim.http")
 
@@ -66,6 +67,8 @@ async def domain_exception_handler(
         )
     elif isinstance(exc, ValidationError):
         status_code, code, fallback = 400, "validation_error", "validation error"
+    elif isinstance(exc, MappingConflictError):
+        status_code, code, fallback = 409, "conflict", "conflict"
     else:
         return internal_error_response(request)
     message = str(exc).strip() or fallback
@@ -140,6 +143,7 @@ def install_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(NotFoundError, domain_exception_handler)
     app.add_exception_handler(InvalidTransitionError, domain_exception_handler)
     app.add_exception_handler(ValidationError, domain_exception_handler)
+    app.add_exception_handler(MappingConflictError, domain_exception_handler)
     app.add_exception_handler(RequestValidationError, request_validation_handler)
     app.add_exception_handler(HTTPException, http_exception_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)

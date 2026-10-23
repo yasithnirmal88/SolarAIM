@@ -66,6 +66,35 @@ class SourceHealthResponse(ResponseSchema):
     source_time: datetime | None
 
 
+class ConfirmAssetMappingRequest(RequestSchema):
+    asset_type: Literal["plant", "inverter", "string"]
+    asset_id: uuid.UUID
+    source_key: str
+    source_asset_id: str
+
+
+class AssetMappingResponse(ResponseSchema):
+    id: uuid.UUID
+    asset_type: Literal["plant", "inverter", "string"]
+    asset_id: uuid.UUID
+    source_key: str
+    source_asset_id: str
+    confirmed_at: datetime
+
+
+class AssetMappingProposalResponse(ResponseSchema):
+    asset_type: Literal["plant", "inverter", "string"]
+    asset_id: uuid.UUID
+    source_key: str
+    source_asset_id: str
+    code: str
+
+
+class AssetMappingsResponse(ResponseSchema):
+    confirmed: list[AssetMappingResponse]
+    proposed: list[AssetMappingProposalResponse]
+
+
 class DemoScenarioResponse(ResponseSchema):
     plant_id: uuid.UUID
     flag_string_id: uuid.UUID

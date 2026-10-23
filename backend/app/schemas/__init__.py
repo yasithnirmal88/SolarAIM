@@ -34,7 +34,11 @@ from app.schemas.maintenance import (
     MaintenanceTaskResponse,
 )
 from app.schemas.operations import (
+    AssetMappingProposalResponse,
+    AssetMappingResponse,
+    AssetMappingsResponse,
     BaselineBuildReportResponse,
+    ConfirmAssetMappingRequest,
     CycleEvaluationSummary,
     DemoScenarioResponse,
     RebuildBaselinesRequest,
@@ -56,7 +60,11 @@ __all__ = [
     "AlertDetailResponse",
     "AlertResolveRequest",
     "AlertResponse",
+    "AssetMappingProposalResponse",
+    "AssetMappingResponse",
+    "AssetMappingsResponse",
     "BaselineBuildReportResponse",
+    "ConfirmAssetMappingRequest",
     "BaselineCellResponse",
     "ConfigurationCategoryResponse",
     "ConfigurationItem",

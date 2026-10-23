@@ -6,9 +6,14 @@ from app.api.deps import (
     get_telemetry_session,
     require_permission,
 )
+from app.models.application.assets import AssetSourceMapping
 from app.models.application.user import User
 from app.schemas.operations import (
+    AssetMappingProposalResponse,
+    AssetMappingResponse,
+    AssetMappingsResponse,
     BaselineBuildReportResponse,
+    ConfirmAssetMappingRequest,
     CycleEvaluationSummary,
     RebuildBaselinesRequest,
     RebuildBaselinesResponse,
@@ -17,6 +22,7 @@ from app.schemas.operations import (
     SourceHealthResponse,
     SyncAssetsResponse,
 )
+from app.services.assets.mapping import MappingProposal
 from app.services.operations.service import CycleRun, OperationsService
 
 router = APIRouter(prefix="/operations", tags=["operations"])
@@ -141,3 +147,73 @@ def source_health(
         application, telemetry, request.app.state.settings
     ).source_health()
     return SourceHealthResponse(ok=health.ok, source_time=health.source_time)
+
+
+def _proposal(row: MappingProposal) -> AssetMappingProposalResponse:
+    return AssetMappingProposalResponse(
+        asset_type=row.asset_type,
+        asset_id=row.asset_id,
+        source_key=row.source_key,
+        source_asset_id=row.source_asset_id,
+        code=row.code,
+    )
+
+
+def _confirmed(row: AssetSourceMapping) -> AssetMappingResponse:
+    return AssetMappingResponse(
+        id=row.id,
+        asset_type=row.asset_type,
+        asset_id=row.asset_id,
+        source_key=row.source_key,
+        source_asset_id=row.source_asset_id,
+        confirmed_at=row.confirmed_at,
+    )
+
+
+@router.get(
+    "/asset-mappings",
+    summary="List asset mappings",
+    description=(
+        "Return confirmed mappings and proposals for the configured source. "
+        "Proposals are computed on read and are not stored."
+    ),
+)
+def list_asset_mappings(
+    request: Request,
+    _user: User = Depends(require_permission("run_operations")),
+    application: Session = Depends(get_app_session),
+    telemetry: Session = Depends(get_telemetry_session),
+) -> AssetMappingsResponse:
+    listing = OperationsService(
+        application, telemetry, request.app.state.settings
+    ).list_asset_mappings()
+    return AssetMappingsResponse(
+        confirmed=[_confirmed(row) for row in listing.confirmed],
+        proposed=[_proposal(row) for row in listing.proposed],
+    )
+
+
+@router.post(
+    "/asset-mappings",
+    summary="Confirm an asset mapping",
+    description=(
+        "Store one confirmed source identity for an existing asset. "
+        "Does not change the asset."
+    ),
+)
+def confirm_asset_mapping(
+    body: ConfirmAssetMappingRequest,
+    request: Request,
+    _user: User = Depends(require_permission("run_operations")),
+    application: Session = Depends(get_app_session),
+    telemetry: Session = Depends(get_telemetry_session),
+) -> AssetMappingResponse:
+    mapping = OperationsService(
+        application, telemetry, request.app.state.settings
+    ).confirm_asset_mapping(
+        body.asset_type,
+        body.asset_id,
+        body.source_key,
+        body.source_asset_id,
+    )
+    return _confirmed(mapping)

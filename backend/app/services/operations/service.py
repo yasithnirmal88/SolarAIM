@@ -8,9 +8,11 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.errors import ValidationError
+from app.models.application.assets import AssetSourceMapping
 from app.repositories.assets import AssetRepository
 from app.scheduler.jobs import IngestionWindowResult, run_ingestion_window
 from app.services.analysis.service import CycleEvaluationResult
+from app.services.assets.mapping import AssetMappingListing, AssetMappingService
 from app.services.assets.service import AssetSyncResult, AssetSyncService
 from app.services.baseline.builder import BaselineBuildReport, BaselineBuilder
 from app.sources.base import ExternalSourceClient
@@ -101,6 +103,33 @@ class OperationsService:
         finally:
             _close_source(source)
         return SourceHealthReport(ok=health.ok, source_time=health.source_time)
+
+    def list_asset_mappings(self) -> AssetMappingListing:
+        source = get_source_client(self._settings)
+        try:
+            return AssetMappingService(self._application).list_for_source(source)
+        finally:
+            _close_source(source)
+
+    def confirm_asset_mapping(
+        self,
+        asset_type: str,
+        asset_id: uuid.UUID,
+        source_key: str,
+        source_asset_id: str,
+    ) -> AssetSourceMapping:
+        try:
+            mapping = AssetMappingService(self._application).confirm(
+                asset_type,
+                asset_id,
+                source_key,
+                source_asset_id,
+            )
+            self._application.commit()
+        except Exception:
+            self._application.rollback()
+            raise
+        return mapping
 
 
 def _cycle_run(result: IngestionWindowResult) -> CycleRun:
