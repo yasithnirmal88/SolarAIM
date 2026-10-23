@@ -377,6 +377,8 @@ OAuth Connect, if it were used, is 1000 Basic API calls per day per owner and 10
 
 The old per-minute figures in section 6.2 (plant list 10/minute, device list 10/minute, real-time plant data 30/minute, real-time device data 10/minute, historical device data 1/minute) are the previous policy. Task 4 implements section 4.2 plus the login and logout limits above.
 
+Task 4 enforces these limits in-process in `backend/app/sources/northbound/limiter.py`. Login and logout each use a sliding window of five calls per 600 seconds. Data paths use sliding windows with the section 4.2 `Roundup` formulas; plant count comes from the plant list response and per-type device counts from the latest device list. When the budget is spent, the limiter blocks until the window slides. Documented `failCode` and HTTP status mapping lives in `backend/app/sources/northbound/errors.py`. Provisional `NORTHBOUND_MAX_CALLS` and `NORTHBOUND_WINDOW_SECONDS` are not used because section 4.2 names numeric limits.
+
 ### Left open on purpose
 Shadow duration is closed in Task 6. Baseline comparison is closed in Task 7.
 ## Alternatives considered

@@ -1,7 +1,7 @@
 """FusionSolar Northbound client for the API-account token.
 
 Login and reuse follow ADR-0008. Payload mapping follows ADR-0008.
-Documented fail codes follow ADR-0008. Call limits are still open.
+Documented fail codes and section 4.2 call limits follow ADR-0008.
 Do not log a token, password, ``Authorization`` header, or raw credential.
 """
 
@@ -27,6 +27,15 @@ from app.sources.dto import (
     StringReadingDTO,
 )
 from app.sources.northbound import mapping as nb
+from app.sources.northbound.errors import (
+    BACKOFF_SECONDS,
+    NOT_ONLINE,
+    fail_code_from_payload,
+    raise_for_data_payload,
+    raise_for_login_payload,
+    response_object,
+)
+from app.sources.northbound.limiter import NorthboundCallLimiter
 
 # Section 3.2.2.1: the token is valid for 30 minutes. Section 7.1: a call
 # within that window extends it. This mode has no refresh token.
@@ -34,14 +43,6 @@ _TOKEN_TTL = timedelta(minutes=30)
 _TOKEN_HEADER = "XSRF-TOKEN"
 _JSON = "application/json"
 _ACCEPT = "application/json, */*"
-# Section 6.1: not online. Login once and retry the data call.
-_NOT_ONLINE = 305
-# ADR-0008 retryable fail codes. HTTP 5xx is handled with the status code.
-_UNAVAILABLE_FAIL_CODES = frozenset(
-    {20004, 305, 407, 429, 20200, 20614, 20618, 20626, 30008}
-)
-# Three attempts. After each unavailable response, sleep 0.5s, then 1s, then 2s.
-_BACKOFF_SECONDS = (0.5, 1.0, 2.0)
 _HISTORY_CHUNK = timedelta(days=1)
 _HISTORY_BATCH = 10
 
@@ -55,26 +56,6 @@ def _origin(base_url: str) -> str:
     if parts.query or parts.fragment or parts.path not in {"", "/"}:
         raise SourceContractError("northbound base URL must be an origin")
     return f"{parts.scheme}://{parts.netloc}"
-
-
-def _fail_code(payload: dict[str, Any]) -> int | None:
-    code = payload.get("failCode")
-    if isinstance(code, bool) or not isinstance(code, int):
-        return None
-    return code
-
-
-def _require_success(payload: dict[str, Any], label: str) -> None:
-    code = _fail_code(payload)
-    if payload.get("success") is True and code == 0:
-        return
-    if code in _UNAVAILABLE_FAIL_CODES:
-        raise SourceUnavailableError(
-            f"northbound {label} is unavailable ({code})"
-        )
-    if code is None:
-        raise SourceContractError(f"northbound {label} call failed")
-    raise SourceContractError(f"northbound {label} returned failCode {code}")
 
 
 def _epoch_ms(value: datetime) -> int:
@@ -97,6 +78,7 @@ class NorthboundClient:
         client: httpx.Client | None = None,
         now: Callable[[], datetime] | None = None,
         sleep: Callable[[float], None] | None = None,
+        limiter: NorthboundCallLimiter | None = None,
     ) -> None:
         if not settings.northbound_base_url.strip():
             raise SourceContractError("northbound base URL is missing")
@@ -106,6 +88,7 @@ class NorthboundClient:
         self.timeout_seconds = settings.source_timeout_seconds
         self._now = now or (lambda: datetime.now(UTC))
         self._sleep = sleep or time.sleep
+        self._limiter = limiter or NorthboundCallLimiter()
         self._session_lock = threading.Lock()
         self._client = client or httpx.Client(
             timeout=self.timeout_seconds,
@@ -135,7 +118,7 @@ class NorthboundClient:
         times. ``SourceContractError`` is not retried.
         """
         error = SourceUnavailableError("northbound source is unavailable")
-        for delay in _BACKOFF_SECONDS:
+        for delay in BACKOFF_SECONDS:
             try:
                 return self._post_once(path, body, label)
             except SourceUnavailableError as exc:
@@ -149,12 +132,12 @@ class NorthboundClient:
         with self._session_lock:
             self._ensure_token()
             payload = self._data(path, body)
-            if _fail_code(payload) == _NOT_ONLINE:
+            if fail_code_from_payload(payload) == NOT_ONLINE:
                 self._login()
                 payload = self._data(path, body)
-            if _fail_code(payload) != _NOT_ONLINE:
+            if fail_code_from_payload(payload) != NOT_ONLINE:
                 self._expires_at = self._clock() + _TOKEN_TTL
-            _require_success(payload, label)
+            raise_for_data_payload(payload, label)
             return payload
 
     def fetch_assets(self) -> list[SourceAsset]:
@@ -375,6 +358,7 @@ class NorthboundClient:
                 if isinstance(count, int) and count > 0:
                     page_count = count
             if page_no >= page_count:
+                self._limiter.set_plant_count(len(rows) or 1)
                 return rows
             page_no += 1
 
@@ -384,7 +368,9 @@ class NorthboundClient:
             {"stationCodes": station_code},
             label="device list",
         )
-        return nb.device_rows(payload)
+        devices = nb.device_rows(payload)
+        self._sync_device_limits(devices)
+        return devices
 
     def _real_kpi_by_type(
         self, inverters: list[dict[str, Any]]
@@ -442,11 +428,8 @@ class NorthboundClient:
             body,
             {"Content-Type": _JSON},
         )
-        payload = self._object(response)
-        code = _fail_code(payload)
-        if payload.get("success") is not True or code != 0:
-            label = "unknown" if code is None else str(code)
-            raise SourceContractError(f"northbound login failed ({label})")
+        payload = response_object(response)
+        raise_for_login_payload(payload)
         token = response.headers.get(_TOKEN_HEADER, "").strip()
         if not token:
             raise SourceContractError(
@@ -466,7 +449,7 @@ class NorthboundClient:
         token = self._token
         if token is None:
             raise SourceContractError("northbound token is missing")
-        return self._object(
+        return response_object(
             self._send(
                 path,
                 body,
@@ -481,6 +464,11 @@ class NorthboundClient:
     def _send(
         self, path: str, body: dict[str, Any], headers: dict[str, str]
     ) -> httpx.Response:
+        self._limiter.acquire(
+            path,
+            now=self._monotonic,
+            sleep=self._sleep,
+        )
         try:
             return self._client.post(
                 self._absolute(path),
@@ -493,22 +481,19 @@ class NorthboundClient:
                 "northbound source is unavailable"
             ) from exc
 
-    def _object(self, response: httpx.Response) -> dict[str, Any]:
-        if response.status_code >= 500:
-            raise SourceUnavailableError(
-                f"northbound source returned {response.status_code}"
-            )
-        if response.status_code != 200:
-            raise SourceContractError(
-                f"northbound source returned {response.status_code}"
-            )
-        try:
-            payload = response.json()
-        except ValueError as exc:
-            raise SourceContractError("northbound response is not JSON") from exc
-        if not isinstance(payload, dict):
-            raise SourceContractError("northbound response must be an object")
-        return payload
+    def _sync_device_limits(self, devices: list[dict[str, Any]]) -> None:
+        counts: dict[int, int] = {}
+        for device in devices:
+            dev_type_id = device.get("devTypeId")
+            if dev_type_id in (None, ""):
+                continue
+            try:
+                type_id = int(dev_type_id)
+            except (TypeError, ValueError):
+                continue
+            counts[type_id] = counts.get(type_id, 0) + 1
+        for type_id, count in counts.items():
+            self._limiter.set_device_count(type_id, count)
 
     def _absolute(self, path: str) -> str:
         if not path.startswith("/thirdData/"):
@@ -522,6 +507,9 @@ class NorthboundClient:
         if current.tzinfo is None:
             raise SourceContractError("northbound clock must be timezone-aware")
         return current.astimezone(UTC)
+
+    def _monotonic(self) -> float:
+        return self._clock().timestamp()
 
 
 def _chunk(values: list[str], size: int) -> list[list[str]]:
