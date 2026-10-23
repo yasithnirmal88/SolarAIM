@@ -93,20 +93,20 @@ class NorthboundClient:
         return payload
 
     def fetch_assets(self) -> list[SourceAsset]:
-        raise NotImplementedError(_NOT_MAPPED)
+        raise SourceContractError(_NOT_MAPPED)
 
     def fetch_readings(
         self, window_start: datetime, window_end: datetime
     ) -> SourceBatch:
-        raise NotImplementedError(_NOT_MAPPED)
+        raise SourceContractError(_NOT_MAPPED)
 
     def fetch_history(
         self, start: datetime, end: datetime
     ) -> Iterator[SourceBatch]:
-        raise NotImplementedError(_NOT_MAPPED)
+        raise SourceContractError(_NOT_MAPPED)
 
     def health(self) -> SourceHealth:
-        raise NotImplementedError(_NOT_MAPPED)
+        raise SourceContractError(_NOT_MAPPED)
 
     def _ensure_token(self) -> None:
         expires_at = self._expires_at

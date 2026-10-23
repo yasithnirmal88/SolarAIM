@@ -332,6 +332,23 @@ def test_base_url_credentials_are_rejected_without_echoing_them() -> None:
     assert "nb-system-code-example" not in text
 
 
+def test_protocol_methods_raise_source_contract_error_until_mapping() -> None:
+    client = NorthboundClient(_settings())
+    start = datetime(2026, 10, 23, 16, 0, tzinfo=UTC)
+    end = datetime(2026, 10, 23, 16, 10, tzinfo=UTC)
+    try:
+        with pytest.raises(SourceContractError, match="DTO mapping"):
+            client.fetch_assets()
+        with pytest.raises(SourceContractError, match="DTO mapping"):
+            client.fetch_readings(start, end)
+        with pytest.raises(SourceContractError, match="DTO mapping"):
+            next(client.fetch_history(start, end))
+        with pytest.raises(SourceContractError, match="DTO mapping"):
+            client.health()
+    finally:
+        client.close()
+
+
 def test_client_repr_hides_the_token(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
