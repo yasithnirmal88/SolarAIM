@@ -56,7 +56,7 @@ def _open(
 ) -> NorthboundClient:
     transport = httpx.MockTransport(handler)
     http = httpx.Client(transport=transport)
-    return NorthboundClient(_settings(), client=http)
+    return NorthboundClient(_settings(), client=http, sleep=lambda _delay: None)
 
 
 def _recorded(request: httpx.Request) -> httpx.Response:

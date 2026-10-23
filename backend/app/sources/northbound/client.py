@@ -1,11 +1,13 @@
 """FusionSolar Northbound client for the API-account token.
 
-Login and reuse follow ADR-0008. Payload mapping follows ADR-0008. The
-failCode table and call limits are Task 4.
+Login and reuse follow ADR-0008. Payload mapping follows ADR-0008.
+Documented fail codes follow ADR-0008. Call limits are still open.
 Do not log a token, password, ``Authorization`` header, or raw credential.
 """
 
 import json
+import threading
+import time
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -34,6 +36,12 @@ _JSON = "application/json"
 _ACCEPT = "application/json, */*"
 # Section 6.1: not online. Login once and retry the data call.
 _NOT_ONLINE = 305
+# ADR-0008 retryable fail codes. HTTP 5xx is handled with the status code.
+_UNAVAILABLE_FAIL_CODES = frozenset(
+    {20004, 305, 407, 429, 20200, 20614, 20618, 20626, 30008}
+)
+# Three attempts. After each unavailable response, sleep 0.5s, then 1s, then 2s.
+_BACKOFF_SECONDS = (0.5, 1.0, 2.0)
 _HISTORY_CHUNK = timedelta(days=1)
 _HISTORY_BATCH = 10
 
@@ -57,11 +65,16 @@ def _fail_code(payload: dict[str, Any]) -> int | None:
 
 
 def _require_success(payload: dict[str, Any], label: str) -> None:
-    if payload.get("success") is not True:
-        raise SourceContractError(f"northbound {label} call failed")
     code = _fail_code(payload)
-    if code != 0:
-        raise SourceContractError(f"northbound {label} returned failCode {code}")
+    if payload.get("success") is True and code == 0:
+        return
+    if code in _UNAVAILABLE_FAIL_CODES:
+        raise SourceUnavailableError(
+            f"northbound {label} is unavailable ({code})"
+        )
+    if code is None:
+        raise SourceContractError(f"northbound {label} call failed")
+    raise SourceContractError(f"northbound {label} returned failCode {code}")
 
 
 def _epoch_ms(value: datetime) -> int:
@@ -83,6 +96,7 @@ class NorthboundClient:
         *,
         client: httpx.Client | None = None,
         now: Callable[[], datetime] | None = None,
+        sleep: Callable[[float], None] | None = None,
     ) -> None:
         if not settings.northbound_base_url.strip():
             raise SourceContractError("northbound base URL is missing")
@@ -91,6 +105,8 @@ class NorthboundClient:
         self._system_code = settings.northbound_system_code
         self.timeout_seconds = settings.source_timeout_seconds
         self._now = now or (lambda: datetime.now(UTC))
+        self._sleep = sleep or time.sleep
+        self._session_lock = threading.Lock()
         self._client = client or httpx.Client(
             timeout=self.timeout_seconds,
             trust_env=False,
@@ -104,21 +120,42 @@ class NorthboundClient:
     def close(self) -> None:
         self._client.close()
 
-    def post_json(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
+    def post_json(
+        self,
+        path: str,
+        body: dict[str, Any],
+        *,
+        label: str = "data",
+    ) -> dict[str, Any]:
         """POST a data API with the current ``XSRF-TOKEN``.
 
         Login runs only when there is no token, the token is expired, or the
         body says ``failCode`` 305. A 305 is followed by one new login and one
-        retry. Any other ``failCode`` is returned unchanged.
+        retry of that attempt. ``SourceUnavailableError`` is retried three
+        times. ``SourceContractError`` is not retried.
         """
-        self._ensure_token()
-        payload = self._data(path, body)
-        if _fail_code(payload) == _NOT_ONLINE:
-            self._login()
+        error = SourceUnavailableError("northbound source is unavailable")
+        for delay in _BACKOFF_SECONDS:
+            try:
+                return self._post_once(path, body, label)
+            except SourceUnavailableError as exc:
+                error = exc
+                self._sleep(delay)
+        raise error
+
+    def _post_once(
+        self, path: str, body: dict[str, Any], label: str
+    ) -> dict[str, Any]:
+        with self._session_lock:
+            self._ensure_token()
             payload = self._data(path, body)
-        if _fail_code(payload) != _NOT_ONLINE:
-            self._expires_at = self._clock() + _TOKEN_TTL
-        return payload
+            if _fail_code(payload) == _NOT_ONLINE:
+                self._login()
+                payload = self._data(path, body)
+            if _fail_code(payload) != _NOT_ONLINE:
+                self._expires_at = self._clock() + _TOKEN_TTL
+            _require_success(payload, label)
+            return payload
 
     def fetch_assets(self) -> list[SourceAsset]:
         assets: list[SourceAsset] = []
@@ -161,8 +198,9 @@ class NorthboundClient:
             chunk_start = chunk_end
 
     def health(self) -> SourceHealth:
-        payload = self.post_json("/thirdData/stations", {"pageNo": 1})
-        _require_success(payload, "plant list")
+        payload = self.post_json(
+            "/thirdData/stations", {"pageNo": 1}, label="plant list"
+        )
         source_time = nb.response_current_time(payload)
         return SourceHealth(ok=True, source_time=source_time)
 
@@ -214,8 +252,8 @@ class NorthboundClient:
                             "startTime": start_ms,
                             "endTime": end_ms,
                         },
+                        label="historical device data",
                     )
-                    _require_success(payload, "historical device data")
                     source_time = _latest_time(
                         source_time, nb.response_current_time(payload)
                     )
@@ -259,8 +297,8 @@ class NorthboundClient:
                         "startTime": start_ms,
                         "endTime": end_ms,
                     },
+                    label="historical EMI data",
                 )
-                _require_success(payload, "historical EMI data")
                 source_time = _latest_time(
                     source_time, nb.response_current_time(payload)
                 )
@@ -283,8 +321,8 @@ class NorthboundClient:
                 payload = self.post_json(
                     "/thirdData/getStationRealKpi",
                     {"stationCodes": plant.source_asset_id},
+                    label="real-time plant data",
                 )
-                _require_success(payload, "real-time plant data")
                 observed_at = nb.response_current_time(payload)
                 if observed_at is None:
                     raise SourceContractError(
@@ -324,8 +362,11 @@ class NorthboundClient:
         page_no = 1
         rows: list[dict[str, Any]] = []
         while True:
-            payload = self.post_json("/thirdData/stations", {"pageNo": page_no})
-            _require_success(payload, "plant list")
+            payload = self.post_json(
+                "/thirdData/stations",
+                {"pageNo": page_no},
+                label="plant list",
+            )
             rows.extend(nb.plant_rows(payload))
             data = payload.get("data")
             page_count = 1
@@ -341,8 +382,8 @@ class NorthboundClient:
         payload = self.post_json(
             "/thirdData/getDevList",
             {"stationCodes": station_code},
+            label="device list",
         )
-        _require_success(payload, "device list")
         return nb.device_rows(payload)
 
     def _real_kpi_by_type(
@@ -366,8 +407,8 @@ class NorthboundClient:
                         "devIds": ",".join(batch),
                         "devTypeId": dev_type_id,
                     },
+                    label="real-time device data",
                 )
-                _require_success(payload, "real-time device data")
                 for row in nb.kpi_rows(payload):
                     dev_id = str(row.get("devId", "")).strip()
                     if not dev_id:

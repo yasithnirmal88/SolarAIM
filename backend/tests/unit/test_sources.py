@@ -36,23 +36,37 @@ def test_registry_returns_fake_adapter_when_selected() -> None:
 
     assert isinstance(client, FakeSourceClient)
     assert client.source_key == "fake"
+    assert get_source_client(_settings("fake")) is not client
+
+
+def _northbound_settings(base_url: str = "https://nbi.example.test") -> Settings:
+    return _settings(
+        "northbound",
+        northbound_base_url=base_url,
+        northbound_user_name="nb-user-example",
+        northbound_system_code="nb-system-code-example",
+    )
 
 
 def test_registry_returns_the_northbound_client() -> None:
-    client = get_source_client(
-        _settings(
-            "northbound",
-            northbound_base_url="https://nbi.example.test",
-            northbound_user_name="nb-user-example",
-            northbound_system_code="nb-system-code-example",
-        )
-    )
+    client = get_source_client(_northbound_settings())
 
-    try:
-        assert isinstance(client, NorthboundClient)
-        assert client.source_key == "northbound"
-    finally:
-        client.close()
+    assert isinstance(client, NorthboundClient)
+    assert client.source_key == "northbound"
+
+
+def test_registry_reuses_one_northbound_client() -> None:
+    settings = _northbound_settings()
+    first = get_source_client(settings)
+    second = get_source_client(settings)
+
+    assert first is second
+
+    other = get_source_client(_northbound_settings("https://other.example.test"))
+
+    assert other is not first
+    assert isinstance(other, NorthboundClient)
+    assert get_source_client(_northbound_settings("https://other.example.test")) is other
 
 
 def test_fake_returns_fixture_assets() -> None:

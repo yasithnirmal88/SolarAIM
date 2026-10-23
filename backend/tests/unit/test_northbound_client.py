@@ -9,7 +9,7 @@ import httpx
 import pytest
 
 from app.core.config import Settings
-from app.sources.base import SourceContractError
+from app.sources.base import SourceContractError, SourceUnavailableError
 from app.sources.northbound import NorthboundClient
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "northbound"
@@ -78,14 +78,21 @@ def _settings(**overrides: object) -> Settings:
 def _open(
     handler: Callable[[httpx.Request], httpx.Response],
     clock: _Clock | None = None,
+    sleeps: list[float] | None = None,
     **overrides: object,
 ) -> NorthboundClient:
     transport = httpx.MockTransport(handler)
     http = httpx.Client(transport=transport)
+
+    def _sleep(delay: float) -> None:
+        if sleeps is not None:
+            sleeps.append(delay)
+
     return NorthboundClient(
         _settings(**overrides),
         client=http,
         now=clock or _Clock(),
+        sleep=_sleep,
     )
 
 
@@ -257,28 +264,120 @@ def test_failcode_305_replaces_the_token_once(
     _assert_no_secrets(caplog, seen, _secrets(first, second))
 
 
-def test_a_second_305_does_not_login_again() -> None:
+def test_a_second_305_does_not_login_again_in_the_same_attempt() -> None:
     logins = {"count": 0}
-    calls = {"count": 0}
+    paths: list[str] = []
+    sleeps: list[float] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.host == "nbi.example.test"
+        paths.append(request.url.path)
         if request.url.path == "/thirdData/login":
             name = _login_fixture(logins["count"])
             logins["count"] += 1
             return _response(name)
-        calls["count"] += 1
         return _response("failcode-305.json")
 
-    client = _open(handler)
+    client = _open(handler, sleeps=sleeps)
+    try:
+        with pytest.raises(SourceUnavailableError, match=r"\(305\)"):
+            client.post_json("/thirdData/stations", {"pageNo": 1})
+    finally:
+        client.close()
+
+    assert paths == [
+        "/thirdData/login",
+        "/thirdData/stations",
+        "/thirdData/login",
+        "/thirdData/stations",
+        "/thirdData/stations",
+        "/thirdData/login",
+        "/thirdData/stations",
+        "/thirdData/stations",
+        "/thirdData/login",
+        "/thirdData/stations",
+    ]
+    assert sleeps == [0.5, 1.0, 2.0]
+
+
+def _fail_body(code: int) -> httpx.Response:
+    return httpx.Response(
+        200,
+        json={
+            "data": None,
+            "success": False,
+            "failCode": code,
+            "params": {},
+            "message": "",
+        },
+    )
+
+
+def test_unavailable_failcode_is_retried_until_the_call_recovers() -> None:
+    calls = {"count": 0}
+    sleeps: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/thirdData/login":
+            return _response("login-success.json")
+        calls["count"] += 1
+        if calls["count"] == 1:
+            return _fail_body(407)
+        return _response("data-ok.json")
+
+    client = _open(handler, sleeps=sleeps)
     try:
         payload = client.post_json("/thirdData/stations", {"pageNo": 1})
     finally:
         client.close()
 
-    assert payload["failCode"] == 305
-    assert logins["count"] == 2
+    assert payload["failCode"] == 0
     assert calls["count"] == 2
+    assert sleeps == [0.5]
+
+
+def test_contract_failcode_is_not_retried() -> None:
+    calls = {"count": 0}
+    sleeps: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/thirdData/login":
+            return _response("login-success.json")
+        calls["count"] += 1
+        return _fail_body(20003)
+
+    client = _open(handler, sleeps=sleeps)
+    try:
+        with pytest.raises(SourceContractError, match="failCode 20003"):
+            client.post_json("/thirdData/stations", {"pageNo": 1})
+    finally:
+        client.close()
+
+    assert calls["count"] == 1
+    assert sleeps == []
+
+
+def test_server_error_is_retried() -> None:
+    calls = {"count": 0}
+    sleeps: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/thirdData/login":
+            return _response("login-success.json")
+        calls["count"] += 1
+        if calls["count"] < 3:
+            return httpx.Response(503)
+        return _response("data-ok.json")
+
+    client = _open(handler, sleeps=sleeps)
+    try:
+        payload = client.post_json("/thirdData/stations", {"pageNo": 1})
+    finally:
+        client.close()
+
+    assert payload["success"] is True
+    assert calls["count"] == 3
+    assert sleeps == [0.5, 1.0]
 
 
 def test_login_without_a_token_header_does_not_invent_one() -> None:

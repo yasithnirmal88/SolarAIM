@@ -93,6 +93,9 @@ def test_registry_returns_the_mock_adapter() -> None:
         assert isinstance(client, MockSourceClient)
         assert client.source_key == "mock"
         assert client.timeout_seconds == 4
+        assert (
+            get_source_client(_settings(source_timeout_seconds=4)) is not client
+        )
     finally:
         client.close()
 
