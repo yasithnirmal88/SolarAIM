@@ -75,12 +75,10 @@ class NorthboundCallLimiter:
     def set_plant_count(self, count: int) -> None:
         with self._state_lock:
             self._plant_count = max(count, 0)
-            self._data_buckets.clear()
 
     def set_device_count(self, dev_type_id: int, count: int) -> None:
         with self._state_lock:
             self._devices_by_type[dev_type_id] = max(count, 0)
-            self._data_buckets.clear()
 
     def acquire(
         self,
@@ -110,6 +108,8 @@ class NorthboundCallLimiter:
                 or bucket.max_calls != max_calls
                 or bucket.window_seconds != window_seconds
             ):
+                # A new budget starts a new window. The same budget keeps
+                # the calls already counted.
                 bucket = SlidingWindowLimiter(max_calls, window_seconds)
                 self._data_buckets[key] = bucket
             return bucket

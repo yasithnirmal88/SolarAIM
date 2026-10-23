@@ -96,6 +96,10 @@ class NorthboundClient:
         )
         self._token: str | None = None
         self._expires_at: datetime | None = None
+        # Plant and device lists are capped per day. Readings and history
+        # reuse the lists from the last asset sync, or from the first fetch.
+        self._cached_plants: list[dict[str, Any]] | None = None
+        self._cached_devices: dict[str, list[dict[str, Any]]] = {}
 
     def __repr__(self) -> str:
         return "NorthboundClient(source_key='northbound')"
@@ -141,6 +145,8 @@ class NorthboundClient:
             return payload
 
     def fetch_assets(self) -> list[SourceAsset]:
+        self._cached_plants = None
+        self._cached_devices = {}
         assets: list[SourceAsset] = []
         for plant_row in self._plant_pages():
             plant = nb.map_plant(plant_row)
@@ -342,6 +348,9 @@ class NorthboundClient:
         )
 
     def _plant_pages(self) -> list[dict[str, Any]]:
+        cached = self._cached_plants
+        if cached is not None:
+            return cached
         page_no = 1
         rows: list[dict[str, Any]] = []
         while True:
@@ -359,10 +368,14 @@ class NorthboundClient:
                     page_count = count
             if page_no >= page_count:
                 self._limiter.set_plant_count(len(rows) or 1)
+                self._cached_plants = rows
                 return rows
             page_no += 1
 
     def _devices(self, station_code: str) -> list[dict[str, Any]]:
+        cached = self._cached_devices.get(station_code)
+        if cached is not None:
+            return cached
         payload = self.post_json(
             "/thirdData/getDevList",
             {"stationCodes": station_code},
@@ -370,6 +383,7 @@ class NorthboundClient:
         )
         devices = nb.device_rows(payload)
         self._sync_device_limits(devices)
+        self._cached_devices[station_code] = devices
         return devices
 
     def _real_kpi_by_type(

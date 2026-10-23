@@ -1,7 +1,7 @@
 import json
 import socket
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -188,6 +188,27 @@ def test_fetch_history_leaves_plant_empty() -> None:
     assert len(batch.strings) == 1
     assert len(batch.inverters) == 1
     assert len(batch.environment) == 1
+
+
+def test_later_windows_reuse_the_plant_and_device_lists() -> None:
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        return _recorded(request)
+
+    start = datetime(2026, 9, 28, tzinfo=UTC)
+    client = _open(handler)
+    try:
+        client.fetch_assets()
+        history = list(client.fetch_history(start, start + timedelta(days=2)))
+        client.fetch_readings(start, start + timedelta(minutes=10))
+    finally:
+        client.close()
+
+    assert len(history) == 2
+    assert calls.count("/thirdData/stations") == 1
+    assert calls.count("/thirdData/getDevList") == 1
 
 
 def test_health_uses_current_time_without_relogin() -> None:
