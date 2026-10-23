@@ -1,0 +1,12 @@
+{
+  "headers": {},
+  "body": {
+    "data": null,
+    "success": false,
+    "failCode": 305,
+    "params": {
+      "currentTime": 1501862400000
+    },
+    "message": null
+  }
+}

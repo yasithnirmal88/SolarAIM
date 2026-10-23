@@ -2,6 +2,7 @@ from app.core.config import Settings
 from app.sources.base import ExternalSourceClient
 from app.sources.fake import FakeSourceClient
 from app.sources.mock import MockSourceClient
+from app.sources.northbound import NorthboundClient
 
 
 def get_source_client(settings: Settings) -> ExternalSourceClient:
@@ -12,6 +13,4 @@ def get_source_client(settings: Settings) -> ExternalSourceClient:
             settings.source_base_url,
             timeout_seconds=settings.source_timeout_seconds,
         )
-    raise NotImplementedError(
-        "SOURCE_ADAPTER=northbound is not implemented until Phase 8"
-    )
+    return NorthboundClient(settings)

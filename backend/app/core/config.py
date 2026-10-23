@@ -46,6 +46,12 @@ class Settings(BaseSettings):
     source_base_url: str = "http://127.0.0.1:8001"
     # Provisional: HTTP timeout for the source adapter, in seconds.
     source_timeout_seconds: float = Field(default=10, gt=0)
+    # Management-system origin. Empty unless SOURCE_ADAPTER=northbound.
+    northbound_base_url: str = ""
+    # API account name. The login field is userName.
+    northbound_user_name: SecretStr = SecretStr("")
+    # API account password. The login field is systemCode.
+    northbound_system_code: SecretStr = SecretStr("")
     cycle_interval_minutes: int = Field(default=10, ge=1)
     # Provisional: string current above this, in amperes, is rejected.
     max_string_current_a: float = Field(default=30, gt=0)
@@ -120,6 +126,16 @@ class Settings(BaseSettings):
     @classmethod
     def source_base_url_must_be_http(cls, value: str) -> str:
         return _http_url(value)
+
+    @field_validator("northbound_base_url", mode="before")
+    @classmethod
+    def northbound_base_url_is_http_or_empty(cls, value: object) -> object:
+        if not isinstance(value, str):
+            return value
+        stripped = value.strip()
+        if not stripped:
+            return ""
+        return _http_url(stripped)
 
     @field_validator("jwt_secret")
     @classmethod

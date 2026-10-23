@@ -40,6 +40,9 @@ def test_valid_settings_use_provisional_defaults(
         "JWT_EXPIRES_MINUTES",
         "SCHEDULER_ENABLED",
         "CORS_ORIGINS",
+        "NORTHBOUND_BASE_URL",
+        "NORTHBOUND_USER_NAME",
+        "NORTHBOUND_SYSTEM_CODE",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -50,6 +53,9 @@ def test_valid_settings_use_provisional_defaults(
     assert settings.source_adapter == "mock"
     assert settings.source_base_url == "http://127.0.0.1:8001"
     assert settings.source_timeout_seconds == 10
+    assert settings.northbound_base_url == ""
+    assert settings.northbound_user_name.get_secret_value() == ""
+    assert settings.northbound_system_code.get_secret_value() == ""
     assert settings.cycle_interval_minutes == 10
     assert settings.max_string_current_a == 30
     assert settings.max_string_voltage_v == 1500
@@ -97,6 +103,8 @@ def test_missing_required_values_fail(monkeypatch: pytest.MonkeyPatch) -> None:
         ("log_level", "verbose"),
         ("source_adapter", "huawei"),
         ("source_base_url", "not-a-url"),
+        ("northbound_base_url", "not-a-url"),
+        ("northbound_base_url", "ftp://nbi.example.test"),
         ("source_timeout_seconds", 0),
         ("source_timeout_seconds", -1),
         ("cycle_interval_minutes", 0),

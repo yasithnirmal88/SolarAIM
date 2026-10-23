@@ -24,6 +24,8 @@ A successful login returns `success: true` and `failCode: 0`. The credential is 
 
 There is no refresh token in this mode. Section 3.2.2.1 says the token is valid for 30 minutes, may be reused until it expires, and must be obtained again by calling login after it expires. Each login generates a new token and invalidates the previous one. Section 7.1 adds that continuous use of a token within 30 minutes extends that validity, and that an account has one online session, so a repeated login invalidates the token already issued. The adapter reuses the current token. It calls login again only when it has no token, the token has expired, or a data call returns `failCode` 305. It does not log in on a fixed timer.
 
+Task 2 fixtures under `backend/tests/fixtures/northbound/` copy the section 3.2.2.1 login example. They are a documentation example, not a live capture. The reference does not print that response's `XSRF-TOKEN` value (it is a figure), so the fixture header values are stripped placeholders. The `failCode` 305 fixture is the documented response packet with that code, not a live capture.
+
 Logout is `POST https://{management-system-domain}/thirdData/logout` with body `xsrfToken`. It makes the token expire immediately. The adapter does not call it on a cycle. Login and logout each allow five calls per API account every 10 minutes. A sixth call in that window returns `failCode` 407. Five consecutive incorrect passwords within 10 minutes lock the account for 30 minutes.
 
 OAuth Connect, recorded here so a later task does not invent it, is not used:
@@ -397,4 +399,4 @@ Shadow duration is closed in Task 6. Baseline comparison is closed in Task 7.
 - Shadow duration is closed in Task 6. Baseline comparison is closed in Task 7.
 ## Evidence (links to tests, scripts, data tables)
 - `docs/knowledge/SmartPVMS 25.2.0 Northbound API Reference.pdf`, SmartPVMS 25.2.0 NBI Reference, Issue 03, 2025-11-25. Sections 3.2, 4.2, 5.1.1, 5.1.2, 6.1, 6.4, and 7.1.
-- Task 1 writes this mapping only. No client, fixtures, or tests yet.
+- Task 2: `backend/tests/fixtures/northbound/` and `backend/tests/unit/test_northbound_client.py`. The fixtures are documentation examples, not a live capture.

@@ -8,21 +8,23 @@ from app.core.config import Settings
 from app.sources.base import SourceContractError
 from app.sources.fake import FakeSourceClient
 from app.sources.fake.adapter import DEFAULT_FIXTURES_DIR
+from app.sources.northbound import NorthboundClient
 from app.sources.registry import get_source_client
 
 
-def _settings(source_adapter: str) -> Settings:
-    return Settings(
-        _env_file=None,
-        application_database_url=(
+def _settings(source_adapter: str, **overrides: object) -> Settings:
+    values: dict[str, object] = {
+        "application_database_url": (
             "postgresql+psycopg://solaraim:solaraim@localhost:5432/solaraim_app"
         ),
-        telemetry_database_url=(
+        "telemetry_database_url": (
             "postgresql+psycopg://solaraim:solaraim@localhost:5432/solaraim_telemetry"
         ),
-        jwt_secret="test-jwt-secret",
-        source_adapter=source_adapter,
-    )
+        "jwt_secret": "test-jwt-secret",
+        "source_adapter": source_adapter,
+    }
+    values.update(overrides)
+    return Settings(_env_file=None, **values)
 
 
 def _fixture(name: str) -> object:
@@ -36,10 +38,21 @@ def test_registry_returns_fake_adapter_when_selected() -> None:
     assert client.source_key == "fake"
 
 
-def test_registry_raises_for_adapters_not_built_yet() -> None:
-    source_adapter = "northbound"
-    with pytest.raises(NotImplementedError, match=source_adapter):
-        get_source_client(_settings(source_adapter))
+def test_registry_returns_the_northbound_client() -> None:
+    client = get_source_client(
+        _settings(
+            "northbound",
+            northbound_base_url="https://nbi.example.test",
+            northbound_user_name="nb-user-example",
+            northbound_system_code="nb-system-code-example",
+        )
+    )
+
+    try:
+        assert isinstance(client, NorthboundClient)
+        assert client.source_key == "northbound"
+    finally:
+        client.close()
 
 
 def test_fake_returns_fixture_assets() -> None:
