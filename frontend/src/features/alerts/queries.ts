@@ -1,0 +1,143 @@
+import { notifications } from '@mantine/notifications'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { apiPath, getJson, postJson } from '../../api/json.ts'
+import type { components } from '../../api/schema.d.ts'
+import { apiErrorMessage } from '../../lib/apiError.ts'
+import { LIVE_REFETCH_INTERVAL_MS } from '../../lib/liveQuery.ts'
+import { beginAlertUpdate, restoreAlertCache, writeAlertResult, type AlertItem } from './alertCache.ts'
+
+export type { AlertItem }
+export type AlertDetail = components['schemas']['AlertDetailResponse']
+export type FlagItem = components['schemas']['FlagResponse']
+export type FlagPage = components['schemas']['Page_FlagResponse_']
+export type AlertPage = components['schemas']['Page_AlertResponse_']
+export type StringItem = components['schemas']['StringResponse']
+
+export type AlertStatusFilter = 'all' | 'open' | 'acknowledged' | 'resolved'
+export type AlertSeverityFilter = 'all' | 'high' | 'medium' | 'low'
+
+const live = { refetchInterval: LIVE_REFETCH_INTERVAL_MS } as const
+const ALERT_LIST_LIMIT = 200
+
+export function useFlagList(plantId: string | null) {
+  return useQuery({
+    queryKey: ['plants', plantId, 'flags', { limit: ALERT_LIST_LIMIT }],
+    enabled: plantId !== null,
+    ...live,
+    queryFn: () =>
+      getJson<FlagPage>(apiPath(`/api/v1/plants/${plantId}/flags`, { limit: ALERT_LIST_LIMIT })),
+  })
+}
+
+export function useAlertList(
+  plantId: string | null,
+  status: AlertStatusFilter,
+  severity: AlertSeverityFilter,
+) {
+  return useQuery({
+    queryKey: ['plants', plantId, 'alerts', { status, severity, limit: ALERT_LIST_LIMIT }],
+    enabled: plantId !== null,
+    ...live,
+    queryFn: () =>
+      getJson<AlertPage>(
+        apiPath(`/api/v1/plants/${plantId}/alerts`, {
+          limit: ALERT_LIST_LIMIT,
+          status: status === 'all' ? undefined : status,
+          severity: severity === 'all' ? undefined : severity,
+        }),
+      ),
+  })
+}
+
+export function useAlertDetail(alertId: string | null) {
+  return useQuery({
+    queryKey: ['alerts', alertId],
+    enabled: alertId !== null,
+    ...live,
+    queryFn: () => getJson<AlertDetail>(`/api/v1/alerts/${alertId}`),
+  })
+}
+
+export function useStringCodes(stringIds: readonly string[]): ReadonlyMap<string, string> {
+  const queries = useQueries({
+    queries: stringIds.map((stringId) => ({
+      queryKey: ['strings', stringId],
+      queryFn: () => getJson<StringItem>(`/api/v1/strings/${stringId}`),
+    })),
+  })
+  const codes = new Map<string, string>()
+  stringIds.forEach((stringId, index) => {
+    const code = queries[index]?.data?.code
+    if (code !== undefined && code !== '') {
+      codes.set(stringId, code)
+    }
+  })
+  return codes
+}
+
+function notifyFailure(error: unknown, fallback: string): void {
+  notifications.show({ color: 'red', message: apiErrorMessage(error, fallback) })
+}
+
+export function useAcknowledgeAlert(alertId: string | null, plantId: string | null) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => {
+      if (alertId === null) {
+        throw new Error('Missing alert')
+      }
+      return postJson<AlertItem>(`/api/v1/alerts/${alertId}/acknowledge`)
+    },
+    onMutate: () => {
+      if (alertId === null) {
+        return undefined
+      }
+      return beginAlertUpdate(queryClient, alertId, plantId, {
+        status: 'acknowledged',
+        acknowledged_at: new Date().toISOString(),
+      })
+    },
+    onError: (error, _variables, context) => {
+      restoreAlertCache(queryClient, context)
+      notifyFailure(error, 'Could not acknowledge the alert')
+    },
+    onSuccess: (updated) => {
+      if (alertId === null) {
+        return
+      }
+      writeAlertResult(queryClient, alertId, plantId, updated)
+    },
+  })
+}
+
+export function useResolveAlert(alertId: string | null, plantId: string | null) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (note: string) => {
+      if (alertId === null) {
+        throw new Error('Missing alert')
+      }
+      return postJson<AlertItem>(`/api/v1/alerts/${alertId}/resolve`, { note })
+    },
+    onMutate: (note) => {
+      if (alertId === null) {
+        return undefined
+      }
+      return beginAlertUpdate(queryClient, alertId, plantId, {
+        status: 'resolved',
+        resolved_at: new Date().toISOString(),
+        resolution_note: note,
+      })
+    },
+    onError: (error, _variables, context) => {
+      restoreAlertCache(queryClient, context)
+      notifyFailure(error, 'Could not resolve the alert')
+    },
+    onSuccess: (updated) => {
+      if (alertId === null) {
+        return
+      }
+      writeAlertResult(queryClient, alertId, plantId, updated)
+    },
+  })
+}

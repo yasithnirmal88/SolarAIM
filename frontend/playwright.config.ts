@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// Login coverage mocks /api/v1 and does not start the backend.
+// Login and alert acknowledge mock /api/v1. They do not start the backend.
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,

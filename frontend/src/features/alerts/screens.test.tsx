@@ -1,0 +1,328 @@
+import { MantineProvider } from '@mantine/core'
+import { Notifications } from '@mantine/notifications'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { setupServer } from 'msw/node'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { clearSession, setSession } from '../../api/session.ts'
+import { PlantProvider } from '../../app/PlantProvider.tsx'
+import { clearStoredPlantId } from '../../app/plantStorage.ts'
+import { theme } from '../../app/theme.ts'
+import { formatInTimeZone } from '../../lib/time.ts'
+import { FLAG_EXPLANATION } from '../strings/heatmap.ts'
+import { AlertDetailPage } from './AlertDetailPage.tsx'
+import { AlertsPage } from './AlertsPage.tsx'
+import { FlagsPage } from './FlagsPage.tsx'
+
+const origin = 'http://127.0.0.1:8000'
+const timeZone = 'Asia/Colombo'
+const plantId = '11111111-1111-4111-8111-111111111111'
+const stringA = '55555555-5555-4555-8555-555555555551'
+const stringB = '55555555-5555-4555-8555-555555555552'
+const alertId = '44444444-4444-4444-8444-444444444441'
+
+const plants = [
+  {
+    id: plantId,
+    code: 'CMB',
+    name: 'Colombo Rooftop',
+    timezone: timeZone,
+    active: true,
+    source_key: 'mock',
+  },
+]
+
+const user = {
+  id: '00000000-0000-4000-8000-000000000001',
+  username: 'master',
+  email: 'master@example.com',
+  active: true,
+}
+
+function stringBody(id: string, code: string) {
+  return {
+    id,
+    inverter_id: '33333333-3333-4333-8333-333333333333',
+    code,
+    name: code,
+    input_index: 1,
+    mppt_group: 1,
+    monitored: true,
+    active: true,
+  }
+}
+
+const openAlert = {
+  id: alertId,
+  string_id: stringA,
+  fingerprint: 'low_current',
+  status: 'open',
+  severity: 'high',
+  first_detected_at: '2026-10-22T06:20:00Z',
+  confirmed_at: '2026-10-22T06:30:00Z',
+  last_seen_at: '2026-10-22T06:30:00Z',
+  recovered_at: null,
+  acknowledged_by: null,
+  acknowledged_at: null,
+  resolved_by: null,
+  resolved_at: null,
+  resolution_note: null,
+}
+
+const evaluation = {
+  id: '77777777-7777-4777-8777-777777777771',
+  string_id: stringA,
+  cycle_id: '22222222-2222-4222-8222-222222222222',
+  observed_at: '2026-10-22T06:25:00Z',
+  actual_current_a: 2.5,
+  expected_current_a: 8,
+  deviation_ratio: 0.31,
+  irradiance_w_m2: 600,
+  baseline_level: 'string',
+  baseline_confidence: 'high',
+  outcome: 'abnormal',
+  fingerprint: 'low_current',
+  ineligibility_reason: null,
+  severity: 'high',
+  evaluated_at: '2026-10-22T06:26:00Z',
+}
+
+const flags = {
+  items: [
+    {
+      string_id: stringA,
+      fingerprint: 'low_current',
+      consecutive_count: 2,
+      last_abnormal_cycle_id: '22222222-2222-4222-8222-222222222222',
+      window_start: '2026-10-22T12:00:00Z',
+      window_end: '2026-10-22T12:10:00Z',
+    },
+    {
+      string_id: stringB,
+      fingerprint: 'zero_current',
+      consecutive_count: 1,
+      last_abnormal_cycle_id: null,
+      window_start: null,
+      window_end: null,
+    },
+  ],
+  total: 2,
+  limit: 200,
+  offset: 0,
+}
+
+const alertPage = {
+  items: [openAlert],
+  total: 1,
+  limit: 200,
+  offset: 0,
+}
+
+const alertUrls: string[] = []
+const resolveBodies: unknown[] = []
+
+const server = setupServer(
+  http.get(`${origin}/api/v1/plants`, () => HttpResponse.json(plants)),
+  http.get(`${origin}/api/v1/auth/me`, () => HttpResponse.json(user)),
+  http.get(`${origin}/api/v1/plants/:plantId/flags`, () => HttpResponse.json(flags)),
+  http.get(`${origin}/api/v1/plants/:plantId/alerts`, ({ request }) => {
+    alertUrls.push(request.url)
+    return HttpResponse.json(alertPage)
+  }),
+  http.get(`${origin}/api/v1/alerts/:alertId`, () => HttpResponse.json({ ...openAlert, timeline: [evaluation] })),
+  http.get(`${origin}/api/v1/strings/:stringId`, ({ params }) => {
+    const id = String(params.stringId)
+    return HttpResponse.json(stringBody(id, id === stringB ? 'PV02' : 'PV01'))
+  }),
+  http.post(`${origin}/api/v1/alerts/:alertId/acknowledge`, () =>
+    HttpResponse.json({
+      ...openAlert,
+      status: 'acknowledged',
+      acknowledged_at: '2026-10-22T06:40:00Z',
+      acknowledged_by: user.id,
+    }),
+  ),
+  http.post(`${origin}/api/v1/alerts/:alertId/resolve`, async ({ request }) => {
+    const body = await request.json()
+    resolveBodies.push(body)
+    const note = typeof body === 'object' && body !== null && 'note' in body ? String(body.note) : ''
+    return HttpResponse.json({
+      ...openAlert,
+      status: 'resolved',
+      resolution_note: note,
+      resolved_at: '2026-10-22T08:00:00Z',
+      resolved_by: user.id,
+    })
+  }),
+)
+
+function renderAt(path: string) {
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, refetchOnWindowFocus: false },
+      mutations: { retry: false },
+    },
+  })
+  return render(
+    <QueryClientProvider client={client}>
+      <PlantProvider>
+        <MantineProvider theme={theme}>
+          <Notifications />
+          <MemoryRouter initialEntries={[path]}>
+            <Routes>
+              <Route path="/flags" element={<FlagsPage />} />
+              <Route path="/alerts" element={<AlertsPage />} />
+              <Route path="/alerts/:alertId" element={<AlertDetailPage />} />
+            </Routes>
+          </MemoryRouter>
+        </MantineProvider>
+      </PlantProvider>
+    </QueryClientProvider>,
+  )
+}
+
+describe('flags and alerts', () => {
+  beforeAll(() => {
+    server.listen({ onUnhandledRequest: 'error' })
+  })
+
+  afterEach(() => {
+    alertUrls.length = 0
+    resolveBodies.length = 0
+    server.resetHandlers()
+    clearSession()
+    clearStoredPlantId()
+  })
+
+  afterAll(() => {
+    server.close()
+  })
+
+  it('lists flags with the cycle window and the confirmation explanation', async () => {
+    renderAt('/flags')
+
+    const windowStart = formatInTimeZone('2026-10-22T12:00:00Z', timeZone)
+    const windowEnd = formatInTimeZone('2026-10-22T12:10:00Z', timeZone)
+    expect(await screen.findByRole('link', { name: 'PV01' })).toHaveAttribute('href', `/strings/${stringA}`)
+    expect(screen.getByText(FLAG_EXPLANATION)).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: `${windowStart} – ${windowEnd}` })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'No cycle window' })).toBeInTheDocument()
+    const flagged = screen.getByRole('row', { name: /low_current/ })
+    expect(within(flagged).getAllByRole('cell')[3]).toHaveTextContent('2')
+    expect(screen.getByRole('link', { name: 'PV02' })).toHaveAttribute('href', `/strings/${stringB}`)
+    expect(screen.queryByText('Alert', { exact: true })).not.toBeInTheDocument()
+  })
+
+  it('requests alerts with the status and severity filters', async () => {
+    renderAt('/alerts')
+
+    expect(await screen.findByRole('link', { name: 'low_current' })).toHaveAttribute('href', `/alerts/${alertId}`)
+    expect(screen.getByText('Alert', { exact: true })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(alertUrls.some((url) => !url.includes('status=') && url.includes('limit=200'))).toBe(true)
+    })
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Status' }), { target: { value: 'open' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Severity' }), { target: { value: 'high' } })
+
+    await waitFor(() => {
+      expect(alertUrls.some((url) => url.includes('status=open') && url.includes('severity=high'))).toBe(true)
+    })
+  })
+
+  it('shows the alert timeline and links maintenance to the alert', async () => {
+    setSession('token', '2026-10-24T00:00:00Z')
+    renderAt(`/alerts/${alertId}`)
+
+    expect(
+      await screen.findByText(`First detected: ${formatInTimeZone(openAlert.first_detected_at, timeZone)}`),
+    ).toBeInTheDocument()
+    expect(screen.getByText(`Confirmed: ${formatInTimeZone(openAlert.confirmed_at, timeZone)}`)).toBeInTheDocument()
+    expect(screen.getByText(`Last seen: ${formatInTimeZone(openAlert.last_seen_at, timeZone)}`)).toBeInTheDocument()
+    expect(screen.getByText('Recovered: Not recovered')).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'abnormal' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Alert status')).toHaveTextContent('open')
+    expect(screen.getByRole('button', { name: 'Resolve' })).toBeDisabled()
+    expect(screen.getByRole('link', { name: 'Create maintenance task' })).toHaveAttribute(
+      'href',
+      `/maintenance?alert_id=${alertId}`,
+    )
+  })
+
+  it('rolls acknowledge back when the API returns 409', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    server.use(
+      http.post(`${origin}/api/v1/alerts/:alertId/acknowledge`, async () => {
+        await gate
+        return HttpResponse.json(
+          {
+            error: {
+              code: 'invalid_transition',
+              message: 'cannot acknowledge an alert that is acknowledged',
+            },
+          },
+          { status: 409 },
+        )
+      }),
+    )
+    setSession('token', '2026-10-24T00:00:00Z')
+    renderAt(`/alerts/${alertId}`)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Acknowledge' }))
+    await waitFor(() => {
+      expect(screen.getByLabelText('Alert status')).toHaveTextContent('acknowledged')
+    })
+    release()
+    expect(await screen.findByText('cannot acknowledge an alert that is acknowledged')).toBeInTheDocument()
+    expect(screen.getByLabelText('Alert status')).toHaveTextContent('open')
+  })
+
+  it('resolves with a note and rolls back when resolve fails', async () => {
+    setSession('token', '2026-10-24T00:00:00Z')
+    const view = renderAt(`/alerts/${alertId}`)
+
+    fireEvent.change(await screen.findByRole('textbox', { name: /resolution note/i }), {
+      target: { value: 'Replaced the fuse' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Resolve' }))
+
+    expect(await screen.findByText('Resolution note: Replaced the fuse')).toBeInTheDocument()
+    expect(screen.getByLabelText('Alert status')).toHaveTextContent('resolved')
+    await waitFor(() => {
+      expect(resolveBodies).toEqual([{ note: 'Replaced the fuse' }])
+    })
+
+    view.unmount()
+    resolveBodies.length = 0
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    server.use(
+      http.post(`${origin}/api/v1/alerts/:alertId/resolve`, async () => {
+        await gate
+        return HttpResponse.json(
+          { error: { code: 'invalid_transition', message: 'cannot resolve an alert that is resolved' } },
+          { status: 409 },
+        )
+      }),
+    )
+    renderAt(`/alerts/${alertId}`)
+    fireEvent.change(await screen.findByRole('textbox', { name: /resolution note/i }), {
+      target: { value: 'Checked again' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Resolve' }))
+    await waitFor(() => {
+      expect(screen.getByLabelText('Alert status')).toHaveTextContent('resolved')
+    })
+    release()
+    expect(await screen.findByText('cannot resolve an alert that is resolved')).toBeInTheDocument()
+    expect(screen.getByLabelText('Alert status')).toHaveTextContent('open')
+    expect(resolveBodies).toEqual([])
+  })
+})

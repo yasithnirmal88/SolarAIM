@@ -1,5 +1,149 @@
-import { PlaceholderPage } from '../../components/PlaceholderPage.tsx'
+import { Anchor, Badge, Button, Stack, Table, Text, Textarea, Title } from '@mantine/core'
+import { useMemo, useState, type FormEvent } from 'react'
+import { Link, useParams } from 'react-router'
+import type { components } from '../../api/schema.d.ts'
+import { PlantStatus } from '../../app/PlantProvider.tsx'
+import { useSelectedPlant } from '../../app/selectedPlant.ts'
+import { apiErrorMessage } from '../../lib/apiError.ts'
+import { formatInTimeZone } from '../../lib/time.ts'
+import { useCan } from '../auth/permissions.ts'
+import { alertBadgeText, alertSeverityColor } from '../strings/heatmap.ts'
+import { useAcknowledgeAlert, useAlertDetail, useResolveAlert, useStringCodes } from './queries.ts'
+
+type EvaluationItem = components['schemas']['EvaluationResponse']
 
 export function AlertDetailPage() {
-  return <PlaceholderPage title="Alert detail" />
+  const { alertId } = useParams()
+  const id = alertId ?? null
+  const { plantId, plant } = useSelectedPlant()
+  const timeZone = plant?.timezone ?? 'UTC'
+  const alertQuery = useAlertDetail(id)
+  const canAcknowledge = useCan('acknowledge_alerts')
+  const canResolve = useCan('resolve_alerts')
+  const acknowledge = useAcknowledgeAlert(id, plantId)
+  const resolve = useResolveAlert(id, plantId)
+  const [note, setNote] = useState('')
+  const stringIds = useMemo(
+    () => (alertQuery.data === undefined ? [] : [alertQuery.data.string_id]),
+    [alertQuery.data],
+  )
+  const codes = useStringCodes(stringIds)
+  const alert = alertQuery.data
+
+  function submitResolve(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault()
+    const trimmed = note.trim()
+    if (trimmed === '') {
+      return
+    }
+    resolve.mutate(trimmed)
+  }
+
+  return (
+    <Stack gap="lg">
+      <Title order={1}>Alert</Title>
+      <PlantStatus />
+      {id === null ? <Text>Missing alert</Text> : null}
+      {alertQuery.error != null ? (
+        <Text c="red">{apiErrorMessage(alertQuery.error, 'Could not load the alert')}</Text>
+      ) : null}
+      {alert === undefined ? (
+        alertQuery.isPending && id !== null ? <Text>Loading alert</Text> : null
+      ) : (
+        <>
+          <Stack gap={4}>
+            <Text>
+              String:{' '}
+              <Anchor component={Link} to={`/strings/${alert.string_id}`}>
+                {codes.get(alert.string_id) ?? alert.string_id}
+              </Anchor>
+            </Text>
+            <Text>Fingerprint: {alert.fingerprint}</Text>
+            <Badge variant="filled" color={alertSeverityColor(alert.severity)}>
+              {alertBadgeText(alert.recovered_at)}
+            </Badge>
+            <Text>Severity: {alert.severity}</Text>
+            <Text aria-label="Alert status">{alert.status}</Text>
+            <Text>First detected: {formatInTimeZone(alert.first_detected_at, timeZone)}</Text>
+            <Text>Confirmed: {formatInTimeZone(alert.confirmed_at, timeZone)}</Text>
+            <Text>Last seen: {formatInTimeZone(alert.last_seen_at, timeZone)}</Text>
+            <Text>
+              Recovered:{' '}
+              {alert.recovered_at === null ? 'Not recovered' : formatInTimeZone(alert.recovered_at, timeZone)}
+            </Text>
+            {alert.resolution_note !== null && alert.resolution_note !== '' ? (
+              <Text>Resolution note: {alert.resolution_note}</Text>
+            ) : null}
+          </Stack>
+          <section aria-label="Evaluation timeline">
+            <Title order={2}>Evaluation timeline</Title>
+            <TimelineTable items={alert.timeline ?? []} timeZone={timeZone} />
+          </section>
+          <section aria-label="Alert actions">
+            <Stack gap="sm">
+              {canAcknowledge && alert.status === 'open' ? (
+                <Button type="button" onClick={() => acknowledge.mutate()} disabled={acknowledge.isPending}>
+                  Acknowledge
+                </Button>
+              ) : null}
+              {canResolve && (alert.status === 'open' || alert.status === 'acknowledged') ? (
+                <form aria-label="Resolve alert" onSubmit={submitResolve}>
+                  <Stack gap="sm">
+                    <Textarea
+                      label="Resolution note"
+                      required
+                      value={note}
+                      onChange={(event) => {
+                        setNote(event.currentTarget.value)
+                      }}
+                    />
+                    <Button type="submit" disabled={note.trim() === '' || resolve.isPending}>
+                      Resolve
+                    </Button>
+                  </Stack>
+                </form>
+              ) : null}
+              <Button component={Link} to={`/maintenance?alert_id=${alert.id}`} variant="default">
+                Create maintenance task
+              </Button>
+            </Stack>
+          </section>
+        </>
+      )}
+    </Stack>
+  )
+}
+
+function TimelineTable({
+  items,
+  timeZone,
+}: {
+  readonly items: readonly EvaluationItem[]
+  readonly timeZone: string
+}) {
+  if (items.length === 0) {
+    return <Text>No evaluations</Text>
+  }
+  return (
+    <Table>
+      <Table.Thead>
+        <Table.Tr>
+          <Table.Th>Evaluated</Table.Th>
+          <Table.Th>Outcome</Table.Th>
+          <Table.Th>Fingerprint</Table.Th>
+          <Table.Th>Severity</Table.Th>
+        </Table.Tr>
+      </Table.Thead>
+      <Table.Tbody>
+        {items.map((item) => (
+          <Table.Tr key={item.id}>
+            <Table.Td>{formatInTimeZone(item.evaluated_at, timeZone)}</Table.Td>
+            <Table.Td>{item.outcome}</Table.Td>
+            <Table.Td>{item.fingerprint ?? 'none'}</Table.Td>
+            <Table.Td>{item.severity ?? 'none'}</Table.Td>
+          </Table.Tr>
+        ))}
+      </Table.Tbody>
+    </Table>
+  )
 }
