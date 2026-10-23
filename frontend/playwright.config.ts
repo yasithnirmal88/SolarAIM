@@ -1,6 +1,10 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// Login and alert acknowledge mock /api/v1. They do not start the backend.
+// `npm run e2e` runs the suite once both processes are up:
+// - the backend, with APP_ENV=test, SOURCE_ADAPTER=fake, and SCHEDULER_ENABLED=false
+//   (Playwright does not start mock-fusionsolar)
+// - `npm run dev`
+// The operator spec reads the master password from SEED_MASTER_PASSWORD.
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
