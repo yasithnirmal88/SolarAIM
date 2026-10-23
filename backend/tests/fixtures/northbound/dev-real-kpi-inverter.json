@@ -1,0 +1,21 @@
+{
+  "headers": {},
+  "body": {
+    "success": true,
+    "data": [
+      {
+        "devId": 2531044120,
+        "dataItemMap": {
+          "pv1_i": "8.52",
+          "pv1_u": "615.1",
+          "pv5_u": "0"
+        }
+      }
+    ],
+    "failCode": 0,
+    "params": {
+      "currentTime": 1790584200000
+    },
+    "message": null
+  }
+}

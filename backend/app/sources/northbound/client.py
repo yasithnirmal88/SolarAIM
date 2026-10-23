@@ -1,7 +1,7 @@
 """FusionSolar Northbound client for the API-account token.
 
-Login and reuse follow ADR-0008. ``post_json`` attaches the token to a data
-call. Payload mapping, the failCode table, and call limits are later tasks.
+Login and reuse follow ADR-0008. Payload mapping follows ADR-0008. The
+failCode table and call limits are Task 4.
 Do not log a token, password, ``Authorization`` header, or raw credential.
 """
 
@@ -15,7 +15,16 @@ import httpx
 
 from app.core.config import Settings
 from app.sources.base import SourceContractError, SourceUnavailableError
-from app.sources.dto import SourceAsset, SourceBatch, SourceHealth
+from app.sources.dto import (
+    EnvironmentReadingDTO,
+    InverterReadingDTO,
+    PlantReadingDTO,
+    SourceAsset,
+    SourceBatch,
+    SourceHealth,
+    StringReadingDTO,
+)
+from app.sources.northbound import mapping as nb
 
 # Section 3.2.2.1: the token is valid for 30 minutes. Section 7.1: a call
 # within that window extends it. This mode has no refresh token.
@@ -25,7 +34,8 @@ _JSON = "application/json"
 _ACCEPT = "application/json, */*"
 # Section 6.1: not online. Login once and retry the data call.
 _NOT_ONLINE = 305
-_NOT_MAPPED = "northbound DTO mapping is not implemented"
+_HISTORY_CHUNK = timedelta(days=1)
+_HISTORY_BATCH = 10
 
 
 def _origin(base_url: str) -> str:
@@ -44,6 +54,24 @@ def _fail_code(payload: dict[str, Any]) -> int | None:
     if isinstance(code, bool) or not isinstance(code, int):
         return None
     return code
+
+
+def _require_success(payload: dict[str, Any], label: str) -> None:
+    if payload.get("success") is not True:
+        raise SourceContractError(f"northbound {label} call failed")
+    code = _fail_code(payload)
+    if code != 0:
+        raise SourceContractError(f"northbound {label} returned failCode {code}")
+
+
+def _epoch_ms(value: datetime) -> int:
+    if value.tzinfo is None:
+        raise SourceContractError("window bounds must be timezone-aware")
+    return int(value.astimezone(UTC).timestamp() * 1000)
+
+
+def _in_window(observed_at: datetime, window_start: datetime, window_end: datetime) -> bool:
+    return window_start <= observed_at < window_end
 
 
 class NorthboundClient:
@@ -93,20 +121,266 @@ class NorthboundClient:
         return payload
 
     def fetch_assets(self) -> list[SourceAsset]:
-        raise SourceContractError(_NOT_MAPPED)
+        assets: list[SourceAsset] = []
+        for plant_row in self._plant_pages():
+            plant = nb.map_plant(plant_row)
+            assets.append(plant)
+            devices = self._devices(plant.source_asset_id)
+            inverters = [device for device in devices if nb.is_inverter_device(device)]
+            real_kpi = self._real_kpi_by_type(inverters)
+            for device in inverters:
+                inverter = nb.map_inverter(device)
+                assets.append(inverter)
+                dev_id = inverter.source_asset_id
+                dev_type_id = nb.inverter_dev_type_id(device)
+                data_item_map = real_kpi.get(dev_id, {})
+                for index in nb.string_indices_from_map(data_item_map, dev_type_id):
+                    assets.append(nb.map_string(dev_id, index, dev_type_id))
+        return assets
 
     def fetch_readings(
         self, window_start: datetime, window_end: datetime
     ) -> SourceBatch:
-        raise SourceContractError(_NOT_MAPPED)
+        return self._readings_batch(
+            window_start,
+            window_end,
+            include_plant=True,
+        )
 
     def fetch_history(
         self, start: datetime, end: datetime
     ) -> Iterator[SourceBatch]:
-        raise SourceContractError(_NOT_MAPPED)
+        chunk_start = start
+        while chunk_start < end:
+            chunk_end = min(chunk_start + _HISTORY_CHUNK, end)
+            yield self._readings_batch(
+                chunk_start,
+                chunk_end,
+                include_plant=False,
+            )
+            chunk_start = chunk_end
 
     def health(self) -> SourceHealth:
-        raise SourceContractError(_NOT_MAPPED)
+        payload = self.post_json("/thirdData/stations", {"pageNo": 1})
+        _require_success(payload, "plant list")
+        source_time = nb.response_current_time(payload)
+        return SourceHealth(ok=True, source_time=source_time)
+
+    def _readings_batch(
+        self,
+        window_start: datetime,
+        window_end: datetime,
+        *,
+        include_plant: bool,
+    ) -> SourceBatch:
+        strings: list[StringReadingDTO] = []
+        inverters: list[InverterReadingDTO] = []
+        environment: list[EnvironmentReadingDTO] = []
+        plant_rows: list[PlantReadingDTO] = []
+        source_time: datetime | None = None
+        start_ms = _epoch_ms(window_start)
+        end_ms = _epoch_ms(window_end)
+
+        for plant_row in self._plant_pages():
+            plant = nb.map_plant(plant_row)
+            devices = self._devices(plant.source_asset_id)
+            inverter_devices = [
+                device for device in devices if nb.is_inverter_device(device)
+            ]
+            emi_devices = [
+                device
+                for device in devices
+                if device.get("devTypeId") in {10, "10"}
+            ]
+            if len(emi_devices) > 1:
+                raise SourceContractError(
+                    "northbound plant has more than one EMI device"
+                )
+
+            for dev_type_id in sorted(
+                {nb.inverter_dev_type_id(device) for device in inverter_devices}
+            ):
+                ids = [
+                    str(device["id"])
+                    for device in inverter_devices
+                    if nb.inverter_dev_type_id(device) == dev_type_id
+                ]
+                for batch in _chunk(ids, _HISTORY_BATCH):
+                    payload = self.post_json(
+                        "/thirdData/getDevHistoryKpi",
+                        {
+                            "devIds": ",".join(batch),
+                            "devTypeId": dev_type_id,
+                            "startTime": start_ms,
+                            "endTime": end_ms,
+                        },
+                    )
+                    _require_success(payload, "historical device data")
+                    source_time = _latest_time(
+                        source_time, nb.response_current_time(payload)
+                    )
+                    for row in nb.kpi_rows(payload):
+                        dev_id = str(row.get("devId", "")).strip()
+                        if not dev_id:
+                            raise SourceContractError(
+                                "northbound historical devId is missing"
+                            )
+                        observed_at = nb.utc_from_epoch_ms(row.get("collectTime"))
+                        if not _in_window(observed_at, window_start, window_end):
+                            continue
+                        data_item_map = row.get("dataItemMap")
+                        if not isinstance(data_item_map, dict):
+                            raise SourceContractError(
+                                "northbound historical dataItemMap is missing"
+                            )
+                        strings.extend(
+                            nb.map_string_readings(
+                                dev_id,
+                                observed_at,
+                                data_item_map,
+                                dev_type_id,
+                            )
+                        )
+                        inverters.append(
+                            nb.map_inverter_reading(
+                                dev_id, observed_at, data_item_map
+                            )
+                        )
+
+            if len(emi_devices) == 1:
+                emi = emi_devices[0]
+                station_code = nb.emi_station_code(emi)
+                emi_id = str(emi["id"])
+                payload = self.post_json(
+                    "/thirdData/getDevHistoryKpi",
+                    {
+                        "devIds": emi_id,
+                        "devTypeId": nb.EMI_TYPE,
+                        "startTime": start_ms,
+                        "endTime": end_ms,
+                    },
+                )
+                _require_success(payload, "historical EMI data")
+                source_time = _latest_time(
+                    source_time, nb.response_current_time(payload)
+                )
+                for row in nb.kpi_rows(payload):
+                    observed_at = nb.utc_from_epoch_ms(row.get("collectTime"))
+                    if not _in_window(observed_at, window_start, window_end):
+                        continue
+                    data_item_map = row.get("dataItemMap")
+                    if not isinstance(data_item_map, dict):
+                        raise SourceContractError(
+                            "northbound EMI dataItemMap is missing"
+                        )
+                    environment.append(
+                        nb.map_environment_reading(
+                            station_code, observed_at, data_item_map
+                        )
+                    )
+
+            if include_plant:
+                payload = self.post_json(
+                    "/thirdData/getStationRealKpi",
+                    {"stationCodes": plant.source_asset_id},
+                )
+                _require_success(payload, "real-time plant data")
+                observed_at = nb.response_current_time(payload)
+                if observed_at is None:
+                    raise SourceContractError(
+                        "northbound plant data has no currentTime"
+                    )
+                source_time = _latest_time(source_time, observed_at)
+                if _in_window(observed_at, window_start, window_end):
+                    for row in nb.station_kpi_rows(payload):
+                        station_code = str(row.get("stationCode", "")).strip()
+                        if station_code != plant.source_asset_id:
+                            continue
+                        data_item_map = row.get("dataItemMap")
+                        if not isinstance(data_item_map, dict):
+                            raise SourceContractError(
+                                "northbound plant dataItemMap is missing"
+                            )
+                        plant_rows.append(
+                            nb.map_plant_reading(
+                                station_code, observed_at, data_item_map
+                            )
+                        )
+
+        if source_time is None:
+            source_time = self._clock()
+        return SourceBatch(
+            source_key=self.source_key,
+            window_start=window_start,
+            window_end=window_end,
+            source_time=source_time,
+            strings=strings,
+            inverters=inverters,
+            environment=environment,
+            plant=plant_rows,
+        )
+
+    def _plant_pages(self) -> list[dict[str, Any]]:
+        page_no = 1
+        rows: list[dict[str, Any]] = []
+        while True:
+            payload = self.post_json("/thirdData/stations", {"pageNo": page_no})
+            _require_success(payload, "plant list")
+            rows.extend(nb.plant_rows(payload))
+            data = payload.get("data")
+            page_count = 1
+            if isinstance(data, dict):
+                count = data.get("pageCount")
+                if isinstance(count, int) and count > 0:
+                    page_count = count
+            if page_no >= page_count:
+                return rows
+            page_no += 1
+
+    def _devices(self, station_code: str) -> list[dict[str, Any]]:
+        payload = self.post_json(
+            "/thirdData/getDevList",
+            {"stationCodes": station_code},
+        )
+        _require_success(payload, "device list")
+        return nb.device_rows(payload)
+
+    def _real_kpi_by_type(
+        self, inverters: list[dict[str, Any]]
+    ) -> dict[str, dict[str, Any]]:
+        by_id: dict[str, dict[str, Any]] = {}
+        if not inverters:
+            return by_id
+        for dev_type_id in sorted(
+            {nb.inverter_dev_type_id(device) for device in inverters}
+        ):
+            ids = [
+                str(device["id"])
+                for device in inverters
+                if nb.inverter_dev_type_id(device) == dev_type_id
+            ]
+            for batch in _chunk(ids, 100):
+                payload = self.post_json(
+                    "/thirdData/getDevRealKpi",
+                    {
+                        "devIds": ",".join(batch),
+                        "devTypeId": dev_type_id,
+                    },
+                )
+                _require_success(payload, "real-time device data")
+                for row in nb.kpi_rows(payload):
+                    dev_id = str(row.get("devId", "")).strip()
+                    if not dev_id:
+                        raise SourceContractError(
+                            "northbound real-time devId is missing"
+                        )
+                    data_item_map = row.get("dataItemMap")
+                    if not isinstance(data_item_map, dict):
+                        raise SourceContractError(
+                            "northbound real-time dataItemMap is missing"
+                        )
+                    by_id[dev_id] = data_item_map
+        return by_id
 
     def _ensure_token(self) -> None:
         expires_at = self._expires_at
@@ -207,3 +481,17 @@ class NorthboundClient:
         if current.tzinfo is None:
             raise SourceContractError("northbound clock must be timezone-aware")
         return current.astimezone(UTC)
+
+
+def _chunk(values: list[str], size: int) -> list[list[str]]:
+    return [values[index : index + size] for index in range(0, len(values), size)]
+
+
+def _latest_time(
+    current: datetime | None, candidate: datetime | None
+) -> datetime | None:
+    if candidate is None:
+        return current
+    if current is None:
+        return candidate
+    return max(current, candidate)

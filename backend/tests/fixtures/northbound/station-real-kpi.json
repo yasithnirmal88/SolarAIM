@@ -1,0 +1,20 @@
+{
+  "headers": {},
+  "body": {
+    "success": true,
+    "data": [
+      {
+        "stationCode": "vallibel-dolahena-plant-1",
+        "dataItemMap": {
+          "day_power": "197.3",
+          "total_power": "51234.6"
+        }
+      }
+    ],
+    "failCode": 0,
+    "params": {
+      "currentTime": 1790580900000
+    },
+    "message": null
+  }
+}

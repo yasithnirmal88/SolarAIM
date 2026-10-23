@@ -1,0 +1,46 @@
+{
+  "headers": {},
+  "body": {
+    "success": true,
+    "data": [
+      {
+        "id": 9001001,
+        "devName": "MDB 1 - Smart Logger",
+        "stationCode": "vallibel-dolahena-plant-1",
+        "devTypeId": 2,
+        "esnCode": "mdb1",
+        "devDn": "NE=9001001",
+        "invType": null,
+        "model": "SmartLogger",
+        "softwareVersion": "V100R001C00"
+      },
+      {
+        "id": 2531044120,
+        "devName": "MDB1 - Inverter-01",
+        "stationCode": "vallibel-dolahena-plant-1",
+        "devTypeId": 1,
+        "esnCode": "mdb1-inverter-01",
+        "devDn": "NE=2531044120",
+        "invType": "SUN2000",
+        "model": "SUN2000-100KTL",
+        "softwareVersion": "V100R001C00"
+      },
+      {
+        "id": 9002001,
+        "devName": "EMI - 01",
+        "stationCode": "vallibel-dolahena-plant-1",
+        "devTypeId": 10,
+        "esnCode": "emi-01",
+        "devDn": "NE=9002001",
+        "invType": null,
+        "model": "EMI",
+        "softwareVersion": "V100R001C00"
+      }
+    ],
+    "failCode": 0,
+    "params": {
+      "currentTime": 1790584200000
+    },
+    "message": null
+  }
+}

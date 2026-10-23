@@ -1,0 +1,23 @@
+{
+  "headers": {},
+  "body": {
+    "success": true,
+    "data": [
+      {
+        "devId": 9002001,
+        "collectTime": 1790580900000,
+        "dataItemMap": {
+          "radiant_line": "795",
+          "temperature": "30.6",
+          "pv_temperature": "48.1",
+          "wind_speed": "2.1"
+        }
+      }
+    ],
+    "failCode": 0,
+    "params": {
+      "currentTime": 1790584200000
+    },
+    "message": null
+  }
+}

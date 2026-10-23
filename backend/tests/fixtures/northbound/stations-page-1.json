@@ -1,0 +1,30 @@
+{
+  "headers": {},
+  "body": {
+    "success": true,
+    "data": {
+      "list": [
+        {
+          "plantCode": "vallibel-dolahena-plant-1",
+          "plantName": "Vallibel Dolahena - Plant 1",
+          "plantAddress": "Dolahena, Sri Lanka",
+          "longitude": null,
+          "latitude": null,
+          "capacity": 146.5,
+          "contactPerson": "",
+          "contactMethod": "",
+          "gridConnectionDate": "2026-09-28T13:05:00+05:30"
+        }
+      ],
+      "pageCount": 1,
+      "pageNo": 1,
+      "pageSize": 100,
+      "total": 1
+    },
+    "failCode": 0,
+    "params": {
+      "currentTime": 1790584200000
+    },
+    "message": "get plant list success"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "headers": {},
+  "body": {
+    "success": true,
+    "data": [
+      {
+        "devId": 2531044120,
+        "collectTime": 1790580900000,
+        "dataItemMap": {
+          "pv1_i": "8.52",
+          "pv1_u": "615.1",
+          "active_power": "42",
+          "inverter_state": "512",
+          "day_cap": "98.7",
+          "temperature": "44.8"
+        }
+      }
+    ],
+    "failCode": 0,
+    "params": {
+      "currentTime": 1790584200000
+    },
+    "message": null
+  }
+}
