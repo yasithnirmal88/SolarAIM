@@ -1,4 +1,5 @@
 import { notifications } from '@mantine/notifications'
+import { isOffline, noteFetchFailure, noteNetworkSuccess } from '../lib/connectivity.ts'
 import { clearSession, getAccessToken } from './session.ts'
 
 const DEFAULT_API_ORIGIN = 'http://127.0.0.1:8000'
@@ -90,13 +91,30 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json'
   }
+  if (
+    method !== 'GET' &&
+    isOffline() &&
+    path !== '/api/v1/auth/login' &&
+    path !== '/api/v1/auth/logout'
+  ) {
+    throw new ApiError(0, 'offline', 'Unavailable while offline')
+  }
 
-  const response = await fetch(`${apiOrigin()}${path}`, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-    credentials: 'omit',
-  })
+  let response: Response
+  try {
+    response = await fetch(`${apiOrigin()}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      credentials: 'omit',
+    })
+  } catch (error) {
+    if (error instanceof TypeError) {
+      noteFetchFailure()
+    }
+    throw error
+  }
+  noteNetworkSuccess()
 
   if (response.status === 204) {
     return null

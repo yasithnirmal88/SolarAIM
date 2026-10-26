@@ -19,6 +19,7 @@ Phase 7 is the operator dashboard. The fixed stack is Vite, React, and TypeScrip
 ## Consequences
 - Tables stay on the Mantine `Table`. Recharts is limited to the string chart.
 - Phase 11 adds runtime API caching in the marked comment in `frontend/vite.config.ts`. `/api/v1` is not cached. The service worker precaches the app shell only.
+- Phase 11, 2026-10-27: authenticated `GET /api/v1` responses, except `/auth/*` and `/operations/*`, are cached stale-while-revalidate for 24 hours. The cache key is the request URL plus the token `sub`. TanStack Query persists the signed-in screens in IndexedDB under `solaraim.query.{sub}`. Logout deletes both. Offline writes, background sync, and push are not implemented.
 - `openapi-typescript` 7.13.0 declares a peer dependency on TypeScript `^5.x`. This app is TypeScript 6.0.3 from the Vite template. `npm install openapi-typescript` stopped with `ERESOLVE` on 2026-10-22, so the generator is not installed in this scaffold.
 - MSW 2 and Playwright are the chosen test tools. They are installed with the tasks that use them.
 ## Evidence (links to tests, scripts, data tables)

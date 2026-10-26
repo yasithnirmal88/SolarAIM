@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
 import { useSelectedPlant } from '../../app/selectedPlant.ts'
+import { OfflineWrite } from '../../components/OfflineWrite.tsx'
 import { apiErrorMessage } from '../../lib/apiError.ts'
 import { formatInTimeZone } from '../../lib/time.ts'
 import { useCan } from '../auth/permissions.ts'
@@ -185,9 +186,11 @@ function TaskActions({ task, plantId }: { readonly task: MaintenanceTask; readon
   return (
     <Stack gap="xs">
       {task.status === 'open' ? (
-        <Button type="button" loading={start.isPending} onClick={() => start.mutate(task.id)}>
-          Start
-        </Button>
+        <OfflineWrite>
+          <Button type="button" loading={start.isPending} onClick={() => start.mutate(task.id)}>
+            Start
+          </Button>
+        </OfflineWrite>
       ) : null}
       <form aria-label={`Complete ${task.title}`} onSubmit={submitComplete}>
         <Stack gap="xs">
@@ -199,9 +202,11 @@ function TaskActions({ task, plantId }: { readonly task: MaintenanceTask; readon
             }}
             required
           />
-          <Button type="submit" loading={complete.isPending}>
-            Complete
-          </Button>
+          <OfflineWrite>
+            <Button type="submit" loading={complete.isPending}>
+              Complete
+            </Button>
+          </OfflineWrite>
         </Stack>
       </form>
     </Stack>
@@ -315,9 +320,11 @@ function CreateTaskForm({
               setAssignee(event.currentTarget.value)
             }}
           />
-          <Button type="submit" loading={create.isPending} disabled={title.trim() === '' || missingAsset}>
-            Create task
-          </Button>
+          <OfflineWrite>
+            <Button type="submit" loading={create.isPending} disabled={title.trim() === '' || missingAsset}>
+              Create task
+            </Button>
+          </OfflineWrite>
         </Stack>
       </form>
     </section>

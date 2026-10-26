@@ -1,5 +1,6 @@
 import { notifications } from '@mantine/notifications'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { noteBrowserOffline, resetConnectivityState } from '../lib/connectivity.ts'
 import { api, ApiError, setUnauthorizedHandler } from './client.ts'
 import { clearSession, getAccessToken, setSession } from './session.ts'
 
@@ -28,6 +29,7 @@ describe('api client', () => {
 
   afterEach(() => {
     unsubscribe()
+    resetConnectivityState()
     vi.unstubAllGlobals()
   })
 
@@ -141,5 +143,17 @@ describe('api client', () => {
 
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }))
     await expect(api.patch('/api/v1/strings/1', { monitored: false })).resolves.toBeNull()
+  })
+
+  it('refuses a write while offline and still attempts logout', async () => {
+    noteBrowserOffline()
+    const error: unknown = await api.post('/api/v1/maintenance', { title: 'Inspect' }).catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({ code: 'offline', message: 'Unavailable while offline' })
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+    await expect(api.post('/api/v1/auth/logout')).rejects.toThrow(TypeError)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

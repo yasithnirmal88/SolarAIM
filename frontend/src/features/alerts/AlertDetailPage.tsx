@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router'
 import type { components } from '../../api/schema.d.ts'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
 import { useSelectedPlant } from '../../app/selectedPlant.ts'
+import { OfflineWrite } from '../../components/OfflineWrite.tsx'
 import { apiErrorMessage } from '../../lib/apiError.ts'
 import { formatInTimeZone } from '../../lib/time.ts'
 import { useCan } from '../auth/permissions.ts'
@@ -100,9 +101,11 @@ export function AlertDetailPage() {
           <section aria-label="Alert actions">
             <Stack gap="sm">
               {canAcknowledge && alert.status === 'open' ? (
-                <Button type="button" onClick={() => acknowledge.mutate()} disabled={acknowledge.isPending}>
-                  Acknowledge
-                </Button>
+                <OfflineWrite>
+                  <Button type="button" onClick={() => acknowledge.mutate()} disabled={acknowledge.isPending}>
+                    Acknowledge
+                  </Button>
+                </OfflineWrite>
               ) : null}
               {canResolve && (alert.status === 'open' || alert.status === 'acknowledged') ? (
                 <form aria-label="Resolve alert" onSubmit={submitResolve}>
@@ -115,16 +118,20 @@ export function AlertDetailPage() {
                         setNote(event.currentTarget.value)
                       }}
                     />
-                    <Button type="submit" disabled={note.trim() === '' || resolve.isPending}>
-                      Resolve
-                    </Button>
+                    <OfflineWrite>
+                      <Button type="submit" disabled={note.trim() === '' || resolve.isPending}>
+                        Resolve
+                      </Button>
+                    </OfflineWrite>
                   </Stack>
                 </form>
               ) : null}
               {canManageMaintenance ? (
-                <Button component={Link} to={`/maintenance?alert_id=${alert.id}`} variant="default">
-                  Create maintenance task
-                </Button>
+                <OfflineWrite>
+                  <Button component={Link} to={`/maintenance?alert_id=${alert.id}`} variant="default">
+                    Create maintenance task
+                  </Button>
+                </OfflineWrite>
               ) : null}
             </Stack>
           </section>

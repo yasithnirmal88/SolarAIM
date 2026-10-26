@@ -5,6 +5,7 @@ import { PlantStatus } from '../../app/PlantProvider.tsx'
 import { useSelectedPlant } from '../../app/selectedPlant.ts'
 import { postJson } from '../../api/json.ts'
 import type { components } from '../../api/schema.d.ts'
+import { OfflineWrite } from '../../components/OfflineWrite.tsx'
 import { useCan } from '../auth/permissions.ts'
 import { apiErrorMessage, showApiError } from '../../lib/apiError.ts'
 import { formatInTimeZone, plantLocalToOffsetIso } from '../../lib/time.ts'
@@ -148,15 +149,19 @@ export function IngestionPage() {
                 required
                 disabled={timeZone === null}
               />
-              <Button type="submit" loading={runCycle.isPending} disabled={timeZone === null}>
-                Run cycle
-              </Button>
+              <OfflineWrite>
+                <Button type="submit" loading={runCycle.isPending} disabled={timeZone === null}>
+                  Run cycle
+                </Button>
+              </OfflineWrite>
             </Stack>
           </form>
           {runCycle.data ? <RunReport result={runCycle.data} timeZone={timeZone ?? 'UTC'} /> : null}
-          <Button mt="md" loading={rebuild.isPending} onClick={() => rebuild.mutate()}>
-            Rebuild baselines
-          </Button>
+          <OfflineWrite>
+            <Button mt="md" loading={rebuild.isPending} onClick={() => rebuild.mutate()}>
+              Rebuild baselines
+            </Button>
+          </OfflineWrite>
           {rebuild.data ? <RebuildReport result={rebuild.data} /> : null}
         </section>
       ) : null}

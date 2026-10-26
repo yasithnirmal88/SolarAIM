@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dateTimeLocalInZone, formatInTimeZone, plantLocalToOffsetIso } from './time.ts'
+import { dateTimeLocalInZone, formatClockInTimeZone, formatInTimeZone, plantLocalToOffsetIso } from './time.ts'
 
 describe('plant time', () => {
   it('formats a UTC instant in Asia/Colombo', () => {
@@ -12,6 +12,10 @@ describe('plant time', () => {
 
   it('sends a New York summer wall time with a -04:00 offset', () => {
     expect(plantLocalToOffsetIso('2026-07-01T12:00', 'America/New_York')).toBe('2026-07-01T12:00:00-04:00')
+  })
+
+  it('formats a clock as HH:MM in the plant timezone', () => {
+    expect(formatClockInTimeZone(new Date('2026-10-22T18:43:00Z'), 'Asia/Colombo')).toBe('00:13')
   })
 
   it('builds a datetime-local value in the plant timezone', () => {

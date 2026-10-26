@@ -15,6 +15,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { api } from '../../api/client.ts'
 import type { components } from '../../api/schema.d.ts'
+import { OfflineWrite } from '../../components/OfflineWrite.tsx'
 import { apiErrorMessage, showApiError } from '../../lib/apiError.ts'
 import { rolePermissions, type RoleName } from '../auth/matrix.ts'
 
@@ -154,9 +155,11 @@ export function UsersPage() {
               setReceiveAlertEmails(event.currentTarget.checked)
             }}
           />
-          <Button type="submit" loading={createUser.isPending}>
-            Create user
-          </Button>
+          <OfflineWrite>
+            <Button type="submit" loading={createUser.isPending}>
+              Create user
+            </Button>
+          </OfflineWrite>
         </Stack>
       </form>
       <section aria-label="Accounts">
@@ -185,41 +188,47 @@ export function UsersPage() {
                   </Table.Td>
                   <Table.Td>{account.email ?? 'none'}</Table.Td>
                   <Table.Td>
-                    <NativeSelect
-                      aria-label={`${account.username} role`}
-                      value={account.role}
-                      data={[...roleNames]}
-                      onChange={(event) => {
-                        const value = event.currentTarget.value
-                        if (isRoleName(value) && value !== account.role) {
-                          updateUser.mutate({ id: account.id, body: { role: value } })
-                        }
-                      }}
-                    />
+                    <OfflineWrite>
+                      <NativeSelect
+                        aria-label={`${account.username} role`}
+                        value={account.role}
+                        data={[...roleNames]}
+                        onChange={(event) => {
+                          const value = event.currentTarget.value
+                          if (isRoleName(value) && value !== account.role) {
+                            updateUser.mutate({ id: account.id, body: { role: value } })
+                          }
+                        }}
+                      />
+                    </OfflineWrite>
                   </Table.Td>
                   <Table.Td>
-                    <Switch
-                      aria-label={`${account.username} active`}
-                      checked={account.active}
-                      onChange={(event) => {
-                        updateUser.mutate({
-                          id: account.id,
-                          body: { active: event.currentTarget.checked },
-                        })
-                      }}
-                    />
+                    <OfflineWrite>
+                      <Switch
+                        aria-label={`${account.username} active`}
+                        checked={account.active}
+                        onChange={(event) => {
+                          updateUser.mutate({
+                            id: account.id,
+                            body: { active: event.currentTarget.checked },
+                          })
+                        }}
+                      />
+                    </OfflineWrite>
                   </Table.Td>
                   <Table.Td>
-                    <Switch
-                      aria-label={`${account.username} alert emails`}
-                      checked={account.receive_alert_emails}
-                      onChange={(event) => {
-                        updateUser.mutate({
-                          id: account.id,
-                          body: { receive_alert_emails: event.currentTarget.checked },
-                        })
-                      }}
-                    />
+                    <OfflineWrite>
+                      <Switch
+                        aria-label={`${account.username} alert emails`}
+                        checked={account.receive_alert_emails}
+                        onChange={(event) => {
+                          updateUser.mutate({
+                            id: account.id,
+                            body: { receive_alert_emails: event.currentTarget.checked },
+                          })
+                        }}
+                      />
+                    </OfflineWrite>
                   </Table.Td>
                   <Table.Td>
                     <form
@@ -242,9 +251,11 @@ export function UsersPage() {
                             setTemporaryPasswords((current) => ({ ...current, [account.id]: value }))
                           }}
                         />
-                        <Button type="submit" variant="default" size="xs">
-                          Reset password
-                        </Button>
+                        <OfflineWrite>
+                          <Button type="submit" variant="default" size="xs">
+                            Reset password
+                          </Button>
+                        </OfflineWrite>
                       </Stack>
                     </form>
                   </Table.Td>

@@ -53,6 +53,22 @@ function pad(value: number): string {
   return String(value).padStart(2, '0')
 }
 
+export function formatClockInTimeZone(instant: Date, timeZone: string): string {
+  if (Number.isNaN(instant.getTime())) {
+    return '--:--'
+  }
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(instant)
+  } catch {
+    return '--:--'
+  }
+}
+
 export function formatInTimeZone(iso: string, timeZone: string): string {
   const instant = new Date(iso)
   if (Number.isNaN(instant.getTime())) {
