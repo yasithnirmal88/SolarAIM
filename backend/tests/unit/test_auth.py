@@ -29,7 +29,7 @@ def test_issue_and_decode_token_round_trip() -> None:
         password_hash="stored-hash",
         active=True,
     )
-    now = datetime(2026, 10, 15, 12, 0, tzinfo=UTC)
+    now = datetime.now(UTC)
 
     token, expires_at = issue_token(user, now)
 
