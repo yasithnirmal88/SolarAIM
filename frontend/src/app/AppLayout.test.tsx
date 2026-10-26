@@ -13,6 +13,7 @@ const navLabels = [
   'Maintenance',
   'Settings',
   'Ingestion',
+  'Asset mappings',
 ] as const
 
 const currentUser = {

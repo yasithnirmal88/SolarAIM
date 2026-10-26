@@ -12,6 +12,7 @@ export const navItems: readonly NavItem[] = [
   { to: '/maintenance', label: 'Maintenance' },
   { to: '/settings', label: 'Settings' },
   { to: '/ingestion', label: 'Ingestion' },
+  { to: '/asset-mappings', label: 'Asset mappings' },
 ]
 
 export function isNavItemActive(pathname: string, item: NavItem): boolean {
