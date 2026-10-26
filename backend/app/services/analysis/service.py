@@ -3,7 +3,9 @@
 Only ``succeeded`` and ``partial`` cycles whose window is exactly one cycle
 interval are evaluated, and each only once. Every string of every active plant
 gets one evaluation. One application transaction covers the whole cycle; any
-error rolls it back, including errors raised by event handlers.
+error rolls it back, including errors raised by event handlers. When
+``alerts_enabled`` is false, those rows are still stored and
+``ConfirmedAlertEvent`` is not published.
 """
 
 import math
@@ -412,6 +414,8 @@ class AnalysisService:
                 return False
         else:
             counts["confirmations"] += 1
+        if not self._settings.alerts_enabled:
+            return False
         assert after.first_abnormal_cycle_id is not None
         first = self._anomaly.get_evaluation(string_id, after.first_abnormal_cycle_id)
         assert first is not None and first.observed_at is not None

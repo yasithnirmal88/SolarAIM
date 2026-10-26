@@ -7,7 +7,7 @@ The reference is the Northbound API of SmartPVMS, the management system FusionSo
 
 Section 3 defines two access modes. OAuth Connect is for a third-party enterprise platform, is described as trial use in Europe only, and needs an owner to authorize the app in a browser. Installer-built platforms use an API account, and Basic APIs are available in that mode. SolarAIM is the installer-built monitor for one plant. This phase does not control plant equipment, so the control APIs are unused. The adapter therefore uses the API account.
 
-DTO shapes stay `SourceAsset`, `StringReadingDTO`, `InverterReadingDTO`, `EnvironmentReadingDTO`, `PlantReadingDTO`, and `SourceBatch` in `backend/app/sources/dto.py`. `source_key` for this adapter is `northbound`. Readings are timezone-aware UTC. The sample plant timezone remains `Asia/Colombo` on the plant row. Shadow duration is closed in Task 6. Baseline comparison is closed in Task 7.
+DTO shapes stay `SourceAsset`, `StringReadingDTO`, `InverterReadingDTO`, `EnvironmentReadingDTO`, `PlantReadingDTO`, and `SourceBatch` in `backend/app/sources/dto.py`. `source_key` for this adapter is `northbound`. Readings are timezone-aware UTC. The sample plant timezone remains `Asia/Colombo` on the plant row. Shadow mode is the `ALERTS_ENABLED` switch, recorded below. Baseline comparison is closed in Task 7.
 
 ## Decision
 ### Access mode and token
@@ -379,8 +379,11 @@ The old per-minute figures in section 6.2 (plant list 10/minute, device list 10/
 
 Task 4 enforces these limits in-process in `backend/app/sources/northbound/limiter.py`. Login and logout each use a sliding window of five calls per 600 seconds. Data paths use sliding windows with the section 4.2 `Roundup` formulas; plant count comes from the plant list response and per-type device counts from the latest device list. When the budget is spent, the limiter blocks until the window slides. Documented `failCode` and HTTP status mapping lives in `backend/app/sources/northbound/errors.py`. Provisional `NORTHBOUND_MAX_CALLS` and `NORTHBOUND_WINDOW_SECONDS` are not used because section 4.2 names numeric limits.
 
+### Shadow mode
+The switch is `ALERTS_ENABLED` on `Settings` (`backend/app/core/config.py`). The default is `true`, so a second consecutive abnormal cycle still publishes `ConfirmedAlertEvent` as in Phase 5. Setting it to `false` is the shadow switch. Analysis still persists evaluations and confirmation states. It does not publish `ConfirmedAlertEvent`, so no alert row is inserted. Flags stay confirmation state. Missing, stale, or invalid readings still never confirm. There is no automatic end. No job turns alerts back on. The runbook waits a provisional 24 hours, then the operator sets `ALERTS_ENABLED` back to `true`. That 24 hours is a procedure, not a timer. The two-cycle confirmation rule and the ADR-0006 thresholds are unchanged.
+
 ### Left open on purpose
-Shadow duration is closed in Task 6. Baseline comparison is closed in Task 7.
+Baseline comparison is closed in Task 7.
 ## Alternatives considered
 - OAuth Connect as the adapter login. Rejected for this system. Section 3 assigns it to third-party enterprise platforms, limits that mode to a European trial, and requires an owner browser authorization. Installer platforms use an API account, and Basic APIs are enough for ingestion. Control APIs stay unused.
 - Enforcing the section 6.2 per-minute numbers. Rejected. The reference labels that table the old policy. Section 4.2 is the API-account policy.
@@ -398,7 +401,9 @@ Shadow duration is closed in Task 6. Baseline comparison is closed in Task 7.
 - Historical queries of more than three days or more than 10 devices are split. The reference does not say whether `endTime` is inclusive.
 - A plant with more than one EMI fails that plant's environment mapping with `SourceContractError`.
 - String inputs that are null during asset fetch are omitted until a later fetch sees a value.
-- Shadow duration is closed in Task 6. Baseline comparison is closed in Task 7.
+- `ALERTS_ENABLED` defaults to `true`. `false` suppresses `ConfirmedAlertEvent` only. Evaluations and confirmation states are still stored. There is no timer. The runbook's observation period is a provisional 24 hours, after which the operator sets the switch back to `true`.
+- Baseline comparison is closed in Task 7.
 ## Evidence (links to tests, scripts, data tables)
 - `docs/knowledge/SmartPVMS 25.2.0 Northbound API Reference.pdf`, SmartPVMS 25.2.0 NBI Reference, Issue 03, 2025-11-25. Sections 3.2, 4.2, 5.1.1, 5.1.2, 6.1, 6.4, and 7.1.
 - Task 2: `backend/tests/fixtures/northbound/` and `backend/tests/unit/test_northbound_client.py`. The fixtures are documentation examples, not a live capture.
+- Task 6: `backend/tests/integration/test_analysis_service.py` (`test_alerts_enabled_gates_the_confirmed_alert`). Two consecutive abnormal cycles with `ALERTS_ENABLED` false leave evaluations and a confirmation state and insert no alert. The same fixture with the flag true opens one alert.

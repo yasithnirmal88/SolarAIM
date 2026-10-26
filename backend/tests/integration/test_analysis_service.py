@@ -183,13 +183,14 @@ def _currents(
 def _service(
     application_session: Session,
     telemetry_session: Session,
-    dispatcher: _Dispatcher | None = None,
-    alerts: _Alerts | None = None,
+    dispatcher: _Dispatcher | EventDispatcher | None = None,
+    alerts: _Alerts | AlertService | None = None,
+    settings: Settings | None = None,
 ) -> AnalysisService:
     return AnalysisService(
         application_session,
         telemetry_session,
-        Settings(),
+        Settings() if settings is None else settings,
         _Dispatcher() if dispatcher is None else dispatcher,
         _Alerts() if alerts is None else alerts,
     )
@@ -407,6 +408,63 @@ def test_two_consecutive_abnormal_cycles_publish_exactly_one_event(
     assert state.first_abnormal_cycle_id == first_cycle
     assert state.last_abnormal_cycle_id == second_cycle
     assert state.last_evaluated_cycle_id == second_cycle
+
+
+@pytest.mark.parametrize("alerts_enabled", [False, True])
+def test_alerts_enabled_gates_the_confirmed_alert(
+    application_session: Session,
+    telemetry_session: Session,
+    asset_factory: AssetFactory,
+    alerts_enabled: bool,
+) -> None:
+    """Two abnormal cycles still confirm. Only the enabled flag inserts an alert."""
+    fixture = _setup(application_session, asset_factory)
+    faulty = fixture.strings[0].id
+    recorded: list[ConfirmedAlertEvent] = []
+    dispatcher = EventDispatcher()
+    alert_service = AlertService(application_session)
+    dispatcher.subscribe(ConfirmedAlertEvent, recorded.append)
+    dispatcher.subscribe(ConfirmedAlertEvent, alert_service.on_confirmed)
+    service = _service(
+        application_session,
+        telemetry_session,
+        dispatcher,
+        alert_service,
+        Settings().model_copy(update={"alerts_enabled": alerts_enabled}),
+    )
+    first_cycle = _cycle(application_session, 0)
+    second_cycle = _cycle(application_session, 1)
+    _telemetry(telemetry_session, fixture, 0, _currents(fixture, first_a=4.0))
+    _telemetry(telemetry_session, fixture, 1, _currents(fixture, first_a=4.0))
+
+    first = service.evaluate_cycle(first_cycle)
+
+    assert (first.flags, first.confirmations, recorded) == (1, 0, [])
+
+    second = service.evaluate_cycle(second_cycle)
+
+    assert (second.flags, second.confirmations) == (0, 1)
+    assert _evaluations(application_session, first_cycle)[faulty].outcome == (
+        "abnormal"
+    )
+    assert _evaluations(application_session, second_cycle)[faulty].outcome == (
+        "abnormal"
+    )
+    state = _state(application_session, faulty, "low_current")
+    assert state is not None
+    assert (state.state, state.consecutive_count) == ("confirmed", 2)
+    opened = list(
+        application_session.scalars(
+            select(Alert).where(Alert.string_id == faulty)
+        )
+    )
+    if alerts_enabled:
+        assert len(recorded) == 1
+        assert len(opened) == 1
+        assert opened[0].status == "open"
+        return
+    assert recorded == []
+    assert opened == []
 
 
 def test_refresh_and_recovery_go_to_the_alert_service(

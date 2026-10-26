@@ -39,6 +39,7 @@ def test_valid_settings_use_provisional_defaults(
         "JWT_ALGORITHM",
         "JWT_EXPIRES_MINUTES",
         "SCHEDULER_ENABLED",
+        "ALERTS_ENABLED",
         "CORS_ORIGINS",
         "NORTHBOUND_BASE_URL",
         "NORTHBOUND_USER_NAME",
@@ -68,6 +69,7 @@ def test_valid_settings_use_provisional_defaults(
     assert settings.jwt_algorithm == "HS256"
     assert settings.jwt_expires_minutes == 720
     assert settings.scheduler_enabled is False
+    assert settings.alerts_enabled is True
     assert settings.cors_origins == (
         "http://localhost:5173,http://127.0.0.1:5173"
     )
