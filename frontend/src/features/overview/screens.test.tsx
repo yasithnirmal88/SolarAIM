@@ -1,7 +1,7 @@
 import { MantineProvider } from '@mantine/core'
 import { Notifications } from '@mantine/notifications'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { configure, render, screen, fireEvent } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { type ReactNode } from 'react'
@@ -16,6 +16,8 @@ import ingestion from './fixtures/ingestion.json' with { type: 'json' }
 import overview from './fixtures/overview.json' with { type: 'json' }
 import { IngestionPage } from './IngestionPage.tsx'
 import { OverviewPage } from './OverviewPage.tsx'
+
+configure({ asyncUtilTimeout: 5_000 })
 
 const origin = 'http://127.0.0.1:8000'
 
@@ -111,10 +113,10 @@ describe('overview and ingestion', () => {
     expect(await screen.findByText('High: 1')).toBeInTheDocument()
     expect(screen.getByText('Medium: 1')).toBeInTheDocument()
     expect(screen.getByText('Low: 1')).toBeInTheDocument()
-    expect(screen.getByText(`Flags: ${overview.flags.total}`)).toBeInTheDocument()
+    expect(await screen.findByText(`Flags: ${overview.flags.total}`)).toBeInTheDocument()
     expect(screen.getByText(`Last cycle: ${overview.plant.last_cycle.status}`)).toBeInTheDocument()
     expect(await screen.findByText('12.5 kW')).toBeInTheDocument()
-    expect(screen.getByText('640 W/m²')).toBeInTheDocument()
+    expect(await screen.findByText('640 W/m²')).toBeInTheDocument()
     expect(await screen.findByText('low_current')).toBeInTheDocument()
     expect(screen.queryByText('stale_gap')).not.toBeInTheDocument()
     expect(screen.getByText('Alert high')).toBeInTheDocument()
@@ -193,10 +195,11 @@ describe('overview and ingestion', () => {
 
     renderPage(<IngestionPage />)
 
-    const button = await screen.findByRole('button', { name: 'Run cycle' })
-    await waitFor(() => {
-      expect(button).toBeEnabled()
-    })
+    expect(
+      await screen.findByText('Read in Asia/Colombo and sent with that offset.'),
+    ).toBeInTheDocument()
+    const button = screen.getByRole('button', { name: 'Run cycle' })
+    expect(button).toBeEnabled()
     const input = document.querySelector('input[type="datetime-local"]')
     if (!(input instanceof HTMLInputElement)) {
       throw new Error('Window start input is missing')

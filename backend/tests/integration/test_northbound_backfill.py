@@ -88,10 +88,12 @@ def test_northbound_fixture_backfill_keeps_the_mock_column(
         code = main(["rebuild-baselines"])
         captured = capsys.readouterr()
         assert code == 0, captured.err
+        # State 512 is "Grid-connected", which normalises to producing, so
+        # this one sample is eligible. Coverage stays 0/1: the minimum is 12.
         assert captured.out.strip() == (
-            f"code={_PLANT_CODE} version=none "
+            f"code={_PLANT_CODE} version=1 "
             "window=2026-07-30T07:35:00+00:00..2026-09-28T07:35:00+00:00 "
-            "samples_used=0 cells_written=0 coverage=0/1 "
+            "samples_used=1 cells_written=1 coverage=0/1 "
             f"insufficient={_STRING_CODE}"
         )
     finally:
