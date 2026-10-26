@@ -1267,6 +1267,55 @@
         }
       }
     },
+    "/api/v1/alerts/{alert_id}/notifications": {
+      "get": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "List notification attempts",
+        "description": "Return delivery history for one confirmed alert.",
+        "operationId": "list_alert_notifications_api_v1_alerts__alert_id__notifications_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Alert Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationHistoryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/alerts/{alert_id}/acknowledge": {
       "post": {
         "tags": [
@@ -2008,6 +2057,33 @@
           }
         ]
       }
+    },
+    "/api/v1/operations/test-notification": {
+      "post": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Send a test notification",
+        "description": "Send one test email to each configured recipient. The message is not stored on an alert.",
+        "operationId": "test_notification_api_v1_operations_test_notification_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestNotificationResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -2538,7 +2614,8 @@
             "enum": [
               "detection",
               "baseline",
-              "ingestion"
+              "ingestion",
+              "notifications"
             ],
             "title": "Category"
           },
@@ -3585,6 +3662,91 @@
         ],
         "title": "MeResponse"
       },
+      "NotificationHistoryItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "alert_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Alert Id"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel"
+          },
+          "recipient": {
+            "type": "string",
+            "title": "Recipient"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "sent",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "alert_id",
+          "channel",
+          "recipient",
+          "status",
+          "attempts",
+          "last_error",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "NotificationHistoryItem"
+      },
+      "NotificationHistoryResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationHistoryItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "NotificationHistoryResponse"
+      },
       "Page_AlertResponse_": {
         "properties": {
           "items": {
@@ -4319,6 +4481,55 @@
         ],
         "title": "SyncAssetsResponse"
       },
+      "TestNotificationResponse": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/TestNotificationResult"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "results"
+        ],
+        "title": "TestNotificationResponse"
+      },
+      "TestNotificationResult": {
+        "properties": {
+          "recipient": {
+            "type": "string",
+            "title": "Recipient"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recipient",
+          "status"
+        ],
+        "title": "TestNotificationResult"
+      },
       "TokenResponse": {
         "properties": {
           "access_token": {
@@ -4422,7 +4633,7 @@
     },
     {
       "name": "configuration",
-      "description": "Non-secret detection, baseline, and ingestion settings."
+      "description": "Non-secret detection, baseline, ingestion, and notification settings."
     },
     {
       "name": "operations",

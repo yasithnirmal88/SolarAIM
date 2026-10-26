@@ -37,6 +37,7 @@ _PHASE_OPERATIONS = {
     ("/api/v1/strings/{string_id}/baselines", "get"),
     ("/api/v1/plants/{plant_id}/alerts", "get"),
     ("/api/v1/alerts/{alert_id}", "get"),
+    ("/api/v1/alerts/{alert_id}/notifications", "get"),
     ("/api/v1/alerts/{alert_id}/acknowledge", "post"),
     ("/api/v1/alerts/{alert_id}/resolve", "post"),
     ("/api/v1/plants/{plant_id}/maintenance", "get"),
@@ -50,6 +51,7 @@ _PHASE_OPERATIONS = {
     ("/api/v1/operations/rebuild-baselines", "post"),
     ("/api/v1/operations/sync-assets", "post"),
     ("/api/v1/operations/source-health", "get"),
+    ("/api/v1/operations/test-notification", "post"),
 }
 
 

@@ -46,7 +46,9 @@ OPENAPI_TAGS: list[dict[str, str]] = [
     },
     {
         "name": "configuration",
-        "description": "Non-secret detection, baseline, and ingestion settings.",
+        "description": (
+            "Non-secret detection, baseline, ingestion, and notification settings."
+        ),
     },
     {
         "name": "operations",

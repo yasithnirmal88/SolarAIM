@@ -22,7 +22,12 @@ from app.schemas.operations import (
     SourceHealthResponse,
     SyncAssetsResponse,
 )
+from app.schemas.notifications import (
+    TestNotificationResponse,
+    TestNotificationResult,
+)
 from app.services.assets.mapping import MappingProposal
+from app.services.notifications.service import NotificationService
 from app.services.operations.service import CycleRun, OperationsService
 
 router = APIRouter(prefix="/operations", tags=["operations"])
@@ -217,3 +222,31 @@ def confirm_asset_mapping(
         body.source_asset_id,
     )
     return _confirmed(mapping)
+
+
+@router.post(
+    "/test-notification",
+    summary="Send a test notification",
+    description=(
+        "Send one test email to each configured recipient. "
+        "The message is not stored on an alert."
+    ),
+)
+def test_notification(
+    request: Request,
+    _user: User = Depends(require_permission("run_operations")),
+    application: Session = Depends(get_app_session),
+) -> TestNotificationResponse:
+    results = NotificationService(
+        application, request.app.state.settings
+    ).send_test()
+    return TestNotificationResponse(
+        results=[
+            TestNotificationResult(
+                recipient=result.recipient,
+                status=result.status,
+                error=result.error,
+            )
+            for result in results
+        ]
+    )
