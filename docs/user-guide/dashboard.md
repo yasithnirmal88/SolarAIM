@@ -92,7 +92,11 @@ This capture has no flag rows. The explanation is still on the page.
 
 ### Alerts
 
-Filter by status (`open`, `acknowledged`, `resolved`) and severity (`high`, `medium`, `low`). Open a row for the detail: first detected, confirmed, last seen, recovered, and the evaluation timeline.
+Filter by status (`open`, `acknowledged`, `resolved`) and severity (`high`, `medium`, `low`). Open a row for the detail: first detected, confirmed, last seen, recovered, the evaluation timeline, and delivery status. Delivery status lists each recipient, the status (`pending`, `sent`, or `failed`), the attempt count, and the last error. A flag is never emailed. A later cycle that only refreshes the same alert does not send another message.
+
+![Alert delivery](../evidence/phase-09/alert-detail.png)
+
+The capture is the demo-scenario alert `low_current` at severity medium. One email to `phase9-evidence@example.com` is `sent` after one attempt. The address was delivered only to a local test inbox.
 
 **Acknowledge** marks an open alert acknowledged. **Resolve** needs a resolution note. A blank note is not sent. **Create maintenance task** opens maintenance with that alert id. Acknowledge and resolve update the alert on screen immediately, and put the previous value back if the request fails, including a second acknowledge.
 
@@ -114,7 +118,17 @@ This capture has no tasks. The form is **Create from asset**.
 
 ### Settings
 
-Detection, baseline, and ingestion. The numbers on the page come from the API. The help text under each known key quotes the provisional default. Username `master` gets an input and **Save** for each key. Any other username sees the same values as text, with no save control. A failed save shows the API message and leaves the previous value on screen.
+Detection, baseline, ingestion, and notifications. The numbers on the page come from the API. The help text under each known key quotes the provisional default. Username `master` gets an input and **Save** for each key. Any other username sees the same values as text, with no save control. A failed save shows the API message and leaves the previous value on screen.
+
+### Email
+
+`recipients` is a JSON array of email addresses. `min_severity` is `low`, `medium`, or `high`. A confirmed alert at that severity or above is emailed once, to each address. `notify_recovery` can be saved as true or false. Recovery email is not sent. **Send test notification**, shown for `master`, sends one test message to each recipient and does not add a delivery row.
+
+The SMTP host, port, user, password, and from address are environment settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`). They are not on this page. `FRONTEND_BASE_URL` is the dashboard origin used in the alert link. `ALERTS_ENABLED=false` publishes no confirmed alert, so it sends no mail.
+
+![Notification settings](../evidence/phase-09/settings.png)
+
+Signed in as `master` against the test database. Recipients is a one-address JSON array, minimum severity is `low`, and recovery email is false. **Send test notification** is on the page. The test message in [received-email.png](../evidence/phase-09/received-email.png) is a confirmed-alert message captured by the local inbox, not a message sent to a real server.
 
 ![Settings](../evidence/phase-07/settings.png)
 

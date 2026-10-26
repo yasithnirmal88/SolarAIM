@@ -54,12 +54,18 @@ uv sync
 | `JWT_ALGORITHM` | `HS256`. [ADR-0009](../docs/adr/ADR-0009-jwt-and-password-hashing.md). |
 | `JWT_EXPIRES_MINUTES` | Access-token lifetime in minutes. Default 720 (12 hours). |
 | `CORS_ORIGINS` | Comma-separated browser origins. Default `http://localhost:5173,http://127.0.0.1:5173`. |
-| `SCHEDULER_ENABLED` | Default `false`. When `true`, the process runs the ingestion job and one nightly baseline rebuild per plant. |
-| `ALERTS_ENABLED` | Default `true`. `false` keeps evaluations and confirmation states and does not publish a confirmed alert. Nothing turns it back on. It is not on the settings screen. |
+| `SCHEDULER_ENABLED` | Default `false`. When `true`, the process runs the ingestion job, a notification retry every 5 minutes, and one nightly baseline rebuild per plant. |
+| `ALERTS_ENABLED` | Default `true`. `false` keeps evaluations and confirmation states and does not publish a confirmed alert, so no mail is sent. Nothing turns it back on. It is not on the settings screen. |
+| `SMTP_HOST` | SMTP host for confirmed-alert email. Empty does not connect. |
+| `SMTP_PORT` | SMTP port. Default 587. The client uses STARTTLS. |
+| `SMTP_USER` | SMTP username. Empty skips login. Redacted in logs. |
+| `SMTP_PASSWORD` | SMTP password. Empty skips login. Redacted in logs. Never commit a real value. |
+| `SMTP_FROM` | From address. Empty does not connect. |
+| `FRONTEND_BASE_URL` | Dashboard origin used in alert links. Default `http://localhost:5173`. |
 | `SEED_MASTER_PASSWORD` | Required only by the seed command. Not a settings field. |
 | `CREATE_USER_PASSWORD` | Required only by `create-user`. Not a settings field. |
 
-`app.core.logging.configure_logging` redacts database-URL passwords, the JWT secret, bearer tokens, and query parameters named password, secret, token, or api_key. `create_app()` installs that handler.
+`app.core.logging.configure_logging` redacts database-URL passwords, the JWT secret, the SMTP user and password, bearer tokens, and query parameters named password, secret, token, or api_key. `create_app()` installs that handler.
 
 ## Adapters
 
@@ -305,7 +311,7 @@ These rules are final. Telemetry rows store asset and cycle ids as UUIDs and do 
 
 ## Handoff to Phase 7
 
-The frontend calls this API only. The committed contract is `docs/openapi.json` (36 paths, written from `app.openapi()` on 2026-10-22 with `APP_ENV=development`). With the server running, the same document is at `http://127.0.0.1:8000/openapi.json`, Swagger UI at `/docs`, and ReDoc at `/redoc`. The narrative, the error envelope, and curl examples are in `docs/api.md`.
+The frontend calls this API only. The committed contract is `docs/openapi.json` (39 paths, written from `app.openapi()` on 2026-10-27 with `APP_ENV=development`). With the server running, the same document is at `http://127.0.0.1:8000/openapi.json`, Swagger UI at `/docs`, and ReDoc at `/redoc`. The narrative, the error envelope, and curl examples are in `docs/api.md`.
 
 Plant power is `GET /plants/{id}/plant-reading`. Flag items include the cycle window (`window_start` and `window_end` from `last_abnormal_cycle_id`).
 

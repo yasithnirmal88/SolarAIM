@@ -8,7 +8,7 @@ The process serves a versioned JSON API under `/api/v1`. Interactive documents a
 | `http://127.0.0.1:8000/redoc` | ReDoc |
 | `http://127.0.0.1:8000/openapi.json` | The live OpenAPI document |
 
-The committed copy of that document is [`docs/openapi.json`](openapi.json), written from `app.openapi()` on 2026-10-24 with `APP_ENV=development`. It has 37 paths. The `info` block is the FastAPI default (`title` `FastAPI`, `version` `0.1.0`). Tags match the route modules: auth, assets, readings, cycles, baselines, alerts, maintenance, configuration, operations, and health.
+The committed copy of that document is [`docs/openapi.json`](openapi.json), written from `app.openapi()` on 2026-10-27 with `APP_ENV=development`. It has 39 paths. The `info` block is the FastAPI default (`title` `FastAPI`, `version` `0.1.0`). Tags match the route modules: auth, assets, readings, cycles, baselines, alerts, maintenance, configuration, operations, and health.
 
 Start the server from `backend/` with `uv run uvicorn app.main:app --reload`. The default listen address is `http://127.0.0.1:8000`.
 
@@ -139,6 +139,14 @@ The full exchange, with response headers, is in [`docs/evidence/phase-06/curl.tx
 
 `GET /api/v1/operations/asset-mappings` returns confirmed mapping rows and proposals for the configured source. Proposals are computed on that read and are not stored. `POST /api/v1/operations/asset-mappings` confirms one row. The body is `asset_type`, `asset_id`, `source_key`, and `source_asset_id`. An unknown asset is 404 `not_found`. A source id that is already mapped, or an asset that already has that `source_key`, is 409 `conflict`. The asset UUID and its existing source columns stay as they are.
 
+## Notifications
+
+`GET /api/v1/alerts/{alert_id}/notifications` returns the delivery rows for that alert. An unknown alert is 404 `not_found`. Each row has `channel`, `recipient`, `status` (`pending`, `sent`, or `failed`), `attempts`, and a sanitised `last_error`.
+
+`GET /api/v1/configuration/notifications` returns `recipients`, `min_severity`, and `notify_recovery`. Updates use `PUT /api/v1/configuration/notifications/{key}`. `recipients` is a list of email addresses. `min_severity` is `low`, `medium`, or `high`. `notify_recovery` is a boolean. It is stored and is not used: recovery mail is not sent. SMTP host, port, user, password, and from address are environment settings, not configuration keys.
+
+`POST /api/v1/operations/test-notification` sends one test message to each configured recipient. It takes no body and does not write `notification_history`. No recipients is 400 `validation_error`. Each result is `sent` or `failed`. An unconfigured SMTP host returns 200 with `failed` and the error `smtp host is not configured`.
+
 ## Routes
 
 Write routes name a permission. The name is not checked yet. Any active user with a valid token passes.
@@ -167,6 +175,7 @@ Write routes name a permission. The name is not checked yet. Any active user wit
 | `GET` | `/api/v1/strings/{string_id}/baselines` | authenticated |
 | `GET` | `/api/v1/plants/{plant_id}/alerts` | authenticated |
 | `GET` | `/api/v1/alerts/{alert_id}` | authenticated |
+| `GET` | `/api/v1/alerts/{alert_id}/notifications` | authenticated |
 | `POST` | `/api/v1/alerts/{alert_id}/acknowledge` | `acknowledge_alerts` |
 | `POST` | `/api/v1/alerts/{alert_id}/resolve` | `resolve_alerts` |
 | `GET` | `/api/v1/plants/{plant_id}/maintenance` | authenticated |
@@ -182,5 +191,6 @@ Write routes name a permission. The name is not checked yet. Any active user wit
 | `GET` | `/api/v1/operations/source-health` | `run_operations` |
 | `GET` | `/api/v1/operations/asset-mappings` | `run_operations` |
 | `POST` | `/api/v1/operations/asset-mappings` | `run_operations` |
+| `POST` | `/api/v1/operations/test-notification` | `run_operations` |
 
 `GET /health/live` and `GET /health/ready` are on the same server and are not under `/api/v1`.

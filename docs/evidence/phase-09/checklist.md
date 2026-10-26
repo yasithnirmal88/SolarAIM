@@ -1,10 +1,10 @@
 # Phase 9 checklist
 
-Written before implementation on 2026-10-27. Boxes are ticked only when a test or a saved artifact supports them. The phase file is `plans/phases/phase-09-notifications.md`.
+Written before implementation on 2026-10-27. Boxes were ticked the same day, only after a test or a saved artifact supported them. The phase file is `plans/phases/phase-09-notifications.md`. The closed decision is in the local `plans/00-decisions.md`. That folder is gitignored, so the committed record is `index.md`.
 
 ## Open decision this phase owns
 
-- [ ] Notification channels beyond email. Resolve as closed on 2026-10-27, phase 9: email only; the channel interface allows more later. Update `plans/00-decisions.md`. No new ADR.
+- [x] Notification channels beyond email. Resolve as closed on 2026-10-27, phase 9: email only; the channel interface allows more later. Update `plans/00-decisions.md`. No new ADR.
 
 ## Inputs inherited from phase 5 and phase 8
 
@@ -28,39 +28,39 @@ Written before implementation on 2026-10-27. Boxes are ticked only when a test o
 
 ## Tasks
 
-- [ ] **1. Table and repository.** Application migration `0004` for `notification_history` (alert id, channel, recipient, status `pending`/`sent`/`failed`, attempts, sanitised last error, timestamps). Repository append and update-status only. Test: constraints.
-- [ ] **2. Channel interface and email channel.** `NotificationChannel.send(message) -> DeliveryResult`. `EmailChannel` from `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, STARTTLS via `smtplib`. Credentials never logged. Test: local `aiosmtpd` server, headers and body, TLS honoured.
-- [ ] **3. Service and event subscription.** On a confirmed event, one `pending` row per recipient filtered by `min_severity`, one synchronous attempt, failure stays `pending` with the error. Subscribe where `on_confirmed` is registered. Test: one row per recipient; a refresh produces nothing; the recovery flag does not send mail.
-- [ ] **4. Retry job.** Scheduler job every 5 minutes, up to 5 attempts, then `failed`. Test: attempt counting and final state.
-- [ ] **5. API and dashboard.** `GET /alerts/{id}/notifications`, `GET /configuration/notifications` (update through the existing configuration route), `POST /operations/test-notification`. Alert detail shows delivery status. Settings edits recipients and minimum severity, with a test-notification button. Test: route tests and frontend component tests. `docs/openapi.json` and `docs/api.md` stay in sync.
-- [ ] **6. Docs.** User-guide section on configuring email. `.env.example` entries. `backend/README.md` environment rows.
+- [x] **1. Table and repository.** Application migration `0004` for `notification_history` (alert id, channel, recipient, status `pending`/`sent`/`failed`, attempts, sanitised last error, timestamps). Repository append and update-status only. Test: constraints.
+- [x] **2. Channel interface and email channel.** `NotificationChannel.send(message) -> DeliveryResult`. `EmailChannel` from `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, STARTTLS via `smtplib`. Credentials never logged. Test: local `aiosmtpd` server, headers and body, TLS honoured.
+- [x] **3. Service and event subscription.** On a confirmed event, one `pending` row per recipient filtered by `min_severity`, one synchronous attempt, failure stays `pending` with the error. Subscribe where `on_confirmed` is registered. Test: one row per recipient; a refresh produces nothing; the recovery flag does not send mail.
+- [x] **4. Retry job.** Scheduler job every 5 minutes, up to 5 attempts, then `failed`. Test: attempt counting and final state.
+- [x] **5. API and dashboard.** `GET /alerts/{id}/notifications`, `GET /configuration/notifications` (update through the existing configuration route), `POST /operations/test-notification`. Alert detail shows delivery status. Settings edits recipients and minimum severity, with a test-notification button. Test: route tests and frontend component tests. `docs/openapi.json` and `docs/api.md` stay in sync.
+- [x] **6. Docs.** User-guide section on configuring email. `.env.example` entries. `backend/README.md` environment rows.
 
 ## Tests named by the phase
 
-- [ ] Unit: template rendering.
-- [ ] Unit: recipient filtering by severity.
-- [ ] Unit: credentials never logged.
-- [ ] Integration: local SMTP server (`aiosmtpd`).
-- [ ] Integration: retry job.
-- [ ] Integration: event to history.
-- [ ] Integration: a flag produces no mail.
-- [ ] Integration: `ALERTS_ENABLED=false` produces no mail.
-- [ ] Integration: a refresh produces no mail.
-- [ ] Frontend component tests for the new UI.
+- [x] Unit: template rendering.
+- [x] Unit: recipient filtering by severity.
+- [x] Unit: credentials never logged.
+- [x] Integration: local SMTP server (`aiosmtpd`).
+- [x] Integration: retry job.
+- [x] Integration: event to history.
+- [x] Integration: a flag produces no mail.
+- [x] Integration: `ALERTS_ENABLED=false` produces no mail.
+- [x] Integration: a refresh produces no mail.
+- [x] Frontend component tests for the new UI.
 
 ## Completion criteria
 
-- [ ] A confirmed alert results in one email per recipient with the correct content.
-- [ ] A flag never sends mail.
-- [ ] Delivery failures are visible on the alert detail screen and are retried.
-- [ ] Detection and alert code paths are unchanged apart from the documented wiring line.
+- [x] A confirmed alert results in one email per recipient with the correct content.
+- [x] A flag never sends mail.
+- [x] Delivery failures are visible on the alert detail screen and are retried.
+- [x] Detection and alert code paths are unchanged apart from the documented wiring line.
 
 ## Evidence
 
-- [ ] Received test email captured by `aiosmtpd` (raw message saved; screenshot if it can be rendered).
-- [ ] `notification_history` extract from the test database.
-- [ ] Settings screen screenshot, if the test-mode stack is up.
-- [ ] Alert-detail delivery screenshot, if the test-mode stack is up.
-- [ ] Pytest and frontend logs under `docs/evidence/phase-09/`.
-- [ ] Contribution log entry: phase owner from the plan table, implementation committed by sda2003.
-- [ ] Handoff to phase 10 in `docs/evidence/phase-09/index.md`.
+- [x] Received test email captured by `aiosmtpd` (raw message saved; screenshot if it can be rendered).
+- [x] `notification_history` extract from the test database.
+- [x] Settings screen screenshot, if the test-mode stack is up.
+- [x] Alert-detail delivery screenshot, if the test-mode stack is up.
+- [x] Pytest and frontend logs under `docs/evidence/phase-09/`.
+- [x] Contribution log entry: phase owner from the plan table, implementation committed by sda2003.
+- [x] Handoff to phase 10 in `docs/evidence/phase-09/index.md`.
