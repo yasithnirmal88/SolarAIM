@@ -82,16 +82,29 @@ def test_all_three_sample_files_map_without_unknown_columns(
     assert caplog.records == []
 
 
+def _has_case(headers: list[str], lower: str, upper: str) -> bool:
+    return any(lower in header and upper not in header for header in headers) and any(
+        upper in header for header in headers
+    )
+
+
 @pytest.mark.skipif(not _SAMPLES_DIR.is_dir(), reason="sample reports not present")
 def test_sample_inverter_maps_every_pv_input_across_the_case_change() -> None:
-    (path,) = sorted((_SAMPLES_DIR / "Inverter").glob("*.xlsx"))
-    sheet = load_workbook(path, read_only=False, data_only=True)["5 minutes"]
+    paths = sorted((_SAMPLES_DIR / "Inverter").glob("*.xlsx"))
+    assert paths
 
-    columns = map_headers(ReportType.INVERTER, _row4(sheet), path.name).columns
+    for path in paths:
+        sheet = load_workbook(path, read_only=False, data_only=True)["5 minutes"]
+        row = _row4(sheet)
+        raw = [str(cell) for cell in row if isinstance(cell, str)]
+        assert _has_case(raw, "input current", "Input Current"), path.name
+        assert _has_case(raw, "input voltage", "Input Voltage"), path.name
 
-    for n in range(1, 37):
-        assert f"pv{n}_current_a" in columns
-        assert f"pv{n}_voltage_v" in columns
+        columns = map_headers(ReportType.INVERTER, row, path.name).columns
+
+        for n in range(1, 37):
+            assert f"pv{n}_current_a" in columns, path.name
+            assert f"pv{n}_voltage_v" in columns, path.name
 
 
 def test_similar_names_do_not_match_by_prefix() -> None:
