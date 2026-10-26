@@ -21,9 +21,9 @@ The operator guide is `docs/user-guide/dashboard.md`. Library choices are [ADR-0
 
 ## Handoff
 
-Phase 10 replaces `canEditConfiguration` and the body of `useCan` in `src/features/auth/permissions.ts`. Settings edits stay limited to username `master` until that replacement. `useCan` returns true for any signed-in user. The permission names passed today are `acknowledge_alerts`, `resolve_alerts`, `manage_maintenance`, `toggle_monitored`, `edit_configuration`, and `run_operations`.
+`useCan` and `canEditConfiguration` read `permissions` from `GET /api/v1/auth/me`. They do not grant access from the username. Buttons the role lacks are not rendered. Asset mappings and Users are omitted from the nav unless the role has `run_operations` or `manage_users`. A 403 shows one red toast in the API client, except message `password_change_required`, which opens the change-password screen and keeps the session.
 
-Phase 11 adds runtime API caching in the marked comment in `vite.config.ts`, and a query persister. Query keys are already stable arrays. Do not cache `/api/v1`. The service worker precaches the app shell only. `runtimeCaching` in `pwa.ts` is empty.
+Phase 11 adds runtime API caching in the marked comment in `vite.config.ts`, and a query persister. Query keys are already stable arrays. Do not cache `/api/v1`. The service worker precaches the app shell only. `runtimeCaching` in `pwa.ts` is empty. Offline mode must keep write actions disabled: acknowledge, resolve, maintenance, the monitored switch, settings Save, test notification, run cycle, rebuild, asset-mapping confirm, and user administration. Key any per-user cache on the token `sub` (the user id from `/auth/me`), not on the role alone, because a role change does not replace the token until the next sign-in.
 
 Phase 8 does not change the UI.
 

@@ -25,6 +25,10 @@ No parameter study was run. The choice is to keep the hasher the seed already us
 - Every active authenticated user can call every write route. The permission name on the route is recorded for Phase 10 and is not enforced.
 - Unknown username and wrong password look the same to the client. An inactive account is distinguishable only when the password is right.
 - Changing `JWT_EXPIRES_MINUTES` or `JWT_ALGORITHM` is a settings change. Tokens already issued keep the expiry they were signed with.
+## Phase 10 consequence
+
+Phase 10 adds a `role` claim (`Administrator`, `Operator`, or `Viewer`) beside `sub`, `iat`, and `exp`. `require_permission` compares that claim with the fixed matrix in `app/services/auth/permissions.py`. There is still no refresh token and no denylist. Logout stays client-side. A role change therefore does not revoke a token already issued. That token keeps the role it was signed with until `exp`. `GET /api/v1/auth/me` reports the token role and its permissions. The account signs in again to receive the new role. A password must be non-blank and at most 128 characters. While `must_change_password` is set, permission-checked routes other than `/auth/me`, `/auth/logout`, and `/auth/change-password` return 403 `password_change_required`. A wrong current password on that change is 400, so the client does not clear the session.
+
 ## Evidence (links to tests, scripts, data tables)
 - `backend/pyproject.toml` pins `argon2-cffi==25.1.0` and `pyjwt==2.15.1`.
 - On 2026-10-21, `PasswordHasher()` in that install reported time cost 3, memory cost 65536, parallelism 4, hash length 32, salt length 16, and type Argon2id. That reading is the library default, not a tuned result.

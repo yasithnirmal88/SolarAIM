@@ -19,6 +19,20 @@ A successful sign-in opens the overview. The token stays in this browser tab. **
 
 A failed sign-in shows the API message. An unknown username and a wrong password both come back as unauthenticated.
 
+## Roles
+
+The signed-in role comes from `GET /api/v1/auth/me`. The screen hides a button the role cannot use. A 403 from the API still shows a red toast, except when the account must change a temporary password. That case replaces the page with the change-password form and does not toast.
+
+| Role | What the dashboard shows |
+|---|---|
+| Viewer | Read-only. No acknowledge, resolve, maintenance actions, monitored switch, Save, test notification, run cycle, rebuild, asset mappings, or Users. |
+| Operator | Viewer, plus acknowledge, resolve, maintenance tasks, and the monitored switch. |
+| Administrator | Operator, plus settings edits, ingestion actions, asset mappings, and Users. |
+
+`master` is an Administrator. **Users** lists accounts and can create one, change its role or active flag, opt it into alert email, and set a temporary password. The person signs in with that password and is asked to choose a new one before the rest of the app. A role change applies the next time they sign in. The token already in this browser keeps its old role until it expires. Sign out and sign in again after your own role changes.
+
+Log out stays available for every role, including during a forced password change.
+
 ## A flag and an alert
 
 A flag and a confirmed alert stay distinct on every screen that shows either.
@@ -49,6 +63,8 @@ Plant detail, the latest string readings, plant power, flags, alerts, cycles, an
 | `/maintenance` | Maintenance list and create form |
 | `/settings` | Detection, baseline, and ingestion settings |
 | `/ingestion` | Ingestion health |
+| `/asset-mappings` | Asset mappings. The link is shown for `run_operations` |
+| `/users` | Users. The link is shown for `manage_users` |
 
 ### Overview
 
@@ -118,11 +134,11 @@ This capture has no tasks. The form is **Create from asset**.
 
 ### Settings
 
-Detection, baseline, ingestion, and notifications. The numbers on the page come from the API. The help text under each known key quotes the provisional default. Username `master` gets an input and **Save** for each key. Any other username sees the same values as text, with no save control. A failed save shows the API message and leaves the previous value on screen.
+Detection, baseline, ingestion, and notifications. The numbers on the page come from the API. The help text under each known key quotes the provisional default. An account with `edit_configuration` gets an input and **Save** for each key. A Viewer or an Operator sees the same values as text, with no save control. A failed save shows the API message and leaves the previous value on screen.
 
 ### Email
 
-`recipients` is a JSON array of email addresses. `min_severity` is `low`, `medium`, or `high`. A confirmed alert at that severity or above is emailed once, to each address. `notify_recovery` can be saved as true or false. Recovery email is not sent. **Send test notification**, shown for `master`, sends one test message to each recipient and does not add a delivery row.
+`recipients` is a JSON array of email addresses. `min_severity` is `low`, `medium`, or `high`. A confirmed alert at that severity or above is emailed once, to each address in that list and to each active user who opted in and has an email. A repeated address is used once. `notify_recovery` can be saved as true or false. Recovery email is not sent. **Send test notification**, shown with `edit_configuration`, sends one test message to each recipient and does not add a delivery row.
 
 The SMTP host, port, user, password, and from address are environment settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`). They are not on this page. `FRONTEND_BASE_URL` is the dashboard origin used in the alert link. `ALERTS_ENABLED=false` publishes no confirmed alert, so it sends no mail.
 
