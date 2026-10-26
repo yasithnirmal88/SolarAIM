@@ -1,10 +1,14 @@
 import { Anchor, Badge, SegmentedControl, Stack, Switch, Table, Text, Title } from '@mantine/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
 import { useSelectedPlant } from '../../app/selectedPlant.ts'
+import { getAccessToken } from '../../api/session.ts'
 import { patchJson } from '../../api/json.ts'
+import { OfflineWrite } from '../../components/OfflineWrite.tsx'
+import { rememberInverterView, rememberStringView } from '../../lib/queryPersistence.ts'
+import { tokenSubject } from '../../lib/tokenSubject.ts'
 import { useCan } from '../auth/permissions.ts'
 import { apiErrorMessage, showApiError } from '../../lib/apiError.ts'
 import { formatInTimeZone } from '../../lib/time.ts'
@@ -39,6 +43,21 @@ export function StringDetailPage() {
   const tasksQuery = useMaintenanceTasks(plantId)
   const canToggle = useCan('toggle_monitored')
   const queryClient = useQueryClient()
+  useEffect(() => {
+    const subject = tokenSubject(getAccessToken())
+    if (subject === null || id === null) {
+      return
+    }
+    rememberStringView(subject, id)
+  }, [id])
+  useEffect(() => {
+    const subject = tokenSubject(getAccessToken())
+    const inverterId = stringQuery.data?.inverter_id
+    if (subject === null || inverterId === undefined || inverterId === '') {
+      return
+    }
+    rememberInverterView(subject, inverterId)
+  }, [stringQuery.data?.inverter_id])
   const toggle = useMutation({
     mutationFn: (monitored: boolean) =>
       patchJson<StringItem>(`/api/v1/strings/${id}`, { monitored }),
@@ -82,14 +101,16 @@ export function StringDetailPage() {
               : stringQuery.data.inverter_id}
           </Text>
           {canToggle ? (
-            <Switch
-              label="Monitored"
-              checked={stringQuery.data.monitored}
-              disabled={toggle.isPending}
-              onChange={(event) => {
-                toggle.mutate(event.currentTarget.checked)
-              }}
-            />
+            <OfflineWrite>
+              <Switch
+                label="Monitored"
+                checked={stringQuery.data.monitored}
+                disabled={toggle.isPending}
+                onChange={(event) => {
+                  toggle.mutate(event.currentTarget.checked)
+                }}
+              />
+            </OfflineWrite>
           ) : (
             <Text>Monitored: {stringQuery.data.monitored ? 'yes' : 'no'}</Text>
           )}

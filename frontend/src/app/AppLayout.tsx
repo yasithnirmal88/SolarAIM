@@ -8,6 +8,7 @@ import { ChangePasswordPage } from '../features/auth/ChangePasswordPage.tsx'
 import { hasPermission } from '../features/auth/permissions.ts'
 import { useCurrentUser } from '../features/auth/useCurrentUser.ts'
 import { InstallButton } from './InstallButton.tsx'
+import { OfflineBanner } from './OfflineBanner.tsx'
 import { isNavItemActive, navItems } from './navItems.ts'
 import { PlantSelector } from './PlantSelector.tsx'
 
@@ -83,6 +84,7 @@ export function AppLayout() {
         )}
       </AppShell.Navbar>
       <AppShell.Main>
+        <OfflineBanner />
         {mustChangePassword ? <ChangePasswordPage /> : <Outlet />}
       </AppShell.Main>
     </AppShell>

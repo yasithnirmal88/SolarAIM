@@ -3,6 +3,7 @@ import { notifications } from '@mantine/notifications'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { api } from '../../api/client.ts'
+import { OfflineWrite } from '../../components/OfflineWrite.tsx'
 import { apiErrorMessage } from '../../lib/apiError.ts'
 
 export function ChangePasswordPage() {
@@ -62,9 +63,11 @@ export function ChangePasswordPage() {
               setNewPassword(event.currentTarget.value)
             }}
           />
-          <Button type="submit" loading={submitting}>
-            Change password
-          </Button>
+          <OfflineWrite>
+            <Button type="submit" loading={submitting}>
+              Change password
+            </Button>
+          </OfflineWrite>
         </Stack>
       </form>
     </Stack>

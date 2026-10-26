@@ -53,8 +53,10 @@ export function HeatmapPage() {
     readings.set(item.string_id, item)
   }
 
-  const groups: HeatmapGroupModel[] = latest.isSuccess
-    ? inverters.flatMap((inverter, index) => {
+  const groups: HeatmapGroupModel[] =
+    latest.data === undefined
+      ? []
+      : inverters.flatMap((inverter, index) => {
         const strings = stringQueries[index]?.data
         if (strings === undefined) {
           return []
@@ -73,9 +75,8 @@ export function HeatmapPage() {
           },
         ]
       })
-    : []
 
-  const gridReady = !loading && latest.isSuccess && groups.length > 0
+  const gridReady = !loading && latest.data !== undefined && groups.length > 0
 
   return (
     <Stack gap="lg">

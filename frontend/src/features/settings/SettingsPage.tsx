@@ -4,6 +4,7 @@ import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/reac
 import { useState, type FormEvent } from 'react'
 import { postJson, putJson } from '../../api/json.ts'
 import type { components } from '../../api/schema.d.ts'
+import { OfflineWrite } from '../../components/OfflineWrite.tsx'
 import { apiErrorMessage, showApiError } from '../../lib/apiError.ts'
 import { canEditConfiguration } from '../auth/permissions.ts'
 import { useCurrentUser } from '../auth/useCurrentUser.ts'
@@ -103,9 +104,11 @@ function TestNotificationButton() {
   })
 
   return (
-    <Button type="button" mt="md" onClick={() => send.mutate()} loading={send.isPending}>
-      Send test notification
-    </Button>
+    <OfflineWrite>
+      <Button type="button" mt="md" onClick={() => send.mutate()} loading={send.isPending}>
+        Send test notification
+      </Button>
+    </OfflineWrite>
   )
 }
 
@@ -201,9 +204,11 @@ function SettingEditor({
             required
           />
         )}
-        <Button type="submit" loading={save.isPending}>
-          Save
-        </Button>
+        <OfflineWrite>
+          <Button type="submit" loading={save.isPending}>
+            Save
+          </Button>
+        </OfflineWrite>
       </Stack>
     </form>
   )

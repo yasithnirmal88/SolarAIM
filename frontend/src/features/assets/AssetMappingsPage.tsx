@@ -1,4 +1,5 @@
 import { Anchor, Button, Stack, Table, Text, Title } from '@mantine/core'
+import { OfflineWrite } from '../../components/OfflineWrite.tsx'
 import { Link } from 'react-router'
 import { apiErrorMessage } from '../../lib/apiError.ts'
 import { formatInTimeZone } from '../../lib/time.ts'
@@ -31,21 +32,23 @@ function ConfirmProposalButton({ proposal }: { readonly proposal: AssetMappingPr
   const label = `Confirm ${proposal.code}`
 
   return (
-    <Button
-      type="button"
-      aria-label={label}
-      loading={confirm.isPending}
-      onClick={() => {
-        confirm.mutate({
-          asset_type: proposal.asset_type,
-          asset_id: proposal.asset_id,
-          source_key: proposal.source_key,
-          source_asset_id: proposal.source_asset_id,
-        })
-      }}
-    >
-      Confirm
-    </Button>
+    <OfflineWrite>
+      <Button
+        type="button"
+        aria-label={label}
+        loading={confirm.isPending}
+        onClick={() => {
+          confirm.mutate({
+            asset_type: proposal.asset_type,
+            asset_id: proposal.asset_id,
+            source_key: proposal.source_key,
+            source_asset_id: proposal.source_asset_id,
+          })
+        }}
+      >
+        Confirm
+      </Button>
+    </OfflineWrite>
   )
 }
 
