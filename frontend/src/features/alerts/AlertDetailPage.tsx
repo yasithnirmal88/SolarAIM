@@ -8,9 +8,17 @@ import { apiErrorMessage } from '../../lib/apiError.ts'
 import { formatInTimeZone } from '../../lib/time.ts'
 import { useCan } from '../auth/permissions.ts'
 import { alertBadgeText, alertSeverityColor } from '../strings/heatmap.ts'
-import { useAcknowledgeAlert, useAlertDetail, useResolveAlert, useStringCodes } from './queries.ts'
+import {
+  useAcknowledgeAlert,
+  useAlertDetail,
+  useAlertNotifications,
+  useResolveAlert,
+  useStringCodes,
+  type NotificationHistory,
+} from './queries.ts'
 
 type EvaluationItem = components['schemas']['EvaluationResponse']
+type DeliveryItem = NotificationHistory['items'][number]
 
 export function AlertDetailPage() {
   const { alertId } = useParams()
@@ -18,6 +26,7 @@ export function AlertDetailPage() {
   const { plantId, plant } = useSelectedPlant()
   const timeZone = plant?.timezone ?? 'UTC'
   const alertQuery = useAlertDetail(id)
+  const deliveries = useAlertNotifications(id)
   const canAcknowledge = useCan('acknowledge_alerts')
   const canResolve = useCan('resolve_alerts')
   const acknowledge = useAcknowledgeAlert(id, plantId)
@@ -79,6 +88,14 @@ export function AlertDetailPage() {
             <Title order={2}>Evaluation timeline</Title>
             <TimelineTable items={alert.timeline ?? []} timeZone={timeZone} />
           </section>
+          <section aria-label="Delivery status">
+            <Title order={2}>Delivery status</Title>
+            {deliveries.error != null ? (
+              <Text c="red">{apiErrorMessage(deliveries.error, 'Could not load deliveries')}</Text>
+            ) : null}
+            {deliveries.isPending ? <Text>Loading deliveries</Text> : null}
+            {deliveries.data ? <DeliveryTable items={deliveries.data.items} /> : null}
+          </section>
           <section aria-label="Alert actions">
             <Stack gap="sm">
               {canAcknowledge && alert.status === 'open' ? (
@@ -111,6 +128,34 @@ export function AlertDetailPage() {
         </>
       )}
     </Stack>
+  )
+}
+
+function DeliveryTable({ items }: { readonly items: readonly DeliveryItem[] }) {
+  if (items.length === 0) {
+    return <Text>No deliveries</Text>
+  }
+  return (
+    <Table>
+      <Table.Thead>
+        <Table.Tr>
+          <Table.Th>Recipient</Table.Th>
+          <Table.Th>Status</Table.Th>
+          <Table.Th>Attempts</Table.Th>
+          <Table.Th>Last error</Table.Th>
+        </Table.Tr>
+      </Table.Thead>
+      <Table.Tbody>
+        {items.map((item) => (
+          <Table.Tr key={item.id}>
+            <Table.Td>{item.recipient}</Table.Td>
+            <Table.Td>{item.status}</Table.Td>
+            <Table.Td>{item.attempts}</Table.Td>
+            <Table.Td>{item.last_error ?? 'none'}</Table.Td>
+          </Table.Tr>
+        ))}
+      </Table.Tbody>
+    </Table>
   )
 }
 

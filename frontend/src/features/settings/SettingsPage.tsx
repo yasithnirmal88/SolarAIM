@@ -2,7 +2,7 @@ import { Button, Stack, Text, Textarea, TextInput, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import { putJson } from '../../api/json.ts'
+import { postJson, putJson } from '../../api/json.ts'
 import type { components } from '../../api/schema.d.ts'
 import { apiErrorMessage } from '../../lib/apiError.ts'
 import { canEditConfiguration } from '../auth/permissions.ts'
@@ -16,6 +16,7 @@ import {
 import { formatSettingValue, isJsonSetting, parseSettingValue } from './values.ts'
 
 type ConfigurationUpdate = components['schemas']['ConfigurationItem']
+type TestNotificationResponse = components['schemas']['TestNotificationResponse']
 
 function notifyFailure(error: unknown, fallback: string): void {
   notifications.show({ color: 'red', message: apiErrorMessage(error, fallback) })
@@ -73,7 +74,38 @@ function CategorySection({
           </Stack>
         )
       ) : null}
+      {editable && category === 'notifications' ? <TestNotificationButton /> : null}
     </section>
+  )
+}
+
+function TestNotificationButton() {
+  const send = useMutation({
+    mutationFn: () => postJson<TestNotificationResponse>('/api/v1/operations/test-notification'),
+    onSuccess: (body) => {
+      const failed = body.results.filter((result) => result.status === 'failed')
+      if (failed.length === 0) {
+        notifications.show({ color: 'green', message: 'Test notification sent' })
+        return
+      }
+      const detail = failed
+        .map((result) => result.error ?? result.recipient)
+        .filter((text) => text !== '')
+        .join('; ')
+      notifications.show({
+        color: 'red',
+        message: detail === '' ? 'Test notification failed' : detail,
+      })
+    },
+    onError: (error) => {
+      notifyFailure(error, 'Could not send the test notification')
+    },
+  })
+
+  return (
+    <Button type="button" mt="md" onClick={() => send.mutate()} loading={send.isPending}>
+      Send test notification
+    </Button>
   )
 }
 

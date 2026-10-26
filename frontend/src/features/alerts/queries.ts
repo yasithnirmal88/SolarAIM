@@ -8,6 +8,7 @@ import { beginAlertUpdate, restoreAlertCache, writeAlertResult, type AlertItem }
 
 export type { AlertItem }
 export type AlertDetail = components['schemas']['AlertDetailResponse']
+export type NotificationHistory = components['schemas']['NotificationHistoryResponse']
 export type FlagItem = components['schemas']['FlagResponse']
 export type FlagPage = components['schemas']['Page_FlagResponse_']
 export type AlertPage = components['schemas']['Page_AlertResponse_']
@@ -55,6 +56,15 @@ export function useAlertDetail(alertId: string | null) {
     enabled: alertId !== null,
     ...live,
     queryFn: () => getJson<AlertDetail>(`/api/v1/alerts/${alertId}`),
+  })
+}
+
+export function useAlertNotifications(alertId: string | null) {
+  return useQuery({
+    queryKey: ['alerts', alertId, 'notifications'],
+    enabled: alertId !== null,
+    ...live,
+    queryFn: () => getJson<NotificationHistory>(`/api/v1/alerts/${alertId}/notifications`),
   })
 }
 

@@ -132,6 +132,7 @@ const server = setupServer(
     return HttpResponse.json(alertPage)
   }),
   http.get(`${origin}/api/v1/alerts/:alertId`, () => HttpResponse.json({ ...openAlert, timeline: [evaluation] })),
+  http.get(`${origin}/api/v1/alerts/:alertId/notifications`, () => HttpResponse.json({ items: [] })),
   http.get(`${origin}/api/v1/strings/:stringId`, ({ params }) => {
     const id = String(params.stringId)
     return HttpResponse.json(stringBody(id, id === stringB ? 'PV02' : 'PV01'))
@@ -249,6 +250,36 @@ describe('flags and alerts', () => {
       'href',
       `/maintenance?alert_id=${alertId}`,
     )
+    expect(screen.getByText('No deliveries')).toBeInTheDocument()
+  })
+
+  it('shows delivery status for the alert', async () => {
+    server.use(
+      http.get(`${origin}/api/v1/alerts/:alertId/notifications`, () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: '88888888-8888-4888-8888-888888888881',
+              alert_id: alertId,
+              channel: 'email',
+              recipient: 'ops@example.com',
+              status: 'pending',
+              attempts: 1,
+              last_error: 'smtp host is not configured',
+              created_at: '2026-10-22T06:30:00Z',
+              updated_at: '2026-10-22T06:30:00Z',
+            },
+          ],
+        }),
+      ),
+    )
+    setSession('token', '2026-10-24T00:00:00Z')
+    renderAt(`/alerts/${alertId}`)
+
+    const row = await screen.findByRole('row', { name: /ops@example.com/ })
+    expect(within(row).getByRole('cell', { name: 'pending' })).toBeInTheDocument()
+    expect(within(row).getByRole('cell', { name: '1' })).toBeInTheDocument()
+    expect(within(row).getByRole('cell', { name: 'smtp host is not configured' })).toBeInTheDocument()
   })
 
   it('rolls acknowledge back when the API returns 409', async () => {
