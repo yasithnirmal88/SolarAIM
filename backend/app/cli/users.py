@@ -1,4 +1,4 @@
-"""Create an additional account. Accounts have no roles yet."""
+"""Create an additional account. The CLI assigns Administrator."""
 
 import os
 import sys
@@ -7,7 +7,9 @@ from app.cli.catalog import user_id
 from app.database.application import get_application_session_factory
 from app.models.application.user import User
 from app.repositories.base import RepositoryError
+from app.repositories.roles import RoleRepository
 from app.repositories.users import UserRepository
+from app.services.auth.roles import ROLE_ADMINISTRATOR, ensure_fixed_roles
 from app.services.auth.service import hash_password
 
 _USAGE = "usage: python -m app.cli create-user --username NAME [--email EMAIL]"
@@ -46,6 +48,8 @@ def run_create_user(argv: list[str] | None = None) -> int:
             active=True,
         )
         UserRepository(session).add(user)
+        ensure_fixed_roles(session)
+        RoleRepository(session).assign(user.id, ROLE_ADMINISTRATOR)
         created_id = user.id
         session.commit()
     except RepositoryError as exc:

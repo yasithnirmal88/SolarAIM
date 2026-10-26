@@ -3,7 +3,7 @@ import uuid
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_app_session, get_current_user, require_permission
+from app.api.deps import get_app_session, require_permission
 from app.models.application.assets import Inverter, Plant, SolarString
 from app.models.application.ingestion import IngestionCycle
 from app.models.application.user import User
@@ -88,7 +88,7 @@ def _string(solar_string: SolarString) -> StringResponse:
     description="Return every plant.",
 )
 def list_plants(
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_permission("view")),
     session: Session = Depends(get_app_session),
 ) -> list[PlantResponse]:
     return [_plant(plant) for plant in AssetService(session).list_plants()]
@@ -101,7 +101,7 @@ def list_plants(
 )
 def get_plant(
     plant_id: uuid.UUID,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_permission("view")),
     session: Session = Depends(get_app_session),
 ) -> PlantDetailResponse:
     return _plant_detail(AssetService(session).get_plant(plant_id))
@@ -114,7 +114,7 @@ def get_plant(
 )
 def list_inverters(
     plant_id: uuid.UUID,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_permission("view")),
     session: Session = Depends(get_app_session),
 ) -> list[InverterResponse]:
     return [
@@ -130,7 +130,7 @@ def list_inverters(
 )
 def get_inverter(
     inverter_id: uuid.UUID,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_permission("view")),
     session: Session = Depends(get_app_session),
 ) -> InverterResponse:
     return _inverter(AssetService(session).get_inverter(inverter_id))
@@ -143,7 +143,7 @@ def get_inverter(
 )
 def list_strings(
     inverter_id: uuid.UUID,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_permission("view")),
     session: Session = Depends(get_app_session),
 ) -> list[StringResponse]:
     return [
@@ -159,7 +159,7 @@ def list_strings(
 )
 def get_string(
     string_id: uuid.UUID,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_permission("view")),
     session: Session = Depends(get_app_session),
 ) -> StringResponse:
     return _string(AssetService(session).get_string(string_id))

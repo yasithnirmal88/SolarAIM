@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_app_session, get_current_user, require_permission
+from app.api.deps import get_app_session, require_permission
 from app.core.errors import ValidationError
 from app.models.application.maintenance import MaintenanceTask
 from app.models.application.user import User
@@ -45,7 +45,7 @@ def list_maintenance(
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
     status: Annotated[str | None, Query()] = None,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_permission("view")),
     session: Session = Depends(get_app_session),
 ) -> Page[MaintenanceTaskResponse]:
     page = MaintenanceService(session).list_for_plant(
@@ -103,7 +103,7 @@ def create_maintenance(
 )
 def get_maintenance(
     task_id: uuid.UUID,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_permission("view")),
     session: Session = Depends(get_app_session),
 ) -> MaintenanceTaskResponse:
     return _task(MaintenanceService(session).get(task_id))

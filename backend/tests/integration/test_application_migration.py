@@ -24,6 +24,8 @@ APPLICATION_TABLES = {
     "alerts",
     "maintenance_tasks",
     "users",
+    "roles",
+    "user_roles",
     "system_configuration",
     "audit_records",
     "asset_source_mappings",
@@ -186,6 +188,15 @@ def test_user_and_configuration_constraints(engine: Engine) -> None:
     assert {("username",), ("email",)} <= _unique_column_sets(engine, "users")
     assert ("category", "key") in _unique_column_sets(engine, "system_configuration")
     assert _foreign_keys(engine, "audit_records") == {("user_id", "users")}
+    assert ("name",) in _unique_column_sets(engine, "roles")
+    assert "ck_roles_name" in _check_names(engine, "roles")
+    assert _foreign_keys(engine, "user_roles") == {
+        ("user_id", "users"),
+        ("role_id", "roles"),
+    }
+    assert inspect(engine).get_pk_constraint("user_roles")["constrained_columns"] == [
+        "user_id"
+    ]
 
 
 def test_downgrade_to_base_and_back(

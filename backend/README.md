@@ -238,13 +238,13 @@ The 10:50 window stayed at or above the 0.60 ratio after the 0.5 scale, so that 
 
 ## Authentication
 
-One account signs in. There are no roles in this phase. The password hash is argon2-cffi `PasswordHasher()` with no arguments, the same hasher the seed command uses. The access token is HS256, lasts `JWT_EXPIRES_MINUTES` (default 720), and carries `sub`, `iat`, and `exp`. Send it as `Authorization: Bearer <access_token>`. [ADR-0009](../docs/adr/ADR-0009-jwt-and-password-hashing.md) records that choice.
+The password hash is argon2-cffi `PasswordHasher()` with no arguments, the same hasher the seed command uses. The access token is HS256, lasts `JWT_EXPIRES_MINUTES` (default 720), and carries `sub`, `iat`, `exp`, and `role`. Send it as `Authorization: Bearer <access_token>`. [ADR-0009](../docs/adr/ADR-0009-jwt-and-password-hashing.md) records the hashing choice and the Phase 10 role-claim consequence. There is no refresh token and no denylist, so a role change does not revoke a token already issued. That token keeps its old role until `exp`. The account signs in again to receive the new role.
 
-`POST /api/v1/auth/login` takes JSON `{"username", "password"}` and returns `access_token`, `token_type` (`bearer`), and `expires_at`. An unknown username and a wrong password are both 401. An inactive user whose password matches is 403. `GET /api/v1/auth/me` returns the account. `POST /api/v1/auth/logout` returns 204. The client discards the token. The server leaves it valid until `expires_at`.
+`POST /api/v1/auth/login` takes JSON `{"username", "password"}` and returns `access_token`, `token_type` (`bearer`), and `expires_at`. An unknown username and a wrong password are both 401. An inactive user whose password matches, and an account with no role, are 403. `GET /api/v1/auth/me` returns the account, the token role, its permissions, and `must_change_password`. `POST /api/v1/auth/logout` returns 204. The client discards the token. The server leaves it valid until `expires_at`.
 
-Every other `/api/v1` route requires a valid token. `GET /health/live` and `GET /health/ready` do not. Write routes declare a permission name (`acknowledge_alerts`, `resolve_alerts`, `manage_maintenance`, `toggle_monitored`, `edit_configuration`, `run_operations`). `require_permission` returns the current user and does not read a matrix. Phase 10 fills that check.
+Every other `/api/v1` route requires a valid token and a permission. `GET /health/live` and `GET /health/ready` do not. `require_permission` reads the matrix in `app/services/auth/permissions.py`. Reads use `view`. Asset-mapping reads use `run_operations`. Viewer has `view` only. Operator adds acknowledge, resolve, maintenance, and `toggle_monitored`. Administrator has every permission, including configuration, operations, and `manage_users`.
 
-Another account, still with no role:
+`python -m app.cli create-user` assigns Administrator:
 
 ```powershell
 $env:CREATE_USER_PASSWORD = "choose-a-password"
@@ -311,13 +311,13 @@ These rules are final. Telemetry rows store asset and cycle ids as UUIDs and do 
 
 ## Handoff to Phase 7
 
-The frontend calls this API only. The committed contract is `docs/openapi.json` (39 paths, written from `app.openapi()` on 2026-10-27 with `APP_ENV=development`). With the server running, the same document is at `http://127.0.0.1:8000/openapi.json`, Swagger UI at `/docs`, and ReDoc at `/redoc`. The narrative, the error envelope, and curl examples are in `docs/api.md`.
+The frontend calls this API only. The committed contract is `docs/openapi.json` (43 paths, written from `app.openapi()` on 2026-10-27 with `APP_ENV=development`). With the server running, the same document is at `http://127.0.0.1:8000/openapi.json`, Swagger UI at `/docs`, and ReDoc at `/redoc`. The narrative, the error envelope, and curl examples are in `docs/api.md`.
 
 Plant power is `GET /plants/{id}/plant-reading`. Flag items include the cycle window (`window_start` and `window_end` from `last_abnormal_cycle_id`).
 
 `CORS_ORIGINS` defaults to `http://localhost:5173,http://127.0.0.1:5173`. Credentials are off. The allowed request headers are `Authorization` and `Content-Type`. The token is that header, not a cookie.
 
-`require_permission(name)` returns the current user. It does not read a matrix, and the token has no `role` claim. Write routes already declare the Phase 10 names: `acknowledge_alerts`, `resolve_alerts`, `manage_maintenance`, `toggle_monitored`, `edit_configuration`, and `run_operations`. Read routes use `get_current_user` only. `POST /api/v1/auth/login` is the only `/api/v1` route with no token. Health stays at `GET /health/live` and `GET /health/ready`.
+Phase 10 replaced the permission stub. `require_permission` reads the matrix, and the token carries `role`. The paragraph above in Authentication is the current behaviour. `POST /api/v1/auth/login` is still the only `/api/v1` route with no token. Health stays at `GET /health/live` and `GET /health/ready`.
 
 `create_app` stores one `Settings` object on `app.state.settings`. On startup, `overlay_settings` copies stored allow-listed `system_configuration` values onto that object. A missing table or a down database leaves the environment defaults. `inverter_status_map` is not a `Settings` field, so the overlay skips it and `GET /configuration/ingestion` reads the JSON row. A PUT writes the row, audits `configuration.update`, and updates the in-memory field when the key is a `Settings` field. Reading routes use `app.state.settings`, so the next request on this process sees the PUT. When the scheduler is running and the key is `cycle_interval_minutes` or `baseline_rebuild_hour_local`, the route also rebuilds that job's trigger from the updated settings. With `SCHEDULER_ENABLED=false` (the default) there is no job to rebuild.
 

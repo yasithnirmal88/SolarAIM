@@ -1,3 +1,4 @@
+import { notifications } from '@mantine/notifications'
 import { clearSession, getAccessToken } from './session.ts'
 
 const DEFAULT_API_ORIGIN = 'http://127.0.0.1:8000'
@@ -106,6 +107,9 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
     if (response.status === 401) {
       clearSession()
       sendToLogin()
+    }
+    if (response.status === 403 && error.message !== 'password_change_required') {
+      notifications.show({ color: 'red', message: error.message })
     }
     throw error
   }

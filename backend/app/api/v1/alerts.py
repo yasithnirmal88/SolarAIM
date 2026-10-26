@@ -4,7 +4,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_app_session, get_current_user, require_permission
+from app.api.deps import get_app_session, require_permission
 from app.models.application.alert import Alert
 from app.models.application.anomaly import AnomalyEvaluation
 from app.models.application.user import User
@@ -74,7 +74,7 @@ def list_alerts(
     offset: Annotated[int, Query(ge=0)] = 0,
     status: Annotated[str | None, Query()] = None,
     severity: Annotated[str | None, Query()] = None,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_permission("view")),
     session: Session = Depends(get_app_session),
 ) -> Page[AlertResponse]:
     page = AlertService(session).list(
@@ -99,7 +99,7 @@ def list_alerts(
 )
 def get_alert(
     alert_id: uuid.UUID,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_permission("view")),
     session: Session = Depends(get_app_session),
 ) -> AlertDetailResponse:
     alert = AlertService(session).get(alert_id)
@@ -120,7 +120,7 @@ def get_alert(
 def list_alert_notifications(
     alert_id: uuid.UUID,
     request: Request,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_permission("view")),
     session: Session = Depends(get_app_session),
 ) -> NotificationHistoryResponse:
     rows = NotificationService(

@@ -31,7 +31,7 @@ def test_issue_and_decode_token_round_trip() -> None:
     )
     now = datetime.now(UTC)
 
-    token, expires_at = issue_token(user, now)
+    token, expires_at = issue_token(user, now, "Administrator")
 
     assert decode_token(token) == user.id
     assert expires_at == now + timedelta(minutes=720)
@@ -45,7 +45,7 @@ def test_decode_expired_token_raises() -> None:
         active=True,
     )
     token, _ = issue_token(
-        user, datetime.now(UTC) - timedelta(minutes=721)
+        user, datetime.now(UTC) - timedelta(minutes=721), "Administrator"
     )
 
     with pytest.raises(TokenError):

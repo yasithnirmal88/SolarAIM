@@ -1,5 +1,4 @@
 import { Button, Stack, Table, Text, TextInput, Title } from '@mantine/core'
-import { notifications } from '@mantine/notifications'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
@@ -7,7 +6,7 @@ import { useSelectedPlant } from '../../app/selectedPlant.ts'
 import { postJson } from '../../api/json.ts'
 import type { components } from '../../api/schema.d.ts'
 import { useCan } from '../auth/permissions.ts'
-import { apiErrorMessage } from '../../lib/apiError.ts'
+import { apiErrorMessage, showApiError } from '../../lib/apiError.ts'
 import { formatInTimeZone, plantLocalToOffsetIso } from '../../lib/time.ts'
 import {
   plantQueryPrefix,
@@ -22,7 +21,7 @@ type RunCycleRequest = components['schemas']['RunCycleRequest']
 type RebuildBaselinesRequest = components['schemas']['RebuildBaselinesRequest']
 
 function notifyFailure(error: unknown, fallback: string): void {
-  notifications.show({ color: 'red', message: apiErrorMessage(error, fallback) })
+  showApiError(error, fallback)
 }
 
 function statusColor(status: string): string | undefined {

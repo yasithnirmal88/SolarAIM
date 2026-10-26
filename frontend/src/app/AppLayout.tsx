@@ -4,6 +4,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { api } from '../api/client.ts'
 import { clearSession } from '../api/session.ts'
+import { ChangePasswordPage } from '../features/auth/ChangePasswordPage.tsx'
+import { hasPermission } from '../features/auth/permissions.ts'
 import { useCurrentUser } from '../features/auth/useCurrentUser.ts'
 import { InstallButton } from './InstallButton.tsx'
 import { isNavItemActive, navItems } from './navItems.ts'
@@ -16,6 +18,10 @@ export function AppLayout() {
   const queryClient = useQueryClient()
   const currentUser = useCurrentUser()
   const username = currentUser.data?.username
+  const mustChangePassword = currentUser.data?.must_change_password === true
+  const visibleNav = navItems.filter(
+    (item) => item.permission === undefined || hasPermission(currentUser.data, item.permission),
+  )
 
   async function handleLogout(): Promise<void> {
     try {
@@ -57,23 +63,27 @@ export function AppLayout() {
         </Group>
       </AppShell.Header>
       <AppShell.Navbar p="sm">
-        {navItems.map((item) => (
-          <NavLink
-            key={item.to}
-            component={Link}
-            to={item.to}
-            label={item.label}
-            active={isNavItemActive(pathname, item)}
-            onClick={() => {
-              if (opened) {
-                toggle()
-              }
-            }}
-          />
-        ))}
+        {mustChangePassword ? (
+          <Text size="sm">Change your password to continue.</Text>
+        ) : (
+          visibleNav.map((item) => (
+            <NavLink
+              key={item.to}
+              component={Link}
+              to={item.to}
+              label={item.label}
+              active={isNavItemActive(pathname, item)}
+              onClick={() => {
+                if (opened) {
+                  toggle()
+                }
+              }}
+            />
+          ))
+        )}
       </AppShell.Navbar>
       <AppShell.Main>
-        <Outlet />
+        {mustChangePassword ? <ChangePasswordPage /> : <Outlet />}
       </AppShell.Main>
     </AppShell>
   )

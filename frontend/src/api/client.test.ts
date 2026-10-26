@@ -1,3 +1,4 @@
+import { notifications } from '@mantine/notifications'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, ApiError, setUnauthorizedHandler } from './client.ts'
 import { clearSession, getAccessToken, setSession } from './session.ts'
@@ -96,6 +97,37 @@ describe('api client', () => {
     })
     expect(getAccessToken()).toBe('abc')
     expect(unauthorizedCalls).toBe(0)
+  })
+
+  it('shows a toast on 403 and keeps the session', async () => {
+    setSession('abc', '2026-10-23T00:00:00Z')
+    const show = vi.spyOn(notifications, 'show').mockImplementation(() => 'toast')
+    fetchMock.mockResolvedValue(
+      jsonResponse(403, { error: { code: 'forbidden', message: 'forbidden' } }),
+    )
+
+    const error: unknown = await api.get('/api/v1/users').catch((caught: unknown) => caught)
+
+    expect(error).toMatchObject({ status: 403, message: 'forbidden' })
+    expect(getAccessToken()).toBe('abc')
+    expect(unauthorizedCalls).toBe(0)
+    expect(show).toHaveBeenCalledWith({ color: 'red', message: 'forbidden' })
+    show.mockRestore()
+  })
+
+  it('does not toast when a password change is required', async () => {
+    setSession('abc', '2026-10-23T00:00:00Z')
+    const show = vi.spyOn(notifications, 'show').mockImplementation(() => 'toast')
+    fetchMock.mockResolvedValue(
+      jsonResponse(403, { error: { code: 'forbidden', message: 'password_change_required' } }),
+    )
+
+    const error: unknown = await api.get('/api/v1/plants').catch((caught: unknown) => caught)
+
+    expect(error).toMatchObject({ status: 403, message: 'password_change_required' })
+    expect(getAccessToken()).toBe('abc')
+    expect(show).not.toHaveBeenCalled()
+    show.mockRestore()
   })
 
   it('returns null for a 204 response', async () => {

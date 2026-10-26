@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import AwareDatetime
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_app_session, get_current_user, get_telemetry_session
+from app.api.deps import get_app_session, get_telemetry_session, require_permission
 from app.models.application.user import User
 from app.schemas.common import Page
 from app.schemas.readings import (
@@ -95,7 +95,7 @@ def list_string_readings(
     string_id: uuid.UUID,
     bounds: Annotated[TimeRangeQuery, Depends(_time_range)],
     request: Request,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_permission("view")),
     application: Session = Depends(get_app_session),
     telemetry: Session = Depends(get_telemetry_session),
 ) -> Page[StringReadingPoint]:
@@ -114,7 +114,7 @@ def list_environment(
     plant_id: uuid.UUID,
     bounds: Annotated[TimeRangeQuery, Depends(_time_range)],
     request: Request,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_permission("view")),
     application: Session = Depends(get_app_session),
     telemetry: Session = Depends(get_telemetry_session),
 ) -> Page[EnvironmentReadingPoint]:
@@ -132,7 +132,7 @@ def list_environment(
 def latest_readings(
     plant_id: uuid.UUID,
     request: Request,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_permission("view")),
     application: Session = Depends(get_app_session),
     telemetry: Session = Depends(get_telemetry_session),
 ) -> Page[LatestStringReading]:
@@ -151,7 +151,7 @@ def latest_readings(
 def get_plant_reading(
     plant_id: uuid.UUID,
     request: Request,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_permission("view")),
     application: Session = Depends(get_app_session),
     telemetry: Session = Depends(get_telemetry_session),
 ) -> PlantReadingResponse:

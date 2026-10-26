@@ -13,6 +13,7 @@ from app.models.application.configuration import SystemConfiguration
 from app.models.application.ingestion import IngestionCycle
 from app.models.application.maintenance import MaintenanceTask
 from app.models.application.notification import NotificationHistory
+from app.models.application.role import Role, UserRole
 from app.models.application.user import User
 
 __all__ = [
@@ -28,7 +29,9 @@ __all__ = [
     "NotificationHistory",
     "Panel",
     "Plant",
+    "Role",
     "SolarString",
     "SystemConfiguration",
     "User",
+    "UserRole",
 ]

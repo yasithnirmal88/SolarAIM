@@ -40,7 +40,19 @@
     "id": "00000000-0000-4000-8000-000000000001",
     "username": "master",
     "email": null,
-    "active": true
+    "active": true,
+    "role": "Administrator",
+    "permissions": [
+      "view",
+      "acknowledge_alerts",
+      "resolve_alerts",
+      "manage_maintenance",
+      "toggle_monitored",
+      "edit_configuration",
+      "run_operations",
+      "manage_users"
+    ],
+    "must_change_password": false
   },
   "runResult": {
     "cycle_id": "33333333-3333-4333-8333-333333333339",

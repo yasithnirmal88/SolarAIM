@@ -29,6 +29,7 @@ export function AlertDetailPage() {
   const deliveries = useAlertNotifications(id)
   const canAcknowledge = useCan('acknowledge_alerts')
   const canResolve = useCan('resolve_alerts')
+  const canManageMaintenance = useCan('manage_maintenance')
   const acknowledge = useAcknowledgeAlert(id, plantId)
   const resolve = useResolveAlert(id, plantId)
   const [note, setNote] = useState('')
@@ -120,9 +121,11 @@ export function AlertDetailPage() {
                   </Stack>
                 </form>
               ) : null}
-              <Button component={Link} to={`/maintenance?alert_id=${alert.id}`} variant="default">
-                Create maintenance task
-              </Button>
+              {canManageMaintenance ? (
+                <Button component={Link} to={`/maintenance?alert_id=${alert.id}`} variant="default">
+                  Create maintenance task
+                </Button>
+              ) : null}
             </Stack>
           </section>
         </>

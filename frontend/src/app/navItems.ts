@@ -1,7 +1,10 @@
+import type { Permission } from '../features/auth/permissions.ts'
+
 export interface NavItem {
   readonly to: string
   readonly label: string
   readonly end?: boolean
+  readonly permission?: Permission
 }
 
 export const navItems: readonly NavItem[] = [
@@ -12,7 +15,8 @@ export const navItems: readonly NavItem[] = [
   { to: '/maintenance', label: 'Maintenance' },
   { to: '/settings', label: 'Settings' },
   { to: '/ingestion', label: 'Ingestion' },
-  { to: '/asset-mappings', label: 'Asset mappings' },
+  { to: '/asset-mappings', label: 'Asset mappings', permission: 'run_operations' },
+  { to: '/users', label: 'Users', permission: 'manage_users' },
 ]
 
 export function isNavItemActive(pathname: string, item: NavItem): boolean {

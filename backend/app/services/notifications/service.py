@@ -19,6 +19,7 @@ from app.repositories.alerts import AlertRepository
 from app.repositories.assets import AssetRepository
 from app.repositories.configuration import ConfigurationRepository
 from app.repositories.notifications import NotificationHistoryRepository
+from app.repositories.users import UserRepository
 from app.services.notifications.channel import (
     DeliveryResult,
     EmailChannel,
@@ -67,6 +68,7 @@ class NotificationService:
         self._alerts = AlertRepository(session)
         self._assets = AssetRepository(session)
         self._configuration = ConfigurationRepository(session)
+        self._users = UserRepository(session)
 
     def on_confirmed(self, event: ConfirmedAlertEvent) -> None:
         """One pending row per recipient, then one delivery attempt.
@@ -213,7 +215,18 @@ class NotificationService:
         )
 
     def _recipients(self) -> list[str]:
-        return self._stored(RECIPIENTS)
+        """Configured addresses plus active users who opted in and have an email."""
+        configured = self._stored(RECIPIENTS)
+        if not isinstance(configured, list):
+            configured = []
+        addresses: list[str] = []
+        seen: set[str] = set()
+        for item in [*configured, *self._users.alert_recipient_emails()]:
+            if not isinstance(item, str) or item in seen:
+                continue
+            seen.add(item)
+            addresses.append(item)
+        return addresses
 
     def _min_severity(self) -> str:
         value = self._stored(MIN_SEVERITY)

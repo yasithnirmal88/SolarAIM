@@ -18,6 +18,7 @@ from app.models.application.ingestion import IngestionCycle
 from app.models.application.user import User
 from app.repositories.users import UserRepository
 from app.services.auth.service import hash_password
+from tests.accounts import assign_role
 from tests.conftest import AssetFactory
 
 _PLANTS = "/api/v1/plants"
@@ -56,7 +57,7 @@ def client() -> Iterator[TestClient]:
 @pytest.fixture
 def headers(application_session: Session, client: TestClient) -> dict[str, str]:
     password = os.environ["SEED_MASTER_PASSWORD"]
-    UserRepository(application_session).add(
+    user = UserRepository(application_session).add(
         User(
             id=user_id(MASTER_USERNAME),
             username=MASTER_USERNAME,
@@ -65,6 +66,7 @@ def headers(application_session: Session, client: TestClient) -> dict[str, str]:
             active=True,
         )
     )
+    assign_role(application_session, user.id)
     application_session.commit()
     response = client.post(
         "/api/v1/auth/login",

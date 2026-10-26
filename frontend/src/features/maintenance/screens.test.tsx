@@ -11,6 +11,7 @@ import { clearSession, setSession } from '../../api/session.ts'
 import { PlantProvider } from '../../app/PlantProvider.tsx'
 import { clearStoredPlantId } from '../../app/plantStorage.ts'
 import { theme } from '../../app/theme.ts'
+import { signedInAccount } from '../auth/fixtures.ts'
 import { MaintenancePage } from './MaintenancePage.tsx'
 
 const origin = 'http://127.0.0.1:8000'
@@ -30,12 +31,7 @@ const plants = [
   },
 ]
 
-const user = {
-  id: '00000000-0000-4000-8000-000000000001',
-  username: 'master',
-  email: null,
-  active: true,
-}
+const user = signedInAccount('Administrator', 'master')
 
 const openTask = {
   id: taskId,

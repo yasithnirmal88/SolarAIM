@@ -8,7 +8,7 @@ The process serves a versioned JSON API under `/api/v1`. Interactive documents a
 | `http://127.0.0.1:8000/redoc` | ReDoc |
 | `http://127.0.0.1:8000/openapi.json` | The live OpenAPI document |
 
-The committed copy of that document is [`docs/openapi.json`](openapi.json), written from `app.openapi()` on 2026-10-27 with `APP_ENV=development`. It has 39 paths. The `info` block is the FastAPI default (`title` `FastAPI`, `version` `0.1.0`). Tags match the route modules: auth, assets, readings, cycles, baselines, alerts, maintenance, configuration, operations, and health.
+The committed copy of that document is [`docs/openapi.json`](openapi.json), written from `app.openapi()` on 2026-10-27 with `APP_ENV=development`. It has 43 paths. The `info` block is the FastAPI default (`title` `FastAPI`, `version` `0.1.0`). Tags match the route modules: auth, assets, readings, cycles, baselines, alerts, maintenance, configuration, operations, users, and health.
 
 Start the server from `backend/` with `uv run uvicorn app.main:app --reload`. The default listen address is `http://127.0.0.1:8000`.
 
@@ -28,7 +28,7 @@ Success is 200. On 2026-10-21 a login against the test database returned:
 {"access_token":"<redacted>","token_type":"bearer","expires_at":"2026-10-21T07:16:12.322981Z"}
 ```
 
-`expires_at` is timezone-aware UTC. The default lifetime is `JWT_EXPIRES_MINUTES` (720, twelve hours). The token is HS256. The claims are `sub` (user id), `iat`, and `exp`. There is no `role` claim and no refresh token.
+`expires_at` is timezone-aware UTC. The default lifetime is `JWT_EXPIRES_MINUTES` (720, twelve hours). The token is HS256. The claims are `sub` (user id), `iat`, `exp`, and `role` (`Administrator`, `Operator`, or `Viewer`). There is no refresh token and no denylist.
 
 Send the token on later calls:
 
@@ -36,9 +36,13 @@ Send the token on later calls:
 Authorization: Bearer <access_token>
 ```
 
-`GET /api/v1/auth/me` returns the account. `POST /api/v1/auth/logout` requires the token and returns 204 with no body. The server leaves the token valid until `expires_at`. The client discards it.
+`GET /api/v1/auth/me` returns the account, the role stored in this token, that role's permissions, and `must_change_password`. `POST /api/v1/auth/logout` requires the token and returns 204 with no body. The server leaves the token valid until `expires_at`. The client discards it.
 
-An unknown username and a wrong password are both 401 `unauthenticated`. An inactive user whose password matches is 403 `forbidden`. A missing, expired, or malformed token on any other `/api/v1` route is 401 `unauthenticated`.
+A role change does not revoke a token already issued. That token keeps the role it was signed with until `exp`. `GET /api/v1/auth/me` reports that token role. The account must sign in again to receive the new role.
+
+`POST /api/v1/auth/change-password` replaces the signed-in account's password and clears `must_change_password`. The body is `current_password` and `new_password`. A wrong current password is 400 `validation_error`, so the client does not treat it as an expired token. While `must_change_password` is set, every other permission-checked route returns 403 with message `password_change_required`. `GET /api/v1/auth/me` and `POST /api/v1/auth/logout` stay available.
+
+An unknown username and a wrong password are both 401 `unauthenticated`. An inactive user whose password matches, and an account with no role, are 403 `forbidden`. A missing, expired, or malformed token on any other `/api/v1` route is 401 `unauthenticated`. A token with no `role` claim still identifies the account, and every permission check then returns 403 `forbidden`. The login route does not issue a token without a role.
 
 `GET /health/live` and `GET /health/ready` stay outside `/api/v1` and do not use the token. Their bodies are unchanged.
 
@@ -56,7 +60,7 @@ Every 4xx and 5xx body from the API is:
 |---|---|---|
 | Domain `ValidationError`, or a body/query the schema rejects | 400 | `validation_error` |
 | Missing, bad, or expired token | 401 | `unauthenticated` |
-| Inactive user, and later permission denials | 403 | `forbidden` |
+| Inactive user, missing role, or a permission the token's role lacks | 403 | `forbidden` |
 | `NotFoundError`, unknown route | 404 | `not_found` |
 | `InvalidTransitionError` | 409 | `invalid_transition` |
 | Unhandled exception | 500 | `internal` |
@@ -145,52 +149,66 @@ The full exchange, with response headers, is in [`docs/evidence/phase-06/curl.tx
 
 `GET /api/v1/configuration/notifications` returns `recipients`, `min_severity`, and `notify_recovery`. Updates use `PUT /api/v1/configuration/notifications/{key}`. `recipients` is a list of email addresses. `min_severity` is `low`, `medium`, or `high`. `notify_recovery` is a boolean. It is stored and is not used: recovery mail is not sent. SMTP host, port, user, password, and from address are environment settings, not configuration keys.
 
-`POST /api/v1/operations/test-notification` sends one test message to each configured recipient. It takes no body and does not write `notification_history`. No recipients is 400 `validation_error`. Each result is `sent` or `failed`. An unconfigured SMTP host returns 200 with `failed` and the error `smtp host is not configured`.
+`POST /api/v1/operations/test-notification` sends one test message to each recipient. It takes no body and does not write `notification_history`. No recipients is 400 `validation_error`. Each result is `sent` or `failed`. An unconfigured SMTP host returns 200 with `failed` and the error `smtp host is not configured`.
+
+Recipients are the union of `notifications.recipients` and active users who have `receive_alert_emails` set and a non-null email. Configured addresses come first. A repeated address is sent once. `min_severity` stays a global configuration value. An administrator sets the opt-in when creating or updating a user.
+
+## Users
+
+`GET /api/v1/users`, `POST /api/v1/users`, `PATCH /api/v1/users/{user_id}`, and `POST /api/v1/users/{user_id}/reset-password` require `manage_users`. A user has exactly one role. Create and reset set `must_change_password`. The new password is not written to the audit row. Role, active, and alert-email changes are audited as `user.update` with the previous and next values of the fields that changed. Create is `user.create`. Reset is `user.reset_password`. A self-service password change is `auth.password_changed`.
+
+`python -m app.cli create-user` assigns Administrator. Operator and Viewer accounts are created through this API.
 
 ## Routes
 
-Write routes name a permission. The name is not checked yet. Any active user with a valid token passes.
+Every route except login and the two health checks declares a permission. The token's `role` claim is what the check uses. Reads use `view`, except asset-mapping reads, which use `run_operations`. `GET /api/v1/operations/source-health` uses `view`.
 
-| Method | Path | Permission name |
+| Method | Path | Permission |
 |---|---|---|
 | `POST` | `/api/v1/auth/login` | none |
-| `GET` | `/api/v1/auth/me` | authenticated |
-| `POST` | `/api/v1/auth/logout` | authenticated |
-| `GET` | `/api/v1/plants` | authenticated |
-| `GET` | `/api/v1/plants/{plant_id}` | authenticated |
-| `GET` | `/api/v1/plants/{plant_id}/inverters` | authenticated |
-| `GET` | `/api/v1/inverters/{inverter_id}` | authenticated |
-| `GET` | `/api/v1/inverters/{inverter_id}/strings` | authenticated |
-| `GET` | `/api/v1/strings/{string_id}` | authenticated |
+| `GET` | `/api/v1/auth/me` | `view` |
+| `POST` | `/api/v1/auth/logout` | `view` |
+| `POST` | `/api/v1/auth/change-password` | `view` |
+| `GET` | `/api/v1/plants` | `view` |
+| `GET` | `/api/v1/plants/{plant_id}` | `view` |
+| `GET` | `/api/v1/plants/{plant_id}/inverters` | `view` |
+| `GET` | `/api/v1/inverters/{inverter_id}` | `view` |
+| `GET` | `/api/v1/inverters/{inverter_id}/strings` | `view` |
+| `GET` | `/api/v1/strings/{string_id}` | `view` |
 | `PATCH` | `/api/v1/strings/{string_id}` | `toggle_monitored` |
-| `GET` | `/api/v1/strings/{string_id}/readings` | authenticated |
-| `GET` | `/api/v1/plants/{plant_id}/environment` | authenticated |
-| `GET` | `/api/v1/plants/{plant_id}/latest` | authenticated |
-| `GET` | `/api/v1/plants/{plant_id}/plant-reading` | authenticated |
-| `GET` | `/api/v1/plants/{plant_id}/cycles` | authenticated |
-| `GET` | `/api/v1/cycles/{cycle_id}` | authenticated |
-| `GET` | `/api/v1/plants/{plant_id}/flags` | authenticated |
-| `GET` | `/api/v1/strings/{string_id}/evaluations` | authenticated |
-| `GET` | `/api/v1/cycles/{cycle_id}/evaluations` | authenticated |
-| `GET` | `/api/v1/strings/{string_id}/baselines` | authenticated |
-| `GET` | `/api/v1/plants/{plant_id}/alerts` | authenticated |
-| `GET` | `/api/v1/alerts/{alert_id}` | authenticated |
-| `GET` | `/api/v1/alerts/{alert_id}/notifications` | authenticated |
+| `GET` | `/api/v1/strings/{string_id}/readings` | `view` |
+| `GET` | `/api/v1/plants/{plant_id}/environment` | `view` |
+| `GET` | `/api/v1/plants/{plant_id}/latest` | `view` |
+| `GET` | `/api/v1/plants/{plant_id}/plant-reading` | `view` |
+| `GET` | `/api/v1/plants/{plant_id}/cycles` | `view` |
+| `GET` | `/api/v1/cycles/{cycle_id}` | `view` |
+| `GET` | `/api/v1/plants/{plant_id}/flags` | `view` |
+| `GET` | `/api/v1/strings/{string_id}/evaluations` | `view` |
+| `GET` | `/api/v1/cycles/{cycle_id}/evaluations` | `view` |
+| `GET` | `/api/v1/strings/{string_id}/baselines` | `view` |
+| `GET` | `/api/v1/plants/{plant_id}/alerts` | `view` |
+| `GET` | `/api/v1/alerts/{alert_id}` | `view` |
+| `GET` | `/api/v1/alerts/{alert_id}/notifications` | `view` |
 | `POST` | `/api/v1/alerts/{alert_id}/acknowledge` | `acknowledge_alerts` |
 | `POST` | `/api/v1/alerts/{alert_id}/resolve` | `resolve_alerts` |
-| `GET` | `/api/v1/plants/{plant_id}/maintenance` | authenticated |
+| `GET` | `/api/v1/plants/{plant_id}/maintenance` | `view` |
 | `POST` | `/api/v1/maintenance` | `manage_maintenance` |
-| `GET` | `/api/v1/maintenance/{task_id}` | authenticated |
+| `GET` | `/api/v1/maintenance/{task_id}` | `view` |
 | `POST` | `/api/v1/maintenance/{task_id}/start` | `manage_maintenance` |
 | `POST` | `/api/v1/maintenance/{task_id}/complete` | `manage_maintenance` |
-| `GET` | `/api/v1/configuration/{category}` | authenticated |
+| `GET` | `/api/v1/configuration/{category}` | `view` |
 | `PUT` | `/api/v1/configuration/{category}/{key}` | `edit_configuration` |
 | `POST` | `/api/v1/operations/run-cycle` | `run_operations` |
 | `POST` | `/api/v1/operations/rebuild-baselines` | `run_operations` |
 | `POST` | `/api/v1/operations/sync-assets` | `run_operations` |
-| `GET` | `/api/v1/operations/source-health` | `run_operations` |
+| `GET` | `/api/v1/operations/source-health` | `view` |
 | `GET` | `/api/v1/operations/asset-mappings` | `run_operations` |
 | `POST` | `/api/v1/operations/asset-mappings` | `run_operations` |
 | `POST` | `/api/v1/operations/test-notification` | `run_operations` |
+| `GET` | `/api/v1/users` | `manage_users` |
+| `POST` | `/api/v1/users` | `manage_users` |
+| `PATCH` | `/api/v1/users/{user_id}` | `manage_users` |
+| `POST` | `/api/v1/users/{user_id}/reset-password` | `manage_users` |
 
-`GET /health/live` and `GET /health/ready` are on the same server and are not under `/api/v1`.
+`GET /health/live` and `GET /health/ready` are on the same server and are not under `/api/v1`. They do not declare a permission. `POST /api/v1/operations/demo-scenario` is registered only when `APP_ENV=test` and declares `run_operations`. It is not in `docs/openapi.json`.
+

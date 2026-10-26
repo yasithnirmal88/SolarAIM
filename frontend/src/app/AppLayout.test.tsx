@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearSession, setSession } from '../api/session.ts'
+import { signedInAccount } from '../features/auth/fixtures.ts'
 import { clearStoredPlantId } from './plantStorage.ts'
 import { AppProviders } from './providers.tsx'
 import { AppRouter } from './router.tsx'
@@ -14,14 +15,10 @@ const navLabels = [
   'Settings',
   'Ingestion',
   'Asset mappings',
+  'Users',
 ] as const
 
-const currentUser = {
-  id: '00000000-0000-0000-0000-000000000001',
-  username: 'master',
-  email: null,
-  active: true,
-}
+const currentUser = signedInAccount('Administrator', 'master')
 
 function requestUrl(input: RequestInfo | URL): string {
   if (typeof input === 'string') {
@@ -74,7 +71,7 @@ describe('app shell', () => {
     renderApp()
 
     for (const label of navLabels) {
-      expect(screen.getByRole('link', { name: label })).toBeInTheDocument()
+      expect(await screen.findByRole('link', { name: label })).toBeInTheDocument()
     }
     expect(await screen.findByRole('button', { name: 'Log out' })).toBeInTheDocument()
     expect(await screen.findByText('master')).toBeInTheDocument()

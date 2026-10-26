@@ -36,6 +36,39 @@ class UserRepository(Repository):
         self._session.flush()
         return user
 
+    def set_must_change_password(
+        self, user_id: uuid.UUID, required: bool
+    ) -> User:
+        user = self._require(user_id)
+        user.must_change_password = required
+        self._session.flush()
+        return user
+
+    def set_receive_alert_emails(
+        self, user_id: uuid.UUID, enabled: bool
+    ) -> User:
+        user = self._require(user_id)
+        user.receive_alert_emails = enabled
+        self._session.flush()
+        return user
+
+    def alert_recipient_emails(self) -> list[str]:
+        """Active opted-in users who have an email address."""
+        statement = (
+            select(User.email)
+            .where(
+                User.active.is_(True),
+                User.receive_alert_emails.is_(True),
+                User.email.is_not(None),
+            )
+            .order_by(User.email)
+        )
+        emails: list[str] = []
+        for email in self._session.scalars(statement):
+            if email is not None and email not in emails:
+                emails.append(email)
+        return emails
+
     def _require(self, user_id: uuid.UUID) -> User:
         user = self.get(user_id)
         if user is None:
