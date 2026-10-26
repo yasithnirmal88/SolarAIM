@@ -7,7 +7,7 @@ The reference is the Northbound API of SmartPVMS, the management system FusionSo
 
 Section 3 defines two access modes. OAuth Connect is for a third-party enterprise platform, is described as trial use in Europe only, and needs an owner to authorize the app in a browser. Installer-built platforms use an API account, and Basic APIs are available in that mode. SolarAIM is the installer-built monitor for one plant. This phase does not control plant equipment, so the control APIs are unused. The adapter therefore uses the API account.
 
-DTO shapes stay `SourceAsset`, `StringReadingDTO`, `InverterReadingDTO`, `EnvironmentReadingDTO`, `PlantReadingDTO`, and `SourceBatch` in `backend/app/sources/dto.py`. `source_key` for this adapter is `northbound`. Readings are timezone-aware UTC. The sample plant timezone remains `Asia/Colombo` on the plant row. Shadow mode is the `ALERTS_ENABLED` switch, recorded below. Baseline comparison is closed in Task 7.
+DTO shapes stay `SourceAsset`, `StringReadingDTO`, `InverterReadingDTO`, `EnvironmentReadingDTO`, `PlantReadingDTO`, and `SourceBatch` in `backend/app/sources/dto.py`. `source_key` for this adapter is `northbound`. Readings are timezone-aware UTC. The sample plant timezone remains `Asia/Colombo` on the plant row. Shadow mode is the `ALERTS_ENABLED` switch, recorded below. The string-level baseline comparison is recorded below.
 
 ## Decision
 ### Access mode and token
@@ -382,8 +382,19 @@ Task 4 enforces these limits in-process in `backend/app/sources/northbound/limit
 ### Shadow mode
 The switch is `ALERTS_ENABLED` on `Settings` (`backend/app/core/config.py`). The default is `true`, so a second consecutive abnormal cycle still publishes `ConfirmedAlertEvent` as in Phase 5. Setting it to `false` is the shadow switch. Analysis still persists evaluations and confirmation states. It does not publish `ConfirmedAlertEvent`, so no alert row is inserted. Flags stay confirmation state. Missing, stale, or invalid readings still never confirm. There is no automatic end. No job turns alerts back on. The runbook waits a provisional 24 hours, then the operator sets `ALERTS_ENABLED` back to `true`. That 24 hours is a procedure, not a timer. The two-cycle confirmation rule and the ADR-0006 thresholds are unchanged.
 
-### Left open on purpose
-Baseline comparison is closed in Task 7.
+### Baseline comparison
+`backfill` and `rebuild-baselines` stay the existing commands. `--from` and `--to` express the history range. One Historical Device Data call cannot cover more than three days (`failCode` 30032). `fetch_history` already yields day-sized batches inside that limit, so this phase adds no backfill command.
+
+The evidence for this section is the fixture run in `backend/tests/integration/test_northbound_backfill.py`. It calls `backfill --from 2026-09-27T18:30:00+00:00 --to 2026-09-28T18:30:00+00:00` through `NorthboundClient` and the recorded responses in `backend/tests/fixtures/northbound/`. Those fixtures are documentation examples, not a live capture. The fixture source time is `2026-09-28T08:30:00+00:00`, and the command caps the end there, so the stored window is `2026-09-27T18:30:00+00:00` to `2026-09-28T08:30:00+00:00`. The string reading is stored on the mapped UUID with `source_key="northbound"`. That string's mock `source_key` and `source_asset_id` are unchanged. A second backfill skips the succeeded window and does not insert another cycle or another reading.
+
+`rebuild-baselines` on that same load printed:
+
+```text
+code=vallibel-dolahena-plant-1 version=none window=2026-07-30T07:35:00+00:00..2026-09-28T07:35:00+00:00 samples_used=0 cells_written=0 coverage=0/1 insufficient=mdb1-inverter-01-pv01
+```
+
+String-level coverage from that run is `0/1`: `samples_used=0`, `cells_written=0`, and the one monitored string is listed as insufficient. The live comparison with a mock-derived baseline is still pending. There was no live capture.
+
 ## Alternatives considered
 - OAuth Connect as the adapter login. Rejected for this system. Section 3 assigns it to third-party enterprise platforms, limits that mode to a European trial, and requires an owner browser authorization. Installer platforms use an API account, and Basic APIs are enough for ingestion. Control APIs stay unused.
 - Enforcing the section 6.2 per-minute numbers. Rejected. The reference labels that table the old policy. Section 4.2 is the API-account policy.
@@ -402,8 +413,9 @@ Baseline comparison is closed in Task 7.
 - A plant with more than one EMI fails that plant's environment mapping with `SourceContractError`.
 - String inputs that are null during asset fetch are omitted until a later fetch sees a value.
 - `ALERTS_ENABLED` defaults to `true`. `false` suppresses `ConfirmedAlertEvent` only. Evaluations and confirmation states are still stored. There is no timer. The runbook's observation period is a provisional 24 hours, after which the operator sets the switch back to `true`.
-- Baseline comparison is closed in Task 7.
+- String-level baseline coverage from the fixture backfill is `0/1` (`samples_used=0`, `cells_written=0`). The live comparison with a mock-derived baseline is still pending. There was no live capture. `--from` and `--to` express the history range. No new backfill command was added.
 ## Evidence (links to tests, scripts, data tables)
 - `docs/knowledge/SmartPVMS 25.2.0 Northbound API Reference.pdf`, SmartPVMS 25.2.0 NBI Reference, Issue 03, 2025-11-25. Sections 3.2, 4.2, 5.1.1, 5.1.2, 6.1, 6.4, and 7.1.
 - Task 2: `backend/tests/fixtures/northbound/` and `backend/tests/unit/test_northbound_client.py`. The fixtures are documentation examples, not a live capture.
 - Task 6: `backend/tests/integration/test_analysis_service.py` (`test_alerts_enabled_gates_the_confirmed_alert`). Two consecutive abnormal cycles with `ALERTS_ENABLED` false leave evaluations and a confirmation state and insert no alert. The same fixture with the flag true opens one alert.
+- Task 7: `backend/tests/integration/test_northbound_backfill.py` (`test_northbound_fixture_backfill_keeps_the_mock_column`). Fixture backfill through the existing `backfill` command, then `rebuild-baselines`. The printed coverage line is in the baseline comparison section above. The fixtures are not a live capture, so the live comparison is still pending.
