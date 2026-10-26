@@ -25,7 +25,7 @@ function notifyFailure(error: unknown, fallback: string): void {
 
 export function SettingsPage() {
   const user = useCurrentUser()
-  const editable = user.isSuccess && canEditConfiguration(user.data)
+  const editable = user.data !== undefined && canEditConfiguration(user.data)
   const categories = useConfigurationCategories()
 
   return (

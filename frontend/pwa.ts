@@ -11,8 +11,9 @@ interface CacheKeyArgs {
 }
 
 /**
- * The bodies of `isRuntimeApiGet` and `apiCacheKey` are copied into the
- * generated service worker. They must not call helpers from this module.
+ * The bodies of `isRuntimeApiGet`, `apiCacheKey`, and `apiCacheWillUpdate`
+ * are copied into the generated service worker. They must not call helpers
+ * from this module.
  */
 export function isRuntimeApiGet({ url, request }: RuntimeMatch): boolean {
   if (request.method !== 'GET') {
@@ -47,6 +48,19 @@ export function isRuntimeApiGet({ url, request }: RuntimeMatch): boolean {
 }
 
 /** Workbox turns this string into a `Request`, so the key has to be a URL. */
+interface CacheUpdateArgs {
+  response: Response
+}
+
+/** Skips the write after logout. The flag lives on the service worker global. */
+export async function apiCacheWillUpdate({ response }: CacheUpdateArgs): Promise<Response | null> {
+  const worker = globalThis as { __solaraimAcceptApiCache?: boolean }
+  if (worker.__solaraimAcceptApiCache === false) {
+    return null
+  }
+  return response
+}
+
 export async function apiCacheKey({ request }: CacheKeyArgs): Promise<string> {
   const header = request.headers.get('Authorization')
   let subject = ''
@@ -105,6 +119,7 @@ export const pwaOptions = {
   },
   workbox: {
     navigateFallbackDenylist: [/^\/api\/v1/],
+    importScripts: ['sw-cache-control.js'],
     runtimeCaching: [
       {
         urlPattern: isRuntimeApiGet,
@@ -121,6 +136,7 @@ export const pwaOptions = {
           plugins: [
             {
               cacheKeyWillBeUsed: apiCacheKey,
+              cacheWillUpdate: apiCacheWillUpdate,
             },
           ],
         },

@@ -27,6 +27,7 @@ describe('pwa shell', () => {
     expect(rule?.options?.cacheName).toBe('solaraim-api')
     expect(rule?.options?.expiration?.maxAgeSeconds).toBe(24 * 60 * 60)
     expect(rule?.options?.cacheableResponse?.statuses).toEqual([200])
+    expect(pwaOptions.workbox?.importScripts).toEqual(['sw-cache-control.js'])
   })
 
   it('skips auth, operations, non-GET, and requests with no user id', () => {

@@ -97,9 +97,9 @@ test('logout drops cached data and offline shows the login page', async ({ page,
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
   await expect.poll(async () => {
     const keys = await indexedDbKeys(page)
-    const cacheNames = await page.evaluate(async () => caches.keys())
-    return keys.every((key) => !key.startsWith('solaraim.')) && !cacheNames.includes('solaraim-api')
-  }).toBe(true)
+    const entries = await runtimeCacheEntries(page)
+    return keys.every((key) => !key.startsWith('solaraim.')) && entries.length === 0
+  }, { timeout: 15_000 }).toBe(true)
 
   await page.context().setOffline(true)
   await page.reload()

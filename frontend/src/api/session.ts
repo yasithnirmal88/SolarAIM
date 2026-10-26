@@ -10,6 +10,13 @@ import {
 } from '../lib/queryPersistence.ts'
 import { tokenSubject } from '../lib/tokenSubject.ts'
 
+function postToServiceWorker(message: 'pause-api-cache' | 'resume-api-cache'): void {
+  if (typeof navigator === 'undefined') {
+    return
+  }
+  navigator.serviceWorker?.controller?.postMessage(message)
+}
+
 const ACCESS_TOKEN_KEY = 'solaraim.access_token'
 const EXPIRES_AT_KEY = 'solaraim.expires_at'
 
@@ -50,15 +57,18 @@ export function setSession(token: string, expiresAtValue: string): void {
   const previous = tokenSubject(accessToken)
   const next = tokenSubject(token)
   if (previous !== null && previous !== next) {
+    postToServiceWorker('pause-api-cache')
     pauseQueryPersist()
     runQueryClientCleaner()
     resetRecentViews()
     scheduleForgetSubject(previous)
     enqueueCacheTask(async () => {
       resumeQueryPersist()
+      postToServiceWorker('resume-api-cache')
     })
   } else {
     resumeQueryPersist()
+    postToServiceWorker('resume-api-cache')
   }
   accessToken = token
   expiresAt = expiresAtValue
@@ -69,6 +79,7 @@ export function setSession(token: string, expiresAtValue: string): void {
 
 export function clearSession(): void {
   const previous = tokenSubject(accessToken)
+  postToServiceWorker('pause-api-cache')
   pauseQueryPersist()
   runQueryClientCleaner()
   accessToken = null

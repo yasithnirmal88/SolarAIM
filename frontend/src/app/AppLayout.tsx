@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { api } from '../api/client.ts'
 import { clearSession } from '../api/session.ts'
+import { flushCacheQueue } from '../lib/queryPersistence.ts'
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage.tsx'
 import { hasPermission } from '../features/auth/permissions.ts'
 import { useCurrentUser } from '../features/auth/useCurrentUser.ts'
@@ -31,6 +32,7 @@ export function AppLayout() {
       // The server does not revoke the token. Drop it locally either way.
     }
     clearSession()
+    await flushCacheQueue()
     queryClient.clear()
     void navigate('/login', { replace: true })
   }

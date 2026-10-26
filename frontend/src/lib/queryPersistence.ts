@@ -148,6 +148,17 @@ export function scheduleForgetAll(): void {
   enqueueCacheTask(() => forgetAllStores())
 }
 
+export async function flushCacheQueue(): Promise<void> {
+  let pending = cacheQueue
+  for (;;) {
+    await pending
+    if (pending === cacheQueue) {
+      return
+    }
+    pending = cacheQueue
+  }
+}
+
 const storage = {
   async getItem(key: string): Promise<string | null> {
     return enqueue(async () => {
