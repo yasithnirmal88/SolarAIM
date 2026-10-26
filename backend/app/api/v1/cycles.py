@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import AwareDatetime
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_app_session, get_current_user
+from app.api.deps import get_app_session, require_permission
 from app.models.application.anomaly import (
     AnomalyConfirmationState,
     AnomalyEvaluation,
@@ -106,7 +106,7 @@ def list_plant_cycles(
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
     status: Annotated[str | None, Query()] = None,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_permission("view")),
     session: Session = Depends(get_app_session),
 ) -> Page[IngestionCycleResponse]:
     page = CycleQuery(session).list_for_plant(
@@ -127,7 +127,7 @@ def list_plant_cycles(
 )
 def get_cycle(
     cycle_id: uuid.UUID,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_permission("view")),
     session: Session = Depends(get_app_session),
 ) -> IngestionCycleDetailResponse:
     cycle = CycleQuery(session).get(cycle_id)
@@ -154,7 +154,7 @@ def list_flags(
     plant_id: uuid.UUID,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_permission("view")),
     session: Session = Depends(get_app_session),
 ) -> Page[FlagResponse]:
     page = AnalysisQuery(session).flags(plant_id, limit=limit, offset=offset)
@@ -181,7 +181,7 @@ def list_flags(
 def list_string_evaluations(
     string_id: uuid.UUID,
     bounds: Annotated[TimeRangeQuery, Depends(_time_range)],
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_permission("view")),
     session: Session = Depends(get_app_session),
 ) -> Page[EvaluationResponse]:
     rows = AnalysisQuery(session).evaluations_for_string(
@@ -197,7 +197,7 @@ def list_string_evaluations(
 )
 def list_cycle_evaluations(
     cycle_id: uuid.UUID,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_permission("view")),
     session: Session = Depends(get_app_session),
 ) -> Page[EvaluationResponse]:
     rows = AnalysisQuery(session).evaluations_for_cycle(cycle_id)

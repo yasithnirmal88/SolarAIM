@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_app_session, get_current_user
+from app.api.deps import get_app_session, require_permission
 from app.models.application.baseline import BaselineProfile
 from app.models.application.user import User
 from app.schemas.baselines import BaselineCellResponse
@@ -35,7 +35,7 @@ def _cell(row: BaselineProfile) -> BaselineCellResponse:
 def list_baseline_cells(
     string_id: uuid.UUID,
     version: Annotated[int | None, Query(ge=1)] = None,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_permission("view")),
     session: Session = Depends(get_app_session),
 ) -> list[BaselineCellResponse]:
     rows = BaselineQuery(session).cells(string_id, version)

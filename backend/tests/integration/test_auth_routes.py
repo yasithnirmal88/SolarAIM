@@ -14,6 +14,7 @@ from app.models.application.audit import AuditRecord
 from app.models.application.user import User
 from app.repositories.users import UserRepository
 from app.services.auth.service import hash_password, issue_token
+from tests.accounts import assign_role
 
 _LOGIN = "/api/v1/auth/login"
 _ME = "/api/v1/auth/me"
@@ -47,6 +48,7 @@ def _add_master(
         active=active,
     )
     UserRepository(session).add(user)
+    assign_role(session, user.id)
     session.commit()
     session.refresh(user)
     return user
@@ -114,7 +116,7 @@ def test_expired_token_is_unauthenticated(
 ) -> None:
     user = _add_master(application_session, master_password_hash)
     token, _ = issue_token(
-        user, datetime.now(UTC) - timedelta(minutes=721)
+        user, datetime.now(UTC) - timedelta(minutes=721), "Administrator"
     )
 
     response = client.get(_ME, headers=_bearer(token))
@@ -179,6 +181,18 @@ def test_me_returns_the_current_user(
         "username": MASTER_USERNAME,
         "email": None,
         "active": True,
+        "role": "Administrator",
+        "permissions": [
+            "view",
+            "acknowledge_alerts",
+            "resolve_alerts",
+            "manage_maintenance",
+            "toggle_monitored",
+            "edit_configuration",
+            "run_operations",
+            "manage_users",
+        ],
+        "must_change_password": False,
     }
 
 

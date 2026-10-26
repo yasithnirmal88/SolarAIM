@@ -122,6 +122,15 @@ def telemetry_session(telemetry_database: None) -> Iterator[Session]:
             session.close()
 
 
+def _seed_fixed_roles() -> None:
+    from app.services.auth.roles import ensure_fixed_roles
+
+    factory = get_application_session_factory()
+    with factory() as session:
+        ensure_fixed_roles(session)
+        session.commit()
+
+
 def _truncate(metadata: MetaData, factory: sessionmaker[Session]) -> None:
     tables = ", ".join(table.name for table in metadata.sorted_tables)
     with factory() as session:
@@ -138,6 +147,7 @@ def _truncate_between_tests(request: pytest.FixtureRequest) -> Iterator[None]:
     request.getfixturevalue("telemetry_database")
     _truncate(ApplicationBase.metadata, get_application_session_factory())
     _truncate(TelemetryBase.metadata, get_telemetry_session_factory())
+    _seed_fixed_roles()
     yield
     _truncate(ApplicationBase.metadata, get_application_session_factory())
     _truncate(TelemetryBase.metadata, get_telemetry_session_factory())

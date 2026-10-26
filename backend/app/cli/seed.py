@@ -24,7 +24,9 @@ from app.models.application.assets import Inverter, Panel, Plant, SolarString
 from app.models.application.user import User
 from app.repositories.assets import AssetRepository
 from app.repositories.configuration import ConfigurationRepository
+from app.repositories.roles import RoleRepository
 from app.repositories.users import UserRepository
+from app.services.auth.roles import ROLE_ADMINISTRATOR, ensure_fixed_roles
 from app.services.ingestion.normalization import (
     INGESTION_CATEGORY,
     INVERTER_STATUS_MAP_KEY,
@@ -66,7 +68,13 @@ def seed_demo(session: Session, password: str) -> SeedSummary:
             strings_created += created_string
             panels_created += _ensure_panels(assets, solar_string)
 
-    users_created = _ensure_master_user(UserRepository(session), password)
+    ensure_fixed_roles(session)
+    users = UserRepository(session)
+    users_created = _ensure_master_user(users, password)
+    master = users.get_by_username(MASTER_USERNAME)
+    roles = RoleRepository(session)
+    if master is not None and roles.name_for_user(master.id) is None:
+        roles.assign(master.id, ROLE_ADMINISTRATOR)
     _ensure_inverter_status_map(session)
     return SeedSummary(
         plants_created=plants_created,

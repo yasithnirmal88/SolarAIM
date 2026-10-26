@@ -144,7 +144,7 @@ def sync_assets(
 )
 def source_health(
     request: Request,
-    _user: User = Depends(require_permission("run_operations")),
+    _user: User = Depends(require_permission("view")),
     application: Session = Depends(get_app_session),
     telemetry: Session = Depends(get_telemetry_session),
 ) -> SourceHealthResponse:

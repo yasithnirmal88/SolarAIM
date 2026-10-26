@@ -3,7 +3,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_app_session, get_current_user, require_permission
+from app.api.deps import get_app_session, require_permission
 from app.models.application.user import User
 from app.schemas.configuration import (
     ConfigurationCategoryResponse,
@@ -29,7 +29,7 @@ def _items(pairs: list[tuple[str, Any]]) -> list[ConfigurationItem]:
 def get_configuration(
     category: str,
     request: Request,
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_permission("view")),
     session: Session = Depends(get_app_session),
 ) -> ConfigurationCategoryResponse:
     items = ConfigurationService(session).read_category(

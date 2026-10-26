@@ -21,6 +21,7 @@ from app.services.auth.service import hash_password
 from app.services.ingestion.normalization import default_inverter_status_map
 from app.sources.base import SourceUnavailableError
 from app.sources.fake.adapter import FakeSourceClient
+from tests.accounts import assign_role
 from tests.conftest import AssetFactory
 
 _CONFIGURATION = "/api/v1/configuration"
@@ -66,7 +67,7 @@ def client() -> Iterator[TestClient]:
 @pytest.fixture
 def headers(application_session: Session, client: TestClient) -> dict[str, str]:
     password = os.environ["SEED_MASTER_PASSWORD"]
-    UserRepository(application_session).add(
+    user = UserRepository(application_session).add(
         User(
             id=_CALLER,
             username=MASTER_USERNAME,
@@ -75,6 +76,7 @@ def headers(application_session: Session, client: TestClient) -> dict[str, str]:
             active=True,
         )
     )
+    assign_role(application_session, user.id)
     application_session.commit()
     response = client.post(
         "/api/v1/auth/login",
@@ -186,7 +188,7 @@ def test_put_cycle_interval_reschedules_ingestion(
     application_session: Session,
 ) -> None:
     password = os.environ["SEED_MASTER_PASSWORD"]
-    UserRepository(application_session).add(
+    user = UserRepository(application_session).add(
         User(
             id=_CALLER,
             username=MASTER_USERNAME,
@@ -195,6 +197,7 @@ def test_put_cycle_interval_reschedules_ingestion(
             active=True,
         )
     )
+    assign_role(application_session, user.id)
     application_session.commit()
     settings = _app_settings().model_copy(
         update={"scheduler_enabled": True, "cycle_interval_minutes": 10}

@@ -17,6 +17,7 @@ from app.repositories.configuration import ConfigurationRepository
 from app.repositories.users import UserRepository
 from app.services.auth.service import hash_password
 from app.services.notifications.channel import DeliveryResult, NotificationMessage
+from tests.accounts import assign_role
 from tests.conftest import AssetFactory
 
 _CALLER = user_id(MASTER_USERNAME)
@@ -44,7 +45,7 @@ def client() -> Iterator[TestClient]:
 def headers(application_session: Session, client: TestClient) -> dict[str, str]:
     del client
     password = os.environ["SEED_MASTER_PASSWORD"]
-    UserRepository(application_session).add(
+    user = UserRepository(application_session).add(
         User(
             id=_CALLER,
             username=MASTER_USERNAME,
@@ -53,6 +54,7 @@ def headers(application_session: Session, client: TestClient) -> dict[str, str]:
             active=True,
         )
     )
+    assign_role(application_session, user.id)
     application_session.commit()
     return {}
 
