@@ -27,6 +27,7 @@ APPLICATION_TABLES = {
     "system_configuration",
     "audit_records",
     "asset_source_mappings",
+    "notification_history",
 }
 
 
@@ -161,6 +162,24 @@ def test_domain_check_constraints(engine: Engine) -> None:
         engine, "alerts"
     )
     assert "ck_maintenance_tasks_status" in _check_names(engine, "maintenance_tasks")
+
+
+def test_notification_history_constraints(engine: Engine) -> None:
+    assert _foreign_keys(engine, "notification_history") == {
+        ("alert_id", "alerts")
+    }
+    assert {
+        "ck_notification_history_channel",
+        "ck_notification_history_status",
+        "ck_notification_history_attempts_non_negative",
+    } <= _check_names(engine, "notification_history")
+    pending = _index(engine, "notification_history", "ix_notification_history_pending")
+    assert pending["column_names"] == ["created_at"]
+    assert "pending" in str(pending["dialect_options"]["postgresql_where"])
+    alert_index = _index(
+        engine, "notification_history", "ix_notification_history_alert_id"
+    )
+    assert alert_index["column_names"] == ["alert_id"]
 
 
 def test_user_and_configuration_constraints(engine: Engine) -> None:
