@@ -2,8 +2,9 @@
 
 The map lives in ``system_configuration`` under category ``ingestion`` and key
 ``inverter_status_map``. When that row is missing, the defaults below are used.
-Match is case-insensitive with collapsed whitespace. A known label may be
-followed by a space or a colon, so ``Standby :  no sunlight`` is ``standby``.
+Match is case-insensitive with collapsed whitespace. A hyphen is a space, so
+``Grid-connected`` matches ``grid connected``. A known label may be followed
+by a space or a colon, so ``Standby :  no sunlight`` is ``standby``.
 Anything else is ``unknown``. Unknown texts are not rejected.
 """
 
@@ -97,7 +98,8 @@ def _is_status_map(stored: object) -> bool:
 
 
 def _normalize_label(text: str) -> str:
-    return _WHITESPACE.sub(" ", text).strip().casefold()
+    collapsed = text.replace("-", " ")
+    return _WHITESPACE.sub(" ", collapsed).strip().casefold()
 
 
 def _matches(label: str, key: str) -> bool:

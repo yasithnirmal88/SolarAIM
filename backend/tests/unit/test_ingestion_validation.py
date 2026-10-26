@@ -245,6 +245,9 @@ def test_rejected_rows_are_not_classified_as_duplicates() -> None:
     [
         ("grid connected", "producing"),
         ("GRID   CONNECTED", "producing"),
+        ("Grid-connected", "producing"),
+        ("Grid-connected: power limited", "producing"),
+        ("Grid-connected: self-derating", "producing"),
         ("standby", "standby"),
         ("Standby :  no sunlight", "standby"),
         ("shutdown", "shutdown"),
@@ -278,6 +281,20 @@ def test_missing_status_map_uses_the_defaults() -> None:
     assert inverter_status_map(None) == default_inverter_status_map()
     assert (
         normalize_status_text("Standby :  no sunlight", None) == "standby"
+    )
+
+
+def test_hyphenated_grid_connected_matches_the_spaced_key() -> None:
+    stored = {"grid connected": "producing"}
+
+    assert normalize_status_text("Grid-connected", stored) == "producing"
+    assert (
+        normalize_status_text("Grid-connected: power limited", stored)
+        == "producing"
+    )
+    assert (
+        normalize_status_text("Grid-connected: self-derating", stored)
+        == "producing"
     )
 
 

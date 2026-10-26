@@ -1,10 +1,12 @@
 """Operator commands for asset sync, one cycle, and historical backfill.
 
 ``--days`` and date-only ``--from`` / ``--to`` are plant-local calendar days.
-The range is half-open. Each day is passed to ``fetch_history`` as UTC bounds,
-so the cycle window is that local day stored in UTC. The end is capped at the
-latest completed cycle boundary in source time, so the scheduler continues
-from where backfill stopped instead of waiting for the next local midnight.
+The zone is the source plant's ``timezone`` extra, or the application plant
+row when the catalog has none. The range is half-open. Each day is passed to
+``fetch_history`` as UTC bounds, so the cycle window is that local day stored
+in UTC. The end is capped at the latest completed cycle boundary in source
+time, so the scheduler continues from where backfill stopped instead of
+waiting for the next local midnight.
 """
 
 import re
@@ -15,6 +17,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from app.core.config import get_settings
 from app.database.application import get_application_session_factory
 from app.database.telemetry import get_telemetry_session_factory
+from app.repositories.assets import AssetRepository
 from app.scheduler.windows import floor_to_interval
 from app.services.assets.mapping import AssetMappingService, MappingDryRun
 from app.services.assets.service import AssetSyncError, AssetSyncService
@@ -298,13 +301,37 @@ def _local_midnight(day: date, zone: ZoneInfo) -> datetime:
 
 
 def _plant_zone(source: ExternalSourceClient) -> ZoneInfo:
+    name = _source_plant_timezone(source)
+    if name is None:
+        name = _stored_plant_timezone()
+    if not name:
+        raise ValueError("plant timezone is missing")
+    return ZoneInfo(name)
+
+
+def _source_plant_timezone(source: ExternalSourceClient) -> str | None:
     for asset in source.fetch_assets():
         if asset.kind != "plant":
             continue
         name = asset.extra.get("timezone", "").strip()
         if name:
-            return ZoneInfo(name)
-    raise ValueError("plant timezone is missing")
+            return name
+    return None
+
+
+def _stored_plant_timezone() -> str | None:
+    session = get_application_session_factory()()
+    try:
+        plants = AssetRepository(session).list_plants()
+        names = [plant.timezone for plant in plants]
+    finally:
+        session.close()
+    zones = {name.strip() for name in names if name and name.strip()}
+    if len(zones) == 1:
+        return next(iter(zones))
+    if len(zones) > 1:
+        raise ValueError("plant timezone is ambiguous")
+    return None
 
 
 def _zone_if_needed(
