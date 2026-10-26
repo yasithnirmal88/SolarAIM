@@ -6,8 +6,7 @@ import { pwaOptions } from './pwa.ts'
 export default defineConfig({
   plugins: [
     react(),
-    // Phase 11 adds runtime API caching on the service worker here.
-    // Do not cache /api/v1. The worker precaches the app shell only.
+    // Runtime API caching is `runtimeCaching` in pwa.ts.
     VitePWA(pwaOptions),
   ],
   server: {

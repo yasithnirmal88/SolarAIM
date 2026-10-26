@@ -1,4 +1,74 @@
 import type { VitePWAOptions } from 'vite-plugin-pwa'
+import { API_CACHE_MAX_AGE_SECONDS, API_RUNTIME_CACHE } from './src/lib/apiCache.ts'
+
+interface RuntimeMatch {
+  url: URL
+  request: Request
+}
+
+interface CacheKeyArgs {
+  request: Request
+}
+
+/**
+ * The bodies of `isRuntimeApiGet` and `apiCacheKey` are copied into the
+ * generated service worker. They must not call helpers from this module.
+ */
+export function isRuntimeApiGet({ url, request }: RuntimeMatch): boolean {
+  if (request.method !== 'GET') {
+    return false
+  }
+  const path = url.pathname
+  if (!path.startsWith('/api/v1/')) {
+    return false
+  }
+  if (path === '/api/v1/auth' || path.startsWith('/api/v1/auth/')) {
+    return false
+  }
+  if (path === '/api/v1/operations' || path.startsWith('/api/v1/operations/')) {
+    return false
+  }
+  const header = request.headers.get('Authorization')
+  if (header === null || !header.startsWith('Bearer ')) {
+    return false
+  }
+  const payload = header.slice('Bearer '.length).split('.')[1]
+  if (payload === undefined || payload === '') {
+    return false
+  }
+  try {
+    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/')
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4)
+    const json: unknown = JSON.parse(atob(padded))
+    return typeof json === 'object' && json !== null && 'sub' in json && typeof json.sub === 'string' && json.sub !== ''
+  } catch {
+    return false
+  }
+}
+
+/** Workbox turns this string into a `Request`, so the key has to be a URL. */
+export async function apiCacheKey({ request }: CacheKeyArgs): Promise<string> {
+  const header = request.headers.get('Authorization')
+  let subject = ''
+  if (header !== null && header.startsWith('Bearer ')) {
+    const payload = header.slice('Bearer '.length).split('.')[1]
+    if (payload !== undefined && payload !== '') {
+      try {
+        const base64 = payload.replace(/-/g, '+').replace(/_/g, '/')
+        const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4)
+        const json: unknown = JSON.parse(atob(padded))
+        if (typeof json === 'object' && json !== null && 'sub' in json && typeof json.sub === 'string') {
+          subject = json.sub
+        }
+      } catch {
+        subject = ''
+      }
+    }
+  }
+  const key = new URL(request.url)
+  key.searchParams.set('solaraim_user', subject)
+  return key.toString()
+}
 
 export const pwaOptions = {
   registerType: 'autoUpdate',
@@ -34,7 +104,27 @@ export const pwaOptions = {
     ],
   },
   workbox: {
-    runtimeCaching: [],
     navigateFallbackDenylist: [/^\/api\/v1/],
+    runtimeCaching: [
+      {
+        urlPattern: isRuntimeApiGet,
+        handler: 'StaleWhileRevalidate',
+        method: 'GET',
+        options: {
+          cacheName: API_RUNTIME_CACHE,
+          expiration: {
+            maxAgeSeconds: API_CACHE_MAX_AGE_SECONDS,
+          },
+          cacheableResponse: {
+            statuses: [200],
+          },
+          plugins: [
+            {
+              cacheKeyWillBeUsed: apiCacheKey,
+            },
+          ],
+        },
+      },
+    ],
   },
 } satisfies Partial<VitePWAOptions>
