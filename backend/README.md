@@ -30,7 +30,10 @@ uv sync
 | `TELEMETRY_DATABASE_URL` | Telemetry store on TimescaleDB |
 | `SOURCE_ADAPTER` | `mock` (default), `fake`, or `northbound` |
 | `SOURCE_BASE_URL` | Origin of the mock, without `/api/v1`. Default `http://127.0.0.1:8001` |
-| `SOURCE_TIMEOUT_SECONDS` | Provisional HTTP timeout for the mock adapter, in seconds. Default 10 |
+| `SOURCE_TIMEOUT_SECONDS` | Provisional HTTP timeout for the source adapter, in seconds. Default 10 |
+| `NORTHBOUND_BASE_URL` | Management-system origin. Empty unless `SOURCE_ADAPTER=northbound`. An http(s) origin with no path and no user info. |
+| `NORTHBOUND_USER_NAME` | API account name. The login field is `userName`. Empty by default. Do not commit a real value. |
+| `NORTHBOUND_SYSTEM_CODE` | API account password. The login field is `systemCode`. Empty by default. Do not commit a real value. |
 | `CYCLE_INTERVAL_MINUTES` | Provisional cycle length, in minutes. Default 10 |
 | `MAX_STRING_CURRENT_A` | Provisional. String current above this, in amperes, is rejected. Default 30 |
 | `MAX_STRING_VOLTAGE_V` | Provisional. String voltage above this, in volts, is rejected. Default 1500 |
@@ -52,6 +55,7 @@ uv sync
 | `JWT_EXPIRES_MINUTES` | Access-token lifetime in minutes. Default 720 (12 hours). |
 | `CORS_ORIGINS` | Comma-separated browser origins. Default `http://localhost:5173,http://127.0.0.1:5173`. |
 | `SCHEDULER_ENABLED` | Default `false`. When `true`, the process runs the ingestion job and one nightly baseline rebuild per plant. |
+| `ALERTS_ENABLED` | Default `true`. `false` keeps evaluations and confirmation states and does not publish a confirmed alert. Nothing turns it back on. It is not on the settings screen. |
 | `SEED_MASTER_PASSWORD` | Required only by the seed command. Not a settings field. |
 | `CREATE_USER_PASSWORD` | Required only by `create-user`. Not a settings field. |
 
@@ -65,9 +69,11 @@ uv sync
 |---|---|
 | `mock` | HTTP client for `mock-fusionsolar`. Validates each response with the Draft 2020-12 schemas in `backend/tests/fixtures/contract/`, converts timestamps to UTC, and retries only `SourceUnavailableError` (3 attempts, sleeps 0.5s, 1s, 2s). |
 | `fake` | In-memory client fed from JSON fixtures. Used by tests. |
-| `northbound` | Raises `NotImplementedError` until Phase 8. |
+| `northbound` | `NorthboundClient` for the FusionSolar API account. Login, fields, errors, and call limits are [ADR-0008](../docs/adr/ADR-0008-northbound-adapter.md). `NORTHBOUND_BASE_URL`, `NORTHBOUND_USER_NAME`, and `NORTHBOUND_SYSTEM_CODE` are required. `sync-assets` for this adapter requires `--dry-run`. |
 
 `SOURCE_BASE_URL` is the origin. The mock adapter requests `/api/v1/...` on that host. A readings `next` cursor is also resolved against the origin. Source-specific field names stay under `app/sources/mock/`.
+
+Switch-over, the provisional 24-hour shadow period, and rollback with `SOURCE_ADAPTER=mock` are in [docs/user-guide/switch-to-northbound.md](../docs/user-guide/switch-to-northbound.md). The mock process stays installed.
 
 ## Migrate
 
@@ -124,7 +130,7 @@ uv run python -m app.cli backfill --days 28
 uv run python -m app.cli backfill --from 2026-09-01 --to 2026-09-28
 ```
 
-`sync-assets` prints `created`, `updated`, and `unchanged`. A new string takes `monitored` from the source hint. An existing string keeps the value already stored.
+`sync-assets` prints `created`, `updated`, and `unchanged`. A new string takes `monitored` from the source hint. An existing string keeps the value already stored. For `northbound`, the same command requires `--dry-run` and prints `proposed` and `unmatched` lines instead. It does not write. The steps are in [docs/user-guide/switch-to-northbound.md](../docs/user-guide/switch-to-northbound.md).
 
 `run-cycle` requires a timezone-aware `--window-start`. The window is half-open and `CYCLE_INTERVAL_MINUTES` long. It prints `status`, the window, and `readings_received`, `readings_stored`, `readings_rejected`.
 
@@ -317,6 +323,6 @@ Values below stay provisional. Owners are in `plans/00-decisions.md`.
 
 | Decision | Owner | Provisional value already in this tree |
 |---|---|---|
-| Northbound endpoint and field mapping | Phase 8 | `SOURCE_ADAPTER=northbound` raises `NotImplementedError`. |
+| Northbound endpoint and field mapping | Phase 8 | Closed in [ADR-0008](../docs/adr/ADR-0008-northbound-adapter.md). `SOURCE_ADAPTER=northbound` uses that mapping. Default adapter remains `mock`. |
 | Notification channels beyond email | Phase 9 | None. |
 | Retention and compression policy for telemetry | Not planned | No policy. |

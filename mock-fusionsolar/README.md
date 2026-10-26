@@ -2,6 +2,8 @@
 
 A separate FastAPI process that replays downloaded FusionSolar xlsx reports against a simulated clock and serves the project-defined contract in `plans/02-data-source-contract.md` section 4. It is SolarAIM's interim data source. It does not imitate Huawei's API, has no authentication, and imports nothing from `backend/`.
 
+The mock remains the fallback adapter. The backend selects it with `SOURCE_ADAPTER=mock`. Switching to Northbound leaves this process installed. Rollback is that same setting. The steps are in [docs/user-guide/switch-to-northbound.md](../docs/user-guide/switch-to-northbound.md).
+
 ## Setup and run
 
 Python 3.12 and [uv](https://docs.astral.sh/uv/) are required. From `mock-fusionsolar/`:
