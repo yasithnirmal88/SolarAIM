@@ -78,7 +78,7 @@ uv run python -m app.cli rebuild-baselines
 
 The command prints one line per plant: `version`, `window`, `samples_used`, `cells_written`, `coverage`, and `insufficient`.
 
-The only comparison on record is the fixture run in ADR-0008. That run printed `coverage=0/1`, `samples_used=0`, `cells_written=0`, and `insufficient=mdb1-inverter-01-pv01`. The fixtures are documentation examples. The live comparison is still pending.
+The only comparison on record is the fixture run in ADR-0008. That run first printed `coverage=0/1`, `samples_used=0`, `cells_written=0`, and `insufficient=mdb1-inverter-01-pv01`. On 2026-10-27, after `Grid-connected` maps to `producing`, the same fixture prints `version=1`, `samples_used=1`, `cells_written=1`, and coverage still `0/1` with that string insufficient. The fixtures are documentation examples. The live comparison is still pending.
 
 ## Shadow, then alerts
 

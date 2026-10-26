@@ -387,13 +387,15 @@ The switch is `ALERTS_ENABLED` on `Settings` (`backend/app/core/config.py`). The
 
 The evidence for this section is the fixture run in `backend/tests/integration/test_northbound_backfill.py`. It calls `backfill --from 2026-09-27T18:30:00+00:00 --to 2026-09-28T18:30:00+00:00` through `NorthboundClient` and the recorded responses in `backend/tests/fixtures/northbound/`. Those fixtures are documentation examples, not a live capture. The fixture source time is `2026-09-28T08:30:00+00:00`, and the command caps the end there, so the stored window is `2026-09-27T18:30:00+00:00` to `2026-09-28T08:30:00+00:00`. The string reading is stored on the mapped UUID with `source_key="northbound"`. That string's mock `source_key` and `source_asset_id` are unchanged. A second backfill skips the succeeded window and does not insert another cycle or another reading.
 
-`rebuild-baselines` on that same load printed:
+`rebuild-baselines` on that same load, recorded before inverter state 512 was treated as producing, printed:
 
 ```text
 code=vallibel-dolahena-plant-1 version=none window=2026-07-30T07:35:00+00:00..2026-09-28T07:35:00+00:00 samples_used=0 cells_written=0 coverage=0/1 insufficient=mdb1-inverter-01-pv01
 ```
 
-String-level coverage from that run is `0/1`: `samples_used=0`, `cells_written=0`, and the one monitored string is listed as insufficient. The live comparison with a mock-derived baseline is still pending. There was no live capture.
+String-level coverage from that run was `0/1`: `samples_used=0`, `cells_written=0`, and the one monitored string was listed as insufficient.
+
+2026-10-27: the same fixture now prints `version=1`, `samples_used=1`, `cells_written=1`, `coverage=0/1`, `insufficient=mdb1-inverter-01-pv01`. Commit `2d10282` normalises Northbound state 512 (`Grid-connected`) to `producing`. The history row is then one eligible sample (irradiance 795 W/m2, same `collectTime` as the environment row). The builder writes a cell for that sample. Coverage stays `0/1` because `BASELINE_MIN_SAMPLES` is 12, so the string is still insufficient. The live comparison is still pending. There was no live capture.
 
 ## Alternatives considered
 - OAuth Connect as the adapter login. Rejected for this system. Section 3 assigns it to third-party enterprise platforms, limits that mode to a European trial, and requires an owner browser authorization. Installer platforms use an API account, and Basic APIs are enough for ingestion. Control APIs stay unused.
@@ -413,7 +415,7 @@ String-level coverage from that run is `0/1`: `samples_used=0`, `cells_written=0
 - A plant with more than one EMI fails that plant's environment mapping with `SourceContractError`.
 - String inputs that are null during asset fetch are omitted until a later fetch sees a value.
 - `ALERTS_ENABLED` defaults to `true`. `false` suppresses `ConfirmedAlertEvent` only. Evaluations and confirmation states are still stored. There is no timer. The runbook's observation period is a provisional 24 hours, after which the operator sets the switch back to `true`.
-- String-level baseline coverage from the fixture backfill is `0/1` (`samples_used=0`, `cells_written=0`). The live comparison with a mock-derived baseline is still pending. There was no live capture. `--from` and `--to` express the history range. No new backfill command was added.
+- String-level baseline coverage from the fixture backfill stays `0/1`. As of 2026-10-27 the eligible `Grid-connected` sample is counted (`version=1`, `samples_used=1`, `cells_written=1`) and the string remains insufficient because one sample is below the minimum of 12. Before `2d10282` that row was not `producing`, so the recorded line was `samples_used=0`, `cells_written=0`. The live comparison with a mock-derived baseline is still pending. There was no live capture. `--from` and `--to` express the history range. No new backfill command was added.
 ## Evidence (links to tests, scripts, data tables)
 - `docs/knowledge/SmartPVMS 25.2.0 Northbound API Reference.pdf`, SmartPVMS 25.2.0 NBI Reference, Issue 03, 2025-11-25. Sections 3.2, 4.2, 5.1.1, 5.1.2, 6.1, 6.4, and 7.1.
 - Task 2: `backend/tests/fixtures/northbound/` and `backend/tests/unit/test_northbound_client.py`. The fixtures are documentation examples, not a live capture.
