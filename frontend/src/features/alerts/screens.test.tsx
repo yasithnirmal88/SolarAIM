@@ -11,6 +11,7 @@ import { PlantProvider } from '../../app/PlantProvider.tsx'
 import { clearStoredPlantId } from '../../app/plantStorage.ts'
 import { theme } from '../../app/theme.ts'
 import { formatInTimeZone } from '../../lib/time.ts'
+import { signedInAccount } from '../auth/fixtures.ts'
 import { FLAG_EXPLANATION } from '../strings/heatmap.ts'
 import { AlertDetailPage } from './AlertDetailPage.tsx'
 import { AlertsPage } from './AlertsPage.tsx'
@@ -35,10 +36,8 @@ const plants = [
 ]
 
 const user = {
-  id: '00000000-0000-4000-8000-000000000001',
-  username: 'master',
+  ...signedInAccount('Administrator', 'master'),
   email: 'master@example.com',
-  active: true,
 }
 
 function stringBody(id: string, code: string) {

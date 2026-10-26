@@ -4,6 +4,7 @@ import { AlertsPage } from '../features/alerts/AlertsPage.tsx'
 import { FlagsPage } from '../features/alerts/FlagsPage.tsx'
 import { LoginPage } from '../features/auth/LoginPage.tsx'
 import { RequireAuth } from '../features/auth/RequireAuth.tsx'
+import { UsersPage } from '../features/admin/UsersPage.tsx'
 import { AssetMappingsPage } from '../features/assets/AssetMappingsPage.tsx'
 import { MaintenancePage } from '../features/maintenance/MaintenancePage.tsx'
 import { IngestionPage } from '../features/overview/IngestionPage.tsx'
@@ -32,6 +33,7 @@ export function AppRouter() {
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/ingestion" element={<IngestionPage />} />
             <Route path="/asset-mappings" element={<AssetMappingsPage />} />
+            <Route path="/users" element={<UsersPage />} />
           </Route>
         </Route>
       </Routes>

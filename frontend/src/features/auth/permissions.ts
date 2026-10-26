@@ -1,25 +1,29 @@
-import { getAccessToken } from '../../api/session.ts'
 import { useCurrentUser } from './useCurrentUser.ts'
 
-const signedInPermissions = [
+const permissionNames = [
+  'view',
   'acknowledge_alerts',
   'resolve_alerts',
   'manage_maintenance',
   'toggle_monitored',
   'edit_configuration',
   'run_operations',
+  'manage_users',
 ] as const
 
-export type Permission = (typeof signedInPermissions)[number]
+export type Permission = (typeof permissionNames)[number]
 
-/** Phase 10 replaces this check. Settings edits stay limited to the master username. */
-export function canEditConfiguration(user: { username: string } | null | undefined): boolean {
-  return user?.username === 'master'
+type PermissionSource = { permissions?: readonly string[] } | null | undefined
+
+export function hasPermission(user: PermissionSource, permission: string): boolean {
+  return user?.permissions?.includes(permission) === true
 }
 
-/** Phase 10 replaces the body. Until then every signed-in user may call every write route. */
+export function canEditConfiguration(user: PermissionSource): boolean {
+  return hasPermission(user, 'edit_configuration')
+}
+
 export function useCan(permission: Permission): boolean {
   const currentUser = useCurrentUser()
-  const signedIn = currentUser.data != null || getAccessToken() !== null
-  return signedIn && signedInPermissions.includes(permission)
+  return hasPermission(currentUser.data, permission)
 }

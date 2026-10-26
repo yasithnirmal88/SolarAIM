@@ -1,8 +1,7 @@
-import { notifications } from '@mantine/notifications'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiPath, getJson, postJson } from '../../api/json.ts'
 import type { components } from '../../api/schema.d.ts'
-import { apiErrorMessage } from '../../lib/apiError.ts'
+import { showApiError } from '../../lib/apiError.ts'
 import { LIVE_REFETCH_INTERVAL_MS } from '../../lib/liveQuery.ts'
 import { beginAlertUpdate, restoreAlertCache, writeAlertResult, type AlertItem } from './alertCache.ts'
 
@@ -86,7 +85,7 @@ export function useStringCodes(stringIds: readonly string[]): ReadonlyMap<string
 }
 
 function notifyFailure(error: unknown, fallback: string): void {
-  notifications.show({ color: 'red', message: apiErrorMessage(error, fallback) })
+  showApiError(error, fallback)
 }
 
 export function useAcknowledgeAlert(alertId: string | null, plantId: string | null) {

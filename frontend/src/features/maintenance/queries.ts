@@ -1,8 +1,7 @@
-import { notifications } from '@mantine/notifications'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiPath, getJson, postJson } from '../../api/json.ts'
 import type { components } from '../../api/schema.d.ts'
-import { apiErrorMessage } from '../../lib/apiError.ts'
+import { showApiError } from '../../lib/apiError.ts'
 import type { MaintenanceCreateBody } from './bodies.ts'
 
 export type MaintenanceTask = components['schemas']['MaintenanceTaskResponse']
@@ -12,7 +11,7 @@ export type MaintenanceStatusFilter = 'all' | 'open' | 'in_progress' | 'complete
 const MAINTENANCE_LIMIT = 200
 
 function notifyFailure(error: unknown, fallback: string): void {
-  notifications.show({ color: 'red', message: apiErrorMessage(error, fallback) })
+  showApiError(error, fallback)
 }
 
 async function invalidateMaintenance(

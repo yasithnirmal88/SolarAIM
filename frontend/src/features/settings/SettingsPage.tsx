@@ -4,7 +4,7 @@ import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/reac
 import { useState, type FormEvent } from 'react'
 import { postJson, putJson } from '../../api/json.ts'
 import type { components } from '../../api/schema.d.ts'
-import { apiErrorMessage } from '../../lib/apiError.ts'
+import { apiErrorMessage, showApiError } from '../../lib/apiError.ts'
 import { canEditConfiguration } from '../auth/permissions.ts'
 import { useCurrentUser } from '../auth/useCurrentUser.ts'
 import { categoryTitle, settingHelp } from './catalog.ts'
@@ -19,7 +19,7 @@ type ConfigurationUpdate = components['schemas']['ConfigurationItem']
 type TestNotificationResponse = components['schemas']['TestNotificationResponse']
 
 function notifyFailure(error: unknown, fallback: string): void {
-  notifications.show({ color: 'red', message: apiErrorMessage(error, fallback) })
+  showApiError(error, fallback)
 }
 
 export function SettingsPage() {

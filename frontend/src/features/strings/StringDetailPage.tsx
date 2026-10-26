@@ -1,5 +1,4 @@
 import { Anchor, Badge, SegmentedControl, Stack, Switch, Table, Text, Title } from '@mantine/core'
-import { notifications } from '@mantine/notifications'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
@@ -7,7 +6,7 @@ import { PlantStatus } from '../../app/PlantProvider.tsx'
 import { useSelectedPlant } from '../../app/selectedPlant.ts'
 import { patchJson } from '../../api/json.ts'
 import { useCan } from '../auth/permissions.ts'
-import { apiErrorMessage } from '../../lib/apiError.ts'
+import { apiErrorMessage, showApiError } from '../../lib/apiError.ts'
 import { formatInTimeZone } from '../../lib/time.ts'
 import { chartPresets, isChartPreset, type ChartPreset } from './chartData.ts'
 import { alertSeverityColor } from './heatmap.ts'
@@ -24,7 +23,7 @@ import {
 import { StringChart } from './StringChart.tsx'
 
 function notifyFailure(error: unknown, fallback: string): void {
-  notifications.show({ color: 'red', message: apiErrorMessage(error, fallback) })
+  showApiError(error, fallback)
 }
 
 export function StringDetailPage() {

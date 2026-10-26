@@ -35,6 +35,18 @@ test('an alert created in the mock is acknowledged and the status becomes acknow
           username: 'master',
           email: 'master@example.com',
           active: true,
+          role: 'Administrator',
+          must_change_password: false,
+          permissions: [
+            'view',
+            'acknowledge_alerts',
+            'resolve_alerts',
+            'manage_maintenance',
+            'toggle_monitored',
+            'edit_configuration',
+            'run_operations',
+            'manage_users',
+          ],
         }),
       })
       return

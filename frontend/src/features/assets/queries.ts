@@ -1,8 +1,7 @@
-import { notifications } from '@mantine/notifications'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getJson, postJson } from '../../api/json.ts'
 import type { components } from '../../api/schema.d.ts'
-import { apiErrorMessage } from '../../lib/apiError.ts'
+import { showApiError } from '../../lib/apiError.ts'
 
 export type AssetMappingsResponse = components['schemas']['AssetMappingsResponse']
 export type AssetMappingResponse = components['schemas']['AssetMappingResponse']
@@ -12,7 +11,7 @@ export type ConfirmAssetMappingRequest = components['schemas']['ConfirmAssetMapp
 const ASSET_MAPPINGS_KEY = ['operations', 'asset-mappings'] as const
 
 function notifyFailure(error: unknown, fallback: string): void {
-  notifications.show({ color: 'red', message: apiErrorMessage(error, fallback) })
+  showApiError(error, fallback)
 }
 
 export function useAssetMappings() {

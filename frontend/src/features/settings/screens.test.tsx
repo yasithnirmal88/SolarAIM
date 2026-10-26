@@ -9,6 +9,7 @@ import { MemoryRouter } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { clearSession, setSession } from '../../api/session.ts'
 import { theme } from '../../app/theme.ts'
+import { signedInAccount } from '../auth/fixtures.ts'
 import { SettingsPage } from './SettingsPage.tsx'
 
 const origin = 'http://127.0.0.1:8000'
@@ -62,12 +63,9 @@ function categoryBody(category: string) {
 
 const server = setupServer(
   http.get(`${origin}/api/v1/auth/me`, () =>
-    HttpResponse.json({
-      id: '00000000-0000-4000-8000-000000000001',
-      username,
-      email: null,
-      active: true,
-    }),
+    HttpResponse.json(
+      signedInAccount(username === 'master' ? 'Administrator' : 'Operator', username),
+    ),
   ),
   http.get(`${origin}/api/v1/configuration/:category`, ({ params }) => {
     const category = typeof params.category === 'string' ? params.category : ''
@@ -124,7 +122,7 @@ describe('settings', () => {
     server.close()
   })
 
-  it('shows live values and no save control for a non-master user', async () => {
+  it('shows live values and no save control without edit_configuration', async () => {
     username = 'operator'
     setSession('token', '2026-10-23T00:00:00Z')
     renderSettings()
