@@ -102,6 +102,15 @@ test('an alert created in the mock is acknowledged and the status becomes acknow
       return
     }
 
+    if (method === 'GET' && path === `/api/v1/alerts/${alertId}/notifications`) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [] }),
+      })
+      return
+    }
+
     if (method === 'GET' && path === `/api/v1/alerts/${alertId}`) {
       await route.fulfill({
         status: 200,
