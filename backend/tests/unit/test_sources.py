@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from app.core.config import Settings
+from app.services.operations.service import _close_source
 from app.sources.base import SourceContractError
 from app.sources.fake import FakeSourceClient
 from app.sources.fake.adapter import DEFAULT_FIXTURES_DIR
@@ -67,6 +68,19 @@ def test_registry_reuses_one_northbound_client() -> None:
     assert other is not first
     assert isinstance(other, NorthboundClient)
     assert get_source_client(_northbound_settings("https://other.example.test")) is other
+
+
+def test_closing_an_operations_source_leaves_the_shared_client_open() -> None:
+    client = get_source_client(
+        _northbound_settings("https://keep-open.example.test")
+    )
+    mock = get_source_client(_settings("mock"))
+
+    _close_source(client)
+    _close_source(mock)
+
+    assert client._client.is_closed is False
+    assert mock._client.is_closed is True
 
 
 def test_fake_returns_fixture_assets() -> None:

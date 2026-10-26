@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.cli.__main__ import main
 from app.core.config import get_settings
+from app.core.errors import ValidationError
 from app.models.application.assets import (
     AssetSourceMapping,
     Inverter,
@@ -21,6 +22,7 @@ from app.services.assets.mapping import (
     MappingProposal,
 )
 from app.services.ingestion.service import IngestionService
+from app.services.operations.service import OperationsService
 from app.sources.dto import (
     SourceAsset,
     SourceBatch,
@@ -93,6 +95,29 @@ class _Readings:
         return SourceHealth(ok=True, source_time=_WINDOW)
 
 
+class _AdoptingReadings(_Readings):
+    """Unknown northbound reading whose asset list would adopt a code match."""
+
+    def __init__(self, plant_code: str) -> None:
+        super().__init__("northbound", "NB-UNKNOWN")
+        self.asset_fetches = 0
+        self._plant_code = plant_code
+
+    def fetch_assets(self) -> list[SourceAsset]:
+        self.asset_fetches += 1
+        return [
+            SourceAsset(
+                kind="plant",
+                source_key="northbound",
+                source_asset_id="NB-PLANT",
+                parent_source_asset_id=None,
+                code=self._plant_code,
+                name="Renamed by sync",
+                extra={"timezone": "Asia/Colombo"},
+            )
+        ]
+
+
 def test_dry_run_prints_a_code_match_and_writes_nothing(
     application_session: Session,
     asset_factory: AssetFactory,
@@ -130,6 +155,87 @@ def test_dry_run_prints_a_code_match_and_writes_nothing(
     assert reloaded.source_key == "mock"
     assert reloaded.source_asset_id == "mock-plant"
     assert reloaded.code == "vallibel-dolahena-plant-1"
+    assert reloaded.name == "Vallibel Dolahena - Plant 1"
+
+
+def test_northbound_sync_without_dry_run_writes_nothing(
+    application_session: Session,
+    asset_factory: AssetFactory,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plant = asset_factory.plant(
+        code="vallibel-dolahena-plant-1",
+        source_key="mock",
+        source_asset_id="mock-plant",
+    )
+    application_session.commit()
+
+    flagged = main(["sync-assets", "--source", "northbound"])
+    flagged_err = capsys.readouterr().err
+    monkeypatch.setenv("SOURCE_ADAPTER", "northbound")
+    configured = main(["sync-assets"])
+    configured_err = capsys.readouterr().err
+
+    assert flagged == 2
+    assert "requires --dry-run" in flagged_err
+    assert configured == 2
+    assert "requires --dry-run" in configured_err
+    application_session.expire_all()
+    reloaded = application_session.get(Plant, plant.id)
+    assert reloaded is not None
+    assert reloaded.source_key == "mock"
+    assert reloaded.source_asset_id == "mock-plant"
+    assert _count(application_session, AssetSourceMapping) == 0
+
+
+def test_operations_sync_refuses_northbound(
+    application_session: Session, telemetry_session: Session
+) -> None:
+    settings = get_settings().model_copy(
+        update={
+            "source_adapter": "northbound",
+            "northbound_base_url": "https://nbi.example.test",
+            "northbound_user_name": "nb-user-example",
+            "northbound_system_code": "nb-system-code-example",
+        }
+    )
+
+    with pytest.raises(ValidationError, match="asset mappings"):
+        OperationsService(
+            application_session, telemetry_session, settings
+        ).sync_assets()
+
+
+def test_unknown_northbound_reading_does_not_sync_assets(
+    application_session: Session,
+    asset_factory: AssetFactory,
+    telemetry_session: Session,
+) -> None:
+    plant = asset_factory.plant(
+        code="vallibel-dolahena-plant-1",
+        source_key="mock",
+        source_asset_id="mock-plant",
+    )
+    source = _AdoptingReadings(plant.code)
+
+    result = IngestionService(
+        application_session,
+        telemetry_session,
+        source,
+        get_settings(),
+    ).run_cycle(_WINDOW)
+
+    assert source.asset_fetches == 0
+    assert result.status == "partial"
+    assert result.readings_stored == 0
+    assert result.readings_rejected == 1
+    assert result.error_summary == "unknown_asset=1"
+    application_session.expire_all()
+    reloaded = application_session.get(Plant, plant.id)
+    assert reloaded is not None
+    assert reloaded.source_key == "mock"
+    assert reloaded.source_asset_id == "mock-plant"
     assert reloaded.name == "Vallibel Dolahena - Plant 1"
 
 

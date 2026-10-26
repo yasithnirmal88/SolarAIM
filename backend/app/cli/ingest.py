@@ -59,6 +59,11 @@ def run_sync_assets(argv: list[str] | None = None) -> int:
         print(_SYNC_USAGE, file=sys.stderr)
         return 2
 
+    if not dry_run and _selected_adapter(source_name) == "northbound":
+        print("northbound sync-assets requires --dry-run", file=sys.stderr)
+        print(_SYNC_USAGE, file=sys.stderr)
+        return 2
+
     try:
         source = _client_for(source_name)
     except (NotImplementedError, SourceContractError) as exc:
@@ -114,6 +119,12 @@ def _parse_sync_args(argv: list[str]) -> tuple[str | None, bool]:
     if source_name is not None and source_name not in _ADAPTERS:
         raise CliUsageError("--source must be mock, northbound, or fake")
     return source_name, dry_run
+
+
+def _selected_adapter(source_name: str | None) -> str:
+    if source_name is not None:
+        return source_name
+    return get_settings().source_adapter
 
 
 def _client_for(source_name: str | None) -> ExternalSourceClient:

@@ -13,6 +13,12 @@ _cached_northbound: NorthboundClient | None = None
 _cached_northbound_key: tuple[str, str, str, float] | None = None
 
 
+def is_shared_source_client(source: ExternalSourceClient) -> bool:
+    """True when ``source`` is the process-wide Northbound client."""
+    with _northbound_lock:
+        return source is _cached_northbound
+
+
 def get_source_client(settings: Settings) -> ExternalSourceClient:
     if settings.source_adapter == "fake":
         return FakeSourceClient()

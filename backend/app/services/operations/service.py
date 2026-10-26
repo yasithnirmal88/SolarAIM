@@ -16,7 +16,7 @@ from app.services.assets.mapping import AssetMappingListing, AssetMappingService
 from app.services.assets.service import AssetSyncResult, AssetSyncService
 from app.services.baseline.builder import BaselineBuildReport, BaselineBuilder
 from app.sources.base import ExternalSourceClient
-from app.sources.registry import get_source_client
+from app.sources.registry import get_source_client, is_shared_source_client
 
 
 @dataclass(frozen=True)
@@ -83,6 +83,10 @@ class OperationsService:
         return [builder.rebuild(plant.id, window_days) for plant in plants]
 
     def sync_assets(self) -> AssetSyncResult:
+        if self._settings.source_adapter == "northbound":
+            raise ValidationError(
+                "northbound assets are confirmed through asset mappings"
+            )
         source = get_source_client(self._settings)
         try:
             result = AssetSyncService(self._application, source).sync(
@@ -147,6 +151,10 @@ def _cycle_run(result: IngestionWindowResult) -> CycleRun:
 
 
 def _close_source(source: ExternalSourceClient) -> None:
+    # The registry keeps one Northbound client for the process. Closing it
+    # here drops the session the scheduler still uses.
+    if is_shared_source_client(source):
+        return
     close = getattr(source, "close", None)
     if close is not None:
         close()

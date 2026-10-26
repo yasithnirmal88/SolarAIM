@@ -3,8 +3,9 @@
 Each cycle uses one telemetry transaction and one application transaction.
 ``succeeded`` means no rejections and no conflicts. ``partial`` means some of
 either. ``failed`` means the fetch failed or the telemetry transaction raised;
-a failed cycle stores no readings. Unknown assets trigger one asset sync and
-one retry per cycle. Plant rows on the batch are persisted with the rest.
+a failed cycle stores no readings. Unknown assets on mock and fake trigger
+one asset sync and one retry per cycle. A northbound unknown stays rejected
+until a mapping is confirmed. Plant rows on the batch are persisted with the rest.
 
 ``backfill`` persists each ``fetch_history`` day batch as its own cycle.
 A day that already succeeded is skipped. Failed and partial days run again.
@@ -198,7 +199,10 @@ class IngestionService:
             + len(batch.plant)
         )
         resolved = self._resolve(batch)
-        if resolved.rejections[RejectionReason.UNKNOWN_ASSET]:
+        if (
+            self._source.source_key != "northbound"
+            and resolved.rejections[RejectionReason.UNKNOWN_ASSET]
+        ):
             self._sync_assets()
             resolved = self._resolve(batch)
 
