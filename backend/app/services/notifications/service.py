@@ -1,0 +1,242 @@
+"""Deliver confirmed alerts and retry rows that are still pending.
+
+Recovery mail is not implemented. ``notifications.notify_recovery`` is stored
+and defaults to false. Analysis does not emit a recovery event.
+"""
+
+import logging
+import uuid
+from dataclasses import dataclass
+
+from sqlalchemy.orm import Session
+
+from app.core.config import Settings
+from app.core.errors import NotFoundError, ValidationError
+from app.core.events import ConfirmedAlertEvent
+from app.models.application.alert import Alert
+from app.models.application.notification import NotificationHistory
+from app.repositories.alerts import AlertRepository
+from app.repositories.assets import AssetRepository
+from app.repositories.configuration import ConfigurationRepository
+from app.repositories.notifications import NotificationHistoryRepository
+from app.services.notifications.channel import (
+    DeliveryResult,
+    EmailChannel,
+    NotificationChannel,
+    NotificationMessage,
+)
+from app.services.notifications.config import (
+    CATEGORY,
+    EMAIL_CHANNEL,
+    MAX_ATTEMPTS,
+    MIN_SEVERITY,
+    RECIPIENTS,
+    notification_default,
+    prepare_notification_value,
+    severity_meets_minimum,
+)
+from app.services.notifications.templates import (
+    AlertNotice,
+    render_alert_message,
+    render_test_message,
+)
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class TestDelivery:
+    recipient: str
+    status: str
+    error: str | None
+
+
+class NotificationService:
+    def __init__(
+        self,
+        session: Session,
+        settings: Settings,
+        channel: NotificationChannel | None = None,
+    ) -> None:
+        self._session = session
+        self._settings = settings
+        self._channel = (
+            _email_channel(settings) if channel is None else channel
+        )
+        self._history = NotificationHistoryRepository(session)
+        self._alerts = AlertRepository(session)
+        self._assets = AssetRepository(session)
+        self._configuration = ConfigurationRepository(session)
+
+    def on_confirmed(self, event: ConfirmedAlertEvent) -> None:
+        """One pending row per recipient, then one delivery attempt.
+
+        Does not commit. A failed attempt stays ``pending``.
+        """
+        if not severity_meets_minimum(event.severity, self._min_severity()):
+            return
+        recipients = self._recipients()
+        if not recipients:
+            return
+        alert = self._alerts.get_active(event.string_id, event.fingerprint)
+        if alert is None:
+            logger.warning(
+                "notification skipped: no active alert string_id=%s",
+                event.string_id,
+            )
+            return
+        notice = self._notice(alert)
+        for recipient in recipients:
+            row = self._history.append(
+                NotificationHistory(
+                    alert_id=alert.id,
+                    channel=EMAIL_CHANNEL,
+                    recipient=recipient,
+                    status="pending",
+                    attempts=0,
+                )
+            )
+            if notice is None:
+                self._record(
+                    row,
+                    DeliveryResult(ok=False, error="alert assets not found"),
+                )
+                continue
+            self._deliver(
+                row,
+                render_alert_message(
+                    notice, recipient, self._settings.frontend_base_url
+                ),
+            )
+
+    def retry_pending(self) -> None:
+        """One attempt for each pending row, committed per row."""
+        pending_ids = [
+            row.id for row in self._history.list_pending(MAX_ATTEMPTS)
+        ]
+        for history_id in pending_ids:
+            row = self._history.get(history_id)
+            if row is None or row.status != "pending":
+                continue
+            if row.attempts >= MAX_ATTEMPTS:
+                continue
+            self._retry_one(row)
+            self._session.commit()
+
+    def send_test(self) -> list[TestDelivery]:
+        """Send one test message per recipient. Nothing is stored."""
+        recipients = self._recipients()
+        if not recipients:
+            raise ValidationError(
+                "notification recipients are not configured"
+            )
+        results: list[TestDelivery] = []
+        for recipient in recipients:
+            result = self._channel.send(render_test_message(recipient))
+            results.append(
+                TestDelivery(
+                    recipient=recipient,
+                    status="sent" if result.ok else "failed",
+                    error=None if result.ok else result.error,
+                )
+            )
+        return results
+
+    def list_for_alert(self, alert_id: uuid.UUID) -> list[NotificationHistory]:
+        if self._alerts.get(alert_id) is None:
+            raise NotFoundError(f"alert {alert_id} does not exist")
+        return self._history.list_for_alert(alert_id)
+
+    def _retry_one(self, row: NotificationHistory) -> None:
+        alert = self._alerts.get(row.alert_id)
+        if alert is None:
+            self._history.update_status(
+                row.id,
+                status="failed",
+                attempts=row.attempts,
+                last_error="alert not found",
+            )
+            return
+        notice = self._notice(alert)
+        if notice is None:
+            self._record(
+                row, DeliveryResult(ok=False, error="alert assets not found")
+            )
+            return
+        self._deliver(
+            row,
+            render_alert_message(
+                notice, row.recipient, self._settings.frontend_base_url
+            ),
+        )
+
+    def _deliver(
+        self, row: NotificationHistory, message: NotificationMessage
+    ) -> None:
+        self._record(row, self._channel.send(message))
+
+    def _record(self, row: NotificationHistory, result: DeliveryResult) -> None:
+        attempts = row.attempts + 1
+        if result.ok:
+            self._history.update_status(
+                row.id, status="sent", attempts=attempts, last_error=None
+            )
+            return
+        status = "failed" if attempts >= MAX_ATTEMPTS else "pending"
+        self._history.update_status(
+            row.id,
+            status=status,
+            attempts=attempts,
+            last_error=result.error,
+        )
+
+    def _notice(self, alert: Alert) -> AlertNotice | None:
+        solar_string = self._assets.get_string(alert.string_id)
+        if solar_string is None:
+            return None
+        inverter = self._assets.get_inverter(solar_string.inverter_id)
+        if inverter is None:
+            return None
+        plant = self._assets.get_plant(inverter.plant_id)
+        if plant is None:
+            return None
+        return AlertNotice(
+            alert_id=alert.id,
+            plant_name=plant.name,
+            plant_code=plant.code,
+            inverter_code=inverter.code,
+            string_code=solar_string.code,
+            fingerprint=alert.fingerprint,
+            severity=alert.severity,
+            first_detected_at=alert.first_detected_at,
+            confirmed_at=alert.confirmed_at,
+        )
+
+    def _recipients(self) -> list[str]:
+        return self._stored(RECIPIENTS)
+
+    def _min_severity(self) -> str:
+        value = self._stored(MIN_SEVERITY)
+        if isinstance(value, str):
+            return value
+        return str(notification_default(MIN_SEVERITY))
+
+    def _stored(self, key: str) -> object:
+        row = self._configuration.get(CATEGORY, key)
+        if row is None:
+            return notification_default(key)
+        try:
+            return prepare_notification_value(key, row.value_json)
+        except ValidationError:
+            logger.warning("notification configuration ignored key=%s", key)
+            return notification_default(key)
+
+
+def _email_channel(settings: Settings) -> EmailChannel:
+    return EmailChannel(
+        host=settings.smtp_host,
+        port=settings.smtp_port,
+        username=settings.smtp_user.get_secret_value(),
+        password=settings.smtp_password.get_secret_value(),
+        sender=settings.smtp_from,
+    )
