@@ -164,4 +164,8 @@ Source health was reachable. The source time on this capture is 28 September 202
 
 The app can be installed. The name is SolarAIM, and the display mode is standalone. **Install** appears in the shell when the browser offers to install the app, and it hides when the app is already installed. The captures above were taken in a browser session that did not offer install, so the button is not in those pictures.
 
-The installed app keeps a copy of the application shell. It does not keep plant data for offline use. Readings, flags, alerts, and settings still come from the API while the browser is online. Offline plant data is a later phase.
+The installed app keeps a copy of the application shell. After one signed-in session, it also keeps the last overview, heatmap, flags, alerts list, and maintenance list, plus the last ten string pages that were opened. Times on the offline banner use the plant timezone, the same way the other screens do.
+
+When the browser is offline, an orange banner reads **Offline - showing data from HH:MM**. That time is the last successful response. Write actions stay on screen and are disabled, with the tooltip **Unavailable while offline**. Acknowledgements, maintenance edits, the monitored switch, settings, ingestion, asset-mapping confirm, and user administration do not queue and are not sent later. Coming back online clears the banner and loads the current data.
+
+**Log out** deletes the saved plant data. Opening the app offline after that shows the sign-in page only. A different account does not see the previous account's saved pages. The cache is kept for 24 hours. Sign-in, account, and operations requests are not saved in the service worker. Offline writes, background sync, and push notifications are not part of this app.
