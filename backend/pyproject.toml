@@ -18,6 +18,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "aiosmtpd==1.4.6",
     "pytest==9.1.1",
 ]
 

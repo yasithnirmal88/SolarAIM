@@ -20,6 +20,8 @@ from app.repositories.ingestion_cycles import IngestionCycleRepository
 from app.scheduler.windows import due_window_starts
 from app.services.alerts.service import AlertService
 from app.services.analysis.service import AnalysisService, CycleEvaluationResult
+from app.services.notifications.channel import NotificationChannel
+from app.services.notifications.service import NotificationService
 from app.services.baseline.builder import BaselineBuilder
 from app.services.ingestion.service import IngestionCycleResult, IngestionService
 from app.sources.base import (
@@ -107,6 +109,11 @@ def run_ingestion_window(
     dispatcher = EventDispatcher()
     alerts = AlertService(application)
     dispatcher.subscribe(ConfirmedAlertEvent, alerts.on_confirmed)
+    # Phase 9: delivery is subscribed beside the alert handler.
+    dispatcher.subscribe(
+        ConfirmedAlertEvent,
+        NotificationService(application, settings).on_confirmed,
+    )
     evaluation: CycleEvaluationResult | None = None
     try:
         evaluation = AnalysisService(
@@ -150,6 +157,22 @@ def _source_time(source: ExternalSourceClient) -> datetime | None:
         logger.warning("ingestion tick skipped: source time unavailable")
         return None
     return health.source_time
+
+
+def run_notification_retry(
+    settings: Settings,
+    channel: NotificationChannel | None = None,
+) -> None:
+    """Retry each pending notification once. The caller owns the schedule."""
+    factory = get_application_session_factory()
+    session = factory()
+    try:
+        NotificationService(session, settings, channel).retry_pending()
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
 
 
 def run_baseline_rebuild(settings: Settings, plant_id: uuid.UUID) -> None:

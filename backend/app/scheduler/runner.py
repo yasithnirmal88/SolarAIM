@@ -12,9 +12,15 @@ from apscheduler.triggers.interval import IntervalTrigger
 from app.core.config import Settings
 from app.database.application import get_application_session_factory
 from app.repositories.assets import AssetRepository
-from app.scheduler.jobs import run_baseline_rebuild, run_ingestion_tick
+from app.scheduler.jobs import (
+    run_baseline_rebuild,
+    run_ingestion_tick,
+    run_notification_retry,
+)
+from app.services.notifications.config import RETRY_INTERVAL_MINUTES
 
 INGESTION_JOB_ID = "ingestion"
+NOTIFICATION_RETRY_JOB_ID = "notification-retry"
 _BASELINE_JOB_PREFIX = "baseline-rebuild:"
 
 
@@ -30,6 +36,15 @@ def start_scheduler(settings: Settings) -> BackgroundScheduler:
         run_ingestion_tick,
         _ingestion_trigger(settings),
         id=INGESTION_JOB_ID,
+        coalesce=True,
+        max_instances=1,
+        kwargs={"settings": settings},
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        run_notification_retry,
+        IntervalTrigger(minutes=RETRY_INTERVAL_MINUTES, timezone="UTC"),
+        id=NOTIFICATION_RETRY_JOB_ID,
         coalesce=True,
         max_instances=1,
         kwargs={"settings": settings},

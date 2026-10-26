@@ -24,6 +24,12 @@ from app.services.ingestion.normalization import (
     INVERTER_STATUS_MAP_KEY,
     inverter_status_map,
 )
+from app.services.notifications.config import (
+    CATEGORY as NOTIFICATION_CATEGORY,
+    NOTIFICATION_KEYS,
+    notification_default,
+    prepare_notification_value,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +60,7 @@ _ALLOWED: dict[str, tuple[str, ...]] = {
     "detection": _DETECTION_KEYS,
     "baseline": _BASELINE_KEYS,
     "ingestion": _INGESTION_KEYS,
+    NOTIFICATION_CATEGORY: NOTIFICATION_KEYS,
 }
 _SECRET_PATTERNS = ("*secret*", "*password*", "*token*")
 _DENIED_KEYS = frozenset(
@@ -163,7 +170,19 @@ class ConfigurationService:
     def _current(self, key: str, settings: Settings) -> Any:
         if key == INVERTER_STATUS_MAP_KEY:
             return self._status_map()
+        if key in NOTIFICATION_KEYS:
+            return self._notification_value(key)
         return getattr(settings, key)
+
+    def _notification_value(self, key: str) -> Any:
+        row = self._configuration.get(NOTIFICATION_CATEGORY, key)
+        if row is None:
+            return notification_default(key)
+        try:
+            return prepare_notification_value(key, row.value_json)
+        except ValidationError:
+            logger.warning("notification configuration ignored key=%s", key)
+            return notification_default(key)
 
     def _status_map(self) -> dict[str, str]:
         row = self._configuration.get(INGESTION_CATEGORY, INVERTER_STATUS_MAP_KEY)
@@ -192,6 +211,8 @@ def _is_rejected(key: str) -> bool:
 def _prepare(key: str, value: Any) -> Any:
     if key == INVERTER_STATUS_MAP_KEY:
         return _status_map_value(value)
+    if key in NOTIFICATION_KEYS:
+        return prepare_notification_value(key, value)
     return _coerce_setting(key, value)
 
 

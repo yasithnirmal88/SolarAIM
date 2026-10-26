@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_app_session, get_current_user, require_permission
@@ -11,8 +11,13 @@ from app.models.application.user import User
 from app.schemas.alerts import AlertDetailResponse, AlertResolveRequest, AlertResponse
 from app.schemas.common import Page
 from app.schemas.evaluations import EvaluationResponse
+from app.schemas.notifications import (
+    NotificationHistoryItem,
+    NotificationHistoryResponse,
+)
 from app.services.alerts.service import AlertService
 from app.services.analysis.queries import AnalysisQuery
+from app.services.notifications.service import NotificationService
 
 router = APIRouter(tags=["alerts"])
 
@@ -104,6 +109,38 @@ def get_alert(
     return AlertDetailResponse(
         **_alert(alert).model_dump(),
         timeline=[_evaluation(row) for row in timeline],
+    )
+
+
+@router.get(
+    "/alerts/{alert_id}/notifications",
+    summary="List notification attempts",
+    description="Return delivery history for one confirmed alert.",
+)
+def list_alert_notifications(
+    alert_id: uuid.UUID,
+    request: Request,
+    _user: User = Depends(get_current_user),
+    session: Session = Depends(get_app_session),
+) -> NotificationHistoryResponse:
+    rows = NotificationService(
+        session, request.app.state.settings
+    ).list_for_alert(alert_id)
+    return NotificationHistoryResponse(
+        items=[
+            NotificationHistoryItem(
+                id=row.id,
+                alert_id=row.alert_id,
+                channel=row.channel,
+                recipient=row.recipient,
+                status=row.status,
+                attempts=row.attempts,
+                last_error=row.last_error,
+                created_at=row.created_at,
+                updated_at=row.updated_at,
+            )
+            for row in rows
+        ]
     )
 
 

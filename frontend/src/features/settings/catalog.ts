@@ -1,4 +1,9 @@
-export const configurationCategories = ['detection', 'baseline', 'ingestion'] as const
+export const configurationCategories = [
+  'detection',
+  'baseline',
+  'ingestion',
+  'notifications',
+] as const
 
 export type ConfigurationCategoryName = (typeof configurationCategories)[number]
 
@@ -21,6 +26,9 @@ const configurationDefaults: Record<string, string> = {
   inverter_status_map: 'Default is a JSON object',
   max_string_current_a: 'Default 30',
   max_string_voltage_v: 'Default 1500',
+  recipients: 'JSON array of email addresses. Default []',
+  min_severity: 'low, medium, or high. Default low',
+  notify_recovery: 'true or false. Recovery email is not sent. Default false',
 }
 
 export function categoryTitle(category: string): string {
@@ -32,6 +40,9 @@ export function categoryTitle(category: string): string {
   }
   if (category === 'ingestion') {
     return 'Ingestion'
+  }
+  if (category === 'notifications') {
+    return 'Notifications'
   }
   return category
 }

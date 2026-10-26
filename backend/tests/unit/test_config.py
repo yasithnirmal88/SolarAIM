@@ -40,6 +40,12 @@ def test_valid_settings_use_provisional_defaults(
         "JWT_EXPIRES_MINUTES",
         "SCHEDULER_ENABLED",
         "ALERTS_ENABLED",
+        "SMTP_HOST",
+        "SMTP_PORT",
+        "SMTP_USER",
+        "SMTP_PASSWORD",
+        "SMTP_FROM",
+        "FRONTEND_BASE_URL",
         "CORS_ORIGINS",
         "NORTHBOUND_BASE_URL",
         "NORTHBOUND_USER_NAME",
@@ -70,6 +76,12 @@ def test_valid_settings_use_provisional_defaults(
     assert settings.jwt_expires_minutes == 720
     assert settings.scheduler_enabled is False
     assert settings.alerts_enabled is True
+    assert settings.smtp_host == ""
+    assert settings.smtp_port == 587
+    assert settings.smtp_user.get_secret_value() == ""
+    assert settings.smtp_password.get_secret_value() == ""
+    assert settings.smtp_from == ""
+    assert settings.frontend_base_url == "http://localhost:5173"
     assert settings.cors_origins == (
         "http://localhost:5173,http://127.0.0.1:5173"
     )
@@ -127,6 +139,9 @@ def test_missing_required_values_fail(monkeypatch: pytest.MonkeyPatch) -> None:
         ("jwt_algorithm", "none"),
         ("jwt_algorithm", ""),
         ("jwt_expires_minutes", 0),
+        ("smtp_port", 0),
+        ("smtp_port", 65536),
+        ("frontend_base_url", "not-a-url"),
     ],
 )
 def test_invalid_values_fail(field: str, value: object) -> None:

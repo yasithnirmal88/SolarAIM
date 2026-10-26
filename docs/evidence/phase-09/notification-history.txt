@@ -1,0 +1,3 @@
+database=solaraim_app_test
+columns=id,alert_id,channel,recipient,status,attempts,last_error,created_at,updated_at
+c1bec77b-361d-47bf-acc3-21cbfbd56d32	25da81b0-9374-4ba3-9a88-f737eefa81fe	email	phase9-evidence@example.com	sent	1		2026-10-26T21:13:07.382216+00:00	2026-10-26T21:13:07.462555+00:00

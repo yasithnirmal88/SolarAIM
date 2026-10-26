@@ -23,6 +23,15 @@ export function isJsonSetting(key: string, saved: string): boolean {
 
 export function parseSettingValue(key: string, draft: string): unknown {
   const trimmed = draft.trim()
+  if (key === 'notify_recovery') {
+    if (trimmed === 'true') {
+      return true
+    }
+    if (trimmed === 'false') {
+      return false
+    }
+    throw new Error('Value must be true or false')
+  }
   if (key === 'inverter_status_map' || trimmed.startsWith('{') || trimmed.startsWith('[')) {
     let parsed: unknown
     try {

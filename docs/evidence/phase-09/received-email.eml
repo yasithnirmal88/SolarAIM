@@ -1,0 +1,38 @@
+From: alerts@example.com
+To: phase9-evidence@example.com
+Subject: SolarAIM medium alert on demo-inverter-01-pv02
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+ boundary="===============5854115952515871336=="
+
+--===============5854115952515871336==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Plant: Demo scenario plant (demo-scenario-plant)
+Inverter: demo-inverter-01
+String: demo-inverter-01-pv02
+Fingerprint: low_current
+Severity: medium
+First detected: 2026-09-28T05:30:00+00:00
+Confirmed at: 2026-09-28T05:40:00+00:00
+Alert: http://localhost:5173/alerts/25da81b0-9374-4ba3-9a88-f737eefa81fe
+
+--===============5854115952515871336==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<!DOCTYPE html><html><body>
+<p>Plant: Demo scenario plant (demo-scenario-plant)</p>
+<p>Inverter: demo-inverter-01</p>
+<p>String: demo-inverter-01-pv02</p>
+<p>Fingerprint: low_current</p>
+<p>Severity: medium</p>
+<p>First detected: 2026-09-28T05:30:00+00:00</p>
+<p>Confirmed at: 2026-09-28T05:40:00+00:00</p>
+<p><a href=3D"http://localhost:5173/alerts/25da81b0-9374-4ba3-9a88-f737eefa81=
+fe">Open the alert</a></p>
+</body></html>
+
+--===============5854115952515871336==--

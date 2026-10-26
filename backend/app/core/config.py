@@ -90,6 +90,14 @@ class Settings(BaseSettings):
     # False keeps evaluations and confirmation states and does not publish
     # ConfirmedAlertEvent. Nothing turns this back on.
     alerts_enabled: bool = True
+    # Empty host leaves delivery pending. Credentials stay out of logs.
+    smtp_host: str = ""
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_user: SecretStr = SecretStr("")
+    smtp_password: SecretStr = SecretStr("")
+    smtp_from: str = ""
+    # Dashboard origin used in alert links.
+    frontend_base_url: str = "http://localhost:5173"
     # Comma-separated browser origins allowed to call the API.
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
@@ -129,6 +137,18 @@ class Settings(BaseSettings):
     @classmethod
     def source_base_url_must_be_http(cls, value: str) -> str:
         return _http_url(value)
+
+    @field_validator("smtp_host", "smtp_from", mode="before")
+    @classmethod
+    def strip_smtp_text(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip()
+        return value
+
+    @field_validator("frontend_base_url")
+    @classmethod
+    def frontend_base_url_must_be_http(cls, value: str) -> str:
+        return _http_url(value).rstrip("/")
 
     @field_validator("northbound_base_url", mode="before")
     @classmethod

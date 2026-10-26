@@ -5,8 +5,8 @@ import httpx
 import pytest
 
 from app.main import create_app
-from app.scheduler.jobs import run_ingestion_tick
-from app.scheduler.runner import INGESTION_JOB_ID
+from app.scheduler.jobs import run_ingestion_tick, run_notification_retry
+from app.scheduler.runner import INGESTION_JOB_ID, NOTIFICATION_RETRY_JOB_ID
 from app.scheduler.windows import due_window_starts, floor_to_interval
 from tests.unit.test_config import _settings
 
@@ -78,7 +78,13 @@ def test_ingestion_job_is_registered_when_enabled(
                 assert job.coalesce is True
                 assert job.max_instances == 1
                 assert job.trigger.interval == timedelta(minutes=10)
-                assert len(app.state.scheduler.get_jobs()) == 1
+                retry = app.state.scheduler.get_job(NOTIFICATION_RETRY_JOB_ID)
+                assert retry is not None
+                assert retry.func is run_notification_retry
+                assert retry.coalesce is True
+                assert retry.max_instances == 1
+                assert retry.trigger.interval == timedelta(minutes=5)
+                assert len(app.state.scheduler.get_jobs()) == 2
 
     asyncio.run(request())
     assert app.state.scheduler.running is False

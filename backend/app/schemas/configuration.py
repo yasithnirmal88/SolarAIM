@@ -3,7 +3,9 @@ from typing import Any, Literal
 from app.schemas.common import RequestSchema, ResponseSchema
 
 
-ConfigurationCategory = Literal["detection", "baseline", "ingestion"]
+ConfigurationCategory = Literal[
+    "detection", "baseline", "ingestion", "notifications"
+]
 
 
 class ConfigurationItem(ResponseSchema):

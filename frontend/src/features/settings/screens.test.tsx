@@ -36,6 +36,15 @@ const ingestion = {
   ],
 }
 
+const notificationsCategory = {
+  category: 'notifications',
+  items: [
+    { key: 'recipients', value: ['ops@example.com'] },
+    { key: 'min_severity', value: 'low' },
+    { key: 'notify_recovery', value: false },
+  ],
+}
+
 const puts: { path: string; body: unknown }[] = []
 
 function categoryBody(category: string) {
@@ -44,6 +53,9 @@ function categoryBody(category: string) {
   }
   if (category === 'ingestion') {
     return ingestion
+  }
+  if (category === 'notifications') {
+    return notificationsCategory
   }
   return detection
 }
@@ -69,6 +81,11 @@ const server = setupServer(
     const value = typeof body === 'object' && body !== null && 'value' in body ? body.value : null
     return HttpResponse.json({ key, value })
   }),
+  http.post(`${origin}/api/v1/operations/test-notification`, () =>
+    HttpResponse.json({
+      results: [{ recipient: 'ops@example.com', status: 'sent', error: null }],
+    }),
+  ),
 )
 
 function renderSettings() {
@@ -184,5 +201,54 @@ describe('settings', () => {
       expect(within(form).getByRole('textbox', { name: 'low_current_ratio' })).toHaveValue('0.6')
     })
     expect(puts[0]?.body).toEqual({ value: 0.55 })
+  })
+
+  it('puts recipients, minimum severity, and the recovery flag', async () => {
+    setSession('token', '2026-10-23T00:00:00Z')
+    renderSettings()
+
+    const recipients = await screen.findByRole('form', { name: 'recipients' })
+    fireEvent.change(within(recipients).getByRole('textbox', { name: 'recipients' }), {
+      target: { value: '["plant@example.com","plant@example.com"]' },
+    })
+    fireEvent.click(within(recipients).getByRole('button', { name: 'Save' }))
+
+    const severity = await screen.findByRole('form', { name: 'min_severity' })
+    fireEvent.change(within(severity).getByRole('textbox', { name: 'min_severity' }), {
+      target: { value: 'high' },
+    })
+    fireEvent.click(within(severity).getByRole('button', { name: 'Save' }))
+
+    const recovery = await screen.findByRole('form', { name: 'notify_recovery' })
+    fireEvent.change(within(recovery).getByRole('textbox', { name: 'notify_recovery' }), {
+      target: { value: 'false' },
+    })
+    fireEvent.click(within(recovery).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(puts).toEqual([
+        {
+          path: '/api/v1/configuration/notifications/recipients',
+          body: { value: ['plant@example.com', 'plant@example.com'] },
+        },
+        {
+          path: '/api/v1/configuration/notifications/min_severity',
+          body: { value: 'high' },
+        },
+        {
+          path: '/api/v1/configuration/notifications/notify_recovery',
+          body: { value: false },
+        },
+      ])
+    })
+    expect(screen.getByText(/Recovery email is not sent/)).toBeInTheDocument()
+  })
+
+  it('posts a test notification for the master user', async () => {
+    setSession('token', '2026-10-23T00:00:00Z')
+    renderSettings()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Send test notification' }))
+    expect(await screen.findByText('Test notification sent')).toBeInTheDocument()
   })
 })

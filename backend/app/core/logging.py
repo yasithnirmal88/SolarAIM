@@ -28,6 +28,12 @@ def redact(text: str, secrets: Sequence[str]) -> str:
 
 def secrets_from_settings(settings: Settings) -> tuple[str, ...]:
     found = [settings.jwt_secret.get_secret_value()]
+    for secret in (
+        settings.smtp_password.get_secret_value(),
+        settings.smtp_user.get_secret_value(),
+    ):
+        if secret:
+            found.append(secret)
     for url in (settings.application_database_url, settings.telemetry_database_url):
         password = urlsplit(url).password
         if password:
