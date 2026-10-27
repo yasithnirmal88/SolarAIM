@@ -72,6 +72,8 @@ The page shows the plant name and timezone, then one tile each for power, energy
 
 Power is the latest stored plant reading, in kW, with the time of that reading, or the text **No plant reading**. Energy shows daily yield and total yield in kWh. Irradiance is the latest environment point in the anchored hour, or **No environment**, with a line of that hour beside the number. Strings shows monitored count / string count. Alerts shows high, medium, and low counts in the severity colours. Flags is an outline count, kept distinct from an alert. Last cycle shows a status chip and the window.
 
+**Yield today** is a bar chart for the plant-local calendar day that contains the anchor. Each bar is the change in `daily_yield_kwh` between readings in that hour and the previous hour. An empty day says **No yield readings for this day**.
+
 When the latest plant reading is inside the last hour, irradiance still ends at the current time. When that reading is older, the hour ends on the reading. The 24-hour alert list uses that same instant, or the newest confirmed time on the loaded page when the plant reading has no time. If that instant is older than 24 hours, the list ends there. The page then says **Readings as of** and the plant time. A live plant stays on the current time. If the alert list is cut short, the page says the timeline is truncated. Each row shows the severity colour, the fingerprint, the status, and the time.
 
 ![Overview](../evidence/phase-07/overview.png)

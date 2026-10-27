@@ -65,6 +65,37 @@
     "limit": 0,
     "offset": 0
   },
+  "plantReadingsToday": {
+    "items": [
+      {
+        "observed_at": "2026-10-22T02:30:00.000Z",
+        "active_power_kw": 8,
+        "daily_yield_kwh": 20,
+        "total_yield_kwh": 1400
+      },
+      {
+        "observed_at": "2026-10-22T03:30:00.000Z",
+        "active_power_kw": 10,
+        "daily_yield_kwh": 35,
+        "total_yield_kwh": 1415
+      },
+      {
+        "observed_at": "2026-10-22T12:05:00.000Z",
+        "active_power_kw": 12.5,
+        "daily_yield_kwh": 80.2,
+        "total_yield_kwh": 1400
+      }
+    ],
+    "total": 3,
+    "limit": 3,
+    "offset": 0
+  },
+  "emptyPlantReadingsToday": {
+    "items": [],
+    "total": 0,
+    "limit": 0,
+    "offset": 0
+  },
   "flags": {
     "items": [],
     "total": 4,

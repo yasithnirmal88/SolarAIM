@@ -1,7 +1,7 @@
 import { MantineProvider } from '@mantine/core'
 import { Notifications } from '@mantine/notifications'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { configure, render, screen, fireEvent, within } from '@testing-library/react'
+import { configure, render, screen, fireEvent, within, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { type ReactNode } from 'react'
@@ -23,6 +23,9 @@ const origin = 'http://127.0.0.1:8000'
 
 let reading: typeof overview.reading | typeof overview.nullReading = overview.reading
 let environment: typeof overview.environment | typeof overview.emptyEnvironment = overview.environment
+let plantReadingsToday:
+  | typeof overview.plantReadingsToday
+  | typeof overview.emptyPlantReadingsToday = overview.plantReadingsToday
 
 function timelinePage(total = 2) {
   return {
@@ -47,6 +50,7 @@ function alertsResponse(request: Request) {
 const server = setupServer(
   http.get(`${origin}/api/v1/plants`, () => HttpResponse.json(overview.plants)),
   http.get(`${origin}/api/v1/plants/:plantId/plant-reading`, () => HttpResponse.json(reading)),
+  http.get(`${origin}/api/v1/plants/:plantId/plant-readings`, () => HttpResponse.json(plantReadingsToday)),
   http.get(`${origin}/api/v1/plants/:plantId/environment`, () => HttpResponse.json(environment)),
   http.get(`${origin}/api/v1/plants/:plantId/flags`, () => HttpResponse.json(overview.flags)),
   http.get(`${origin}/api/v1/plants/:plantId/alerts`, ({ request }) => alertsResponse(request)),
@@ -83,6 +87,7 @@ describe('overview and ingestion', () => {
   afterEach(() => {
     reading = overview.reading
     environment = overview.environment
+    plantReadingsToday = overview.plantReadingsToday
     server.resetHandlers()
     clearSession()
     clearStoredPlantId()
@@ -112,6 +117,27 @@ describe('overview and ingestion', () => {
     expect(screen.queryByText('stale_gap')).not.toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Alert timeline' })).getByText('high')).toBeInTheDocument()
     expect(screen.getByText(/Readings as of/)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Yield today' })).toBeInTheDocument()
+  })
+
+  it('requests plant readings for the anchored local day', async () => {
+    let from = ''
+    let to = ''
+    server.use(
+      http.get(`${origin}/api/v1/plants/:plantId/plant-readings`, ({ request }) => {
+        from = new URL(request.url).searchParams.get('from') ?? ''
+        to = new URL(request.url).searchParams.get('to') ?? ''
+        return HttpResponse.json(overview.plantReadingsToday)
+      }),
+    )
+
+    renderPage(<OverviewPage />)
+
+    expect(await screen.findByRole('region', { name: 'Yield today' })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(from).toMatch(/2026-10-22T00:00:00/)
+      expect(to).toMatch(/2026-10-23T00:00:00/)
+    })
   })
 
   it('keeps an irradiance point and a confirmed alert from a reading weeks ago', async () => {

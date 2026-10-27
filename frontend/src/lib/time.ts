@@ -53,6 +53,35 @@ function pad(value: number): string {
   return String(value).padStart(2, '0')
 }
 
+export function isSamePlantLocalDay(instant: Date, dayAnchor: Date, timeZone: string): boolean {
+  const left = zonedParts(instant, timeZone)
+  const right = zonedParts(dayAnchor, timeZone)
+  return left.year === right.year && left.month === right.month && left.day === right.day
+}
+
+export function localHourInZone(instant: Date, timeZone: string): number {
+  return zonedParts(instant, timeZone).hour
+}
+
+/** Half-open range for the plant-local calendar day that contains `dayAnchor`. */
+export function plantLocalCalendarDayRange(
+  dayAnchor: Date,
+  timeZone: string,
+): { from: string; to: string } {
+  const parts = zonedParts(dayAnchor, timeZone)
+  const from = plantLocalToOffsetIso(
+    `${parts.year}-${pad(parts.month)}-${pad(parts.day)}T00:00`,
+    timeZone,
+  )
+  const nextUtc = Date.UTC(parts.year, parts.month - 1, parts.day + 1)
+  const next = new Date(nextUtc)
+  const to = plantLocalToOffsetIso(
+    `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}T00:00`,
+    timeZone,
+  )
+  return { from, to }
+}
+
 export function formatClockInTimeZone(instant: Date, timeZone: string): string {
   if (Number.isNaN(instant.getTime())) {
     return '--:--'

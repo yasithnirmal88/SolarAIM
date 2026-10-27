@@ -1,12 +1,12 @@
 import { Anchor, Badge, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core'
-import { type ReactNode } from 'react'
+import { type ReactNode, useMemo } from 'react'
 import { Link } from 'react-router'
-import { Line, LineChart } from 'recharts'
+import { Bar, BarChart, Line, LineChart, ResponsiveContainer, XAxis, YAxis } from 'recharts'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
 import { useSelectedPlant } from '../../app/selectedPlant.ts'
 import { apiErrorMessage } from '../../lib/apiError.ts'
 import { formatEnergyKwh, formatIrradiance, formatPowerKw } from '../../lib/format.ts'
-import { formatInTimeZone, HOUR_MS, parseInstant, windowEndsAtNow } from '../../lib/time.ts'
+import { DAY_MS, formatInTimeZone, HOUR_MS, parseInstant, windowEnd, windowEndsAtNow } from '../../lib/time.ts'
 import {
   addSeverity,
   countBySeverity,
@@ -20,11 +20,13 @@ import {
   useFlagCount,
   usePlantDetail,
   usePlantReading,
+  usePlantReadingsToday,
   useRecentEnvironment,
   type AlertItem,
   type PlantDetail,
   type PlantReading,
 } from './queries.ts'
+import { hasYieldChartData, hourlyYieldBars } from './yieldToday.ts'
 
 function severityColor(severity: string): string {
   if (severity === 'high') {
@@ -56,12 +58,21 @@ export function OverviewPage() {
   const { plantId, plant } = useSelectedPlant()
   const detail = usePlantDetail(plantId)
   const reading = usePlantReading(plantId)
+  const timeZone = detail.data?.timezone ?? plant?.timezone ?? 'UTC'
+  const plantReadingsToday = usePlantReadingsToday(plantId, timeZone)
   const environment = useRecentEnvironment(plantId)
   const flags = useFlagCount(plantId)
   const timeline = useAlertTimeline(plantId)
   const openAlerts = useAlertsByStatus(plantId, 'open')
   const acknowledgedAlerts = useAlertsByStatus(plantId, 'acknowledged')
-  const timeZone = detail.data?.timezone ?? plant?.timezone ?? 'UTC'
+  const dayAnchor = useMemo(() => {
+    const anchor = parseInstant(reading.data?.observed_at ?? null)
+    return windowEnd(new Date(), anchor, DAY_MS)
+  }, [reading.data?.observed_at])
+  const yieldBars = useMemo(
+    () => hourlyYieldBars(plantReadingsToday.data?.items ?? [], dayAnchor, timeZone),
+    [plantReadingsToday.data?.items, dayAnchor, timeZone],
+  )
   const storedAt = reading.data?.observed_at ?? null
   const irradianceAsOf =
     storedAt !== null && !windowEndsAtNow(new Date(), parseInstant(storedAt), HOUR_MS) ? storedAt : null
@@ -110,6 +121,11 @@ export function OverviewPage() {
         <FlagsTile total={flags.data?.total} pending={flags.isPending && plantId !== null} error={flags.error} />
         <CycleTile plant={detail.data} timeZone={timeZone} />
       </SimpleGrid>
+      <YieldTodayChart
+        bars={yieldBars}
+        pending={plantReadingsToday.isPending && plantId !== null}
+        error={plantReadingsToday.error}
+      />
       <section aria-label="Alert timeline">
         <Title order={2}>Alerts in the last 24 hours</Title>
         {timeline.error != null ? (
@@ -226,6 +242,45 @@ function IrradianceTile({
         </Group>
       )}
     </Tile>
+  )
+}
+
+const yieldBarFill = '#2f9e44'
+
+function YieldTodayChart({
+  bars,
+  pending,
+  error,
+}: {
+  readonly bars: ReturnType<typeof hourlyYieldBars>
+  readonly pending: boolean
+  readonly error: unknown
+}) {
+  return (
+    <Paper component="section" aria-label="Yield today" withBorder p="md" radius="md">
+      <Stack gap="sm">
+        <Title order={2}>Yield today</Title>
+        {error != null ? (
+          <Text c="red">{apiErrorMessage(error, 'Could not load yield history')}</Text>
+        ) : null}
+        {pending ? <Text>Loading yield history</Text> : null}
+        {!pending && error == null ? (
+          hasYieldChartData(bars) ? (
+            <div style={{ width: '100%', height: 220 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={bars} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+                  <XAxis dataKey="label" tick={{ fontSize: 11 }} interval={2} />
+                  <YAxis tick={{ fontSize: 11 }} width={40} unit=" kWh" />
+                  <Bar dataKey="yield_kwh" fill={yieldBarFill} isAnimationActive={false} name="Yield" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <Text>No yield readings for this day</Text>
+          )
+        ) : null}
+      </Stack>
+    </Paper>
   )
 }
 

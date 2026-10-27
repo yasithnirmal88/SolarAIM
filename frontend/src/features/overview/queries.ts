@@ -2,11 +2,20 @@ import { useQuery } from '@tanstack/react-query'
 import { apiPath, getJson } from '../../api/json.ts'
 import type { components } from '../../api/schema.d.ts'
 import { LIVE_REFETCH_INTERVAL_MS } from '../../lib/liveQuery.ts'
-import { DAY_MS, HOUR_MS, lastHourRange, parseInstant, windowEnd, windowEndsAtNow } from '../../lib/time.ts'
+import {
+  DAY_MS,
+  HOUR_MS,
+  lastHourRange,
+  parseInstant,
+  plantLocalCalendarDayRange,
+  windowEnd,
+  windowEndsAtNow,
+} from '../../lib/time.ts'
 import { newestConfirmedAt, recentAlerts } from './overviewStats.ts'
 
 export type PlantDetail = components['schemas']['PlantDetailResponse']
 export type PlantReading = components['schemas']['PlantReadingResponse']
+export type PlantReadingsPage = components['schemas']['Page_PlantReadingHistoryPoint_']
 export type EnvironmentPage = components['schemas']['Page_EnvironmentReadingPoint_']
 export type FlagPage = components['schemas']['Page_FlagResponse_']
 export type AlertPage = components['schemas']['Page_AlertResponse_']
@@ -38,6 +47,27 @@ export function usePlantReading(plantId: string | null) {
     enabled: plantId !== null,
     ...live,
     queryFn: () => getJson<PlantReading>(`/api/v1/plants/${plantId}/plant-reading`),
+  })
+}
+
+export function usePlantReadingsToday(plantId: string | null, timeZone: string) {
+  const reading = usePlantReading(plantId)
+  const anchorIso = reading.data?.observed_at ?? null
+  const anchor = parseInstant(anchorIso)
+  const readingSettled = reading.isSuccess || reading.isError
+  const liveWindow = windowEndsAtNow(new Date(), anchor, DAY_MS)
+  return useQuery({
+    queryKey: ['plants', plantId, 'plant-readings', 'day', anchorIso, timeZone],
+    enabled: plantId !== null && readingSettled && timeZone.length > 0,
+    refetchInterval: liveWindow ? LIVE_REFETCH_INTERVAL_MS : false,
+    queryFn: () => {
+      const now = new Date()
+      const dayAnchor = windowEnd(now, anchor, DAY_MS)
+      const range = plantLocalCalendarDayRange(dayAnchor, timeZone)
+      return getJson<PlantReadingsPage>(
+        apiPath(`/api/v1/plants/${plantId}/plant-readings`, { from: range.from, to: range.to }),
+      )
+    },
   })
 }
 
