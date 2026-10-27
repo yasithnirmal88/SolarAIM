@@ -161,3 +161,59 @@ validation, PDF structure), `backend/tests/integration/test_performance_routes.p
 (end-to-end numbers with a real baseline cell, unset values, no-baseline day,
 range bounds, CSV and PDF), `frontend/src/features/reports/*.test.ts(x)` and
 two new Settings tests.
+
+## Task 6: smarter alerts (grouping, shelving, hourly digest)
+
+### Grouping
+`GET /api/v1/plants/{id}/alert-groups` (permission `view`; `status`, `severity`,
+`limit`, `offset`) groups alerts by string and alarm type (`string_id` +
+`fingerprint`). Each group carries `count`, `active_count`, the highest
+severity, the earliest `first_detected_at`, the latest `last_seen_at` and the
+newest alert. On `/alerts` the "View" control switches between "List" and
+"Grouped by string + type" (`?view=grouped`). Clicking a group opens its newest
+alert in the drawer.
+
+### Shelve for 2 h
+- `POST /alerts/{id}/shelve` and `/unshelve` need `acknowledge_alerts`, the
+  same permission as acknowledge. Viewers don't see the button.
+- Only open or acknowledged alerts can be shelved. Shelving a resolved alert
+  returns 409. Shelving again restarts the 2 h.
+- Every shelve, manual unshelve and expiry is audited (`alert.shelve` and
+  `alert.unshelve` with `reason` manual/expired). Expiry rows have no user.
+- "Shelved" is computed against the current time, so a shelf lapses on its
+  own. The `alert-shelf-expiry` job runs every minute; it clears the columns
+  and writes the audit row. Resolving an alert clears its shelf.
+- The list hides shelved alerts by default (`shelved=false`). "Show shelved"
+  brings them back with "Shelved until …" under the status. The drawer has
+  "Shelve for 2 h" or "Unshelve" plus a "Shelved until" row.
+- Migration `0007` adds `alerts.shelved_until`, `shelved_by` and `shelved_at`.
+
+### Hourly email digest
+- New notification setting `delivery_mode`: `immediate` (default, unchanged
+  behaviour) or `hourly_digest`.
+- In digest mode, a confirmed alert sends no immediate mail. The
+  `notification-digest` job runs at minute 1 of every UTC hour and sends one
+  email per recipient. The email lists the alerts confirmed in the previous
+  whole hour, grouped by inverter/string/type with "×N", and leaves out shelved
+  alerts and alerts below `min_severity`.
+- Digests reuse `notification_history`: a `kind` column (`alert`/`digest`),
+  `window_start`/`window_end`, and a nullable `alert_id`. A partial unique
+  index on (recipient, window_start) for digests makes the job idempotent.
+- Failed digests go through the same retry path: they are re-rendered on retry,
+  and a row fails if every alert in the window is gone.
+- Endpoints: `GET /operations/digests` (view) and `POST
+  /operations/send-digest` (run_operations, sends the previous hour now).
+
+Notes and what is left:
+- The dev mock only produced one confirmation per string, so the grouped
+  screenshot shows groups of 1. Grouping by count >1 is covered by
+  `test_alert_ops.py`.
+- There is no UI page for digest history yet. The API exists.
+- Shelving is per alert, not per group.
+
+Tests:
+- `backend/tests/integration/test_alert_ops.py` (11 tests: groups, role
+  gating, audit, expiry, digest grouping, idempotency, retry, routes)
+- digest template and delivery mode parsing in `test_notification_templates.py`
+- `frontend/src/features/alerts/shelf.test.ts`
+- 4 new alerts screen tests and a Settings PUT test

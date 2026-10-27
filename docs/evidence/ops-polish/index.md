@@ -41,3 +41,15 @@ neither is a real plant figure, and both were cleared again afterwards.
   `t5-overview-performance-dark.png`: Overview "Performance, last 7 days" card.
 - `t5-settings-economics.png`: `/settings#settings-economics`, both values "Not
   set".
+
+## Task 6: grouping, shelving, digest
+Dev data. The low_current alert on pv10 was shelved for the screenshots and
+expires on its own.
+- `t6-alerts-grouped.png`, `t6-alerts-grouped-dark.png`: `/alerts?view=grouped`
+  with count, active, first/last seen and the newest status.
+- `t6-alerts-list-hides-shelved.png`: the default list without the shelved alert.
+- `t6-alerts-list-show-shelved.png`: "Show shelved" ticked, "Shelved until …"
+  under the status.
+- `t6-alert-shelved-drawer.png`, `t6-alert-shelved-drawer-dark.png`: drawer with
+  "Unshelve" and the "Shelved until" row.
+- `t6-settings-delivery-mode.png`: Notifications settings with `delivery_mode`.
