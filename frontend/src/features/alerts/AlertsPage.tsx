@@ -318,8 +318,8 @@ function AlertTable({
                   </Link>
                 </Table.Td>
                 <Table.Td>{sentence(alert.status)}</Table.Td>
-                <Table.Td className="aim-mono">{formatInTimeZone(alert.confirmed_at, timeZone)}</Table.Td>
-                <Table.Td className="aim-mono">
+                <Table.Td className="aim-time">{formatInTimeZone(alert.confirmed_at, timeZone)}</Table.Td>
+                <Table.Td className="aim-time">
                   {alert.recovered_at === null ? '—' : formatInTimeZone(alert.recovered_at, timeZone)}
                 </Table.Td>
               </Table.Tr>

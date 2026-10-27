@@ -170,7 +170,7 @@ function TaskTable({
                   </Link>
                 )}
               </Table.Td>
-              <Table.Td className="aim-mono">{formatInTimeZone(task.created_at, timeZone)}</Table.Td>
+              <Table.Td className="aim-time">{formatInTimeZone(task.created_at, timeZone)}</Table.Td>
               <Table.Td>{task.completion_note ?? '—'}</Table.Td>
               {canManage ? (
                 <Table.Td>
@@ -346,7 +346,6 @@ function CreateTaskForm({
                 }}
                 error={submitted && missingAsset ? 'Enter the asset id' : undefined}
                 required
-                classNames={{ input: 'aim-mono' }}
               />
             </>
           )}

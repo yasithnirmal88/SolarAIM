@@ -261,7 +261,7 @@ export function OverviewPage() {
         />
         <div className="aim-kpi">
           <p className="aim-kpi-label">
-            Open alarms {openAlertTotal === null ? '' : <span className="aim-mono">({openAlertTotal})</span>}
+            Open alarms {openAlertTotal === null ? '' : `(${openAlertTotal})`}
           </p>
           <div className="aim-kpi-alarms" aria-label="Open alarms by priority">
             <StatusMark kind="p1" title="High">{`High: ${severity?.high ?? '–'}`}</StatusMark>
@@ -730,7 +730,7 @@ function AlertTimeline({
                 </Table.Td>
                 <Table.Td>{stringLabels.get(alert.string_id) ?? 'String'}</Table.Td>
                 <Table.Td>{sentence(alert.status)}</Table.Td>
-                <Table.Td className="aim-mono">{formatInTimeZone(alert.confirmed_at, timeZone)}</Table.Td>
+                <Table.Td className="aim-time">{formatInTimeZone(alert.confirmed_at, timeZone)}</Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>

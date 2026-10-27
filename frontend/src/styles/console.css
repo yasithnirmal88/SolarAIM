@@ -63,10 +63,19 @@ body {
   font-size: 13px;
 }
 
+/* Typography: IBM Plex Sans for every label, heading, table cell and row name.
+   Monospace is reserved for numeric readouts (.aim-mono); other numbers use tabular figures. */
 .aim-mono,
 code {
   font-family: var(--aim-mono);
   font-size: 12px;
+  letter-spacing: -0.01em;
+}
+
+.aim-time {
+  color: var(--aim-ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 a {
@@ -588,7 +597,9 @@ a.aim-kpi:focus-visible {
   color: var(--aim-live);
   font-size: 20px;
   line-height: 24px;
-  font-weight: 500;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -758,15 +769,17 @@ a.aim-kpi:focus-visible {
 
 .aim-num {
   text-align: right !important;
-  font-family: var(--aim-mono);
-  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .aim-id {
-  font-family: var(--aim-mono);
-  font-size: 12px;
   color: var(--aim-ink);
+  font-weight: 500;
   text-decoration: none;
+}
+
+a.aim-id {
+  color: var(--aim-accent);
 }
 
 a.aim-id:hover {
@@ -932,8 +945,8 @@ a.aim-id:hover {
 
 .aim-kv > span:last-child,
 .aim-kv > strong {
-  font-family: var(--aim-mono);
-  font-weight: 400;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
@@ -957,16 +970,16 @@ a.aim-id:hover {
 }
 
 .aim-matrix-colhead {
-  font-family: var(--aim-mono);
   font-size: 10px;
+  font-variant-numeric: tabular-nums;
   line-height: 12px;
   color: var(--aim-ink-3);
   text-align: center;
 }
 
 .aim-matrix-rowhead {
-  font-family: var(--aim-mono);
   font-size: 12px;
+  font-weight: 500;
   color: var(--aim-ink);
   white-space: nowrap;
   overflow: hidden;
@@ -975,8 +988,8 @@ a.aim-id:hover {
 }
 
 .aim-matrix-summary {
-  font-family: var(--aim-mono);
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
   color: var(--aim-ink-2);
   text-align: right;
   white-space: nowrap;
@@ -1081,8 +1094,8 @@ a.aim-id:hover {
 .aim-hover-line {
   min-height: 18px;
   margin: 2px 0 4px;
-  font-family: var(--aim-mono);
-  font-size: 11.5px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--aim-ink-2);
   white-space: nowrap;
   overflow: hidden;
@@ -1109,8 +1122,8 @@ a.aim-id:hover {
 }
 
 .aim-reading-line strong {
-  font-family: var(--aim-mono);
-  font-weight: 400;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
