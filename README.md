@@ -4,6 +4,32 @@ SolarAIM watches every PV string of a solar plant. Every 10 minutes it reads str
 
 Until the real Huawei FusionSolar Northbound API is connected, the data comes from `mock-fusionsolar`. It replays downloaded FusionSolar xlsx reports against a simulated clock.
 
+## Features
+
+- **Overview**: power, yield, irradiance and temperatures with change vs yesterday, active alarms, the lowest strings, a string matrix, and yield by day, month or year. When it is dark, the Overview shows the last daylight cycle.
+- **Heatmap**: every string on one screen, coloured by actual ÷ expected current. A 252-string plant (9 × 28) fits at 1366×768.
+- **String detail**: current, expected current, voltage and irradiance over 6 h to 7 d, with each cycle's evaluation.
+- **Detection**: a learned baseline per string, irradiance bucket, hour and month. Low, high and zero current is flagged after one cycle and becomes an alert after two in a row. Recovery is detected.
+- **Alerts**: acknowledge, resolve with a note, bulk acknowledge, and a detail drawer with the evaluation timeline. Alerts can be grouped by string and type (count, first and last seen). An alert can be **shelved for 2 h**, which is role-gated, audited, and lifts on its own.
+- **Notifications**: email for each confirmed alert, or an **hourly digest**. Failed sends are retried, and there is a delivery history.
+- **Performance**: daily performance ratio, kWh lost per low string, LKR lost at the configured tariff, and week reports as CSV and PDF.
+- **Maintenance**: tasks linked to plant, inverter, string or panel, with due dates and overdue marking.
+- **Administration**: users and roles (Administrator, Operator, Viewer), settings, ingestion runs and asset mapping. Changes are written to the audit log.
+- **PWA**: installable. Each page is its own lazily loaded chunk, all chunks are precached, and a warm session opens offline from cached data with writes disabled.
+- **Light and dark** themes.
+
+## Screenshots
+
+Dev data at 1366×768. More shots per change are in [docs/evidence/ops-polish/](docs/evidence/ops-polish/index.md).
+
+| | |
+|---|---|
+| ![Overview](docs/screenshots/overview.png) Overview | ![Overview, dark](docs/screenshots/overview-dark.png) Overview, dark |
+| ![Heatmap](docs/screenshots/heatmap.png) Heatmap | ![String detail](docs/screenshots/string-detail.png) String detail |
+| ![Alerts grouped](docs/screenshots/alerts-grouped.png) Alerts grouped by string and type | ![Alert drawer](docs/screenshots/alert-drawer.png) Alert drawer, shelved |
+| ![Reports](docs/screenshots/reports.png) Reports: PR, kWh and LKR lost | ![Maintenance](docs/screenshots/maintenance.png) Maintenance |
+| ![Settings](docs/screenshots/settings.png) Settings | |
+
 ## Architecture
 
 ```text

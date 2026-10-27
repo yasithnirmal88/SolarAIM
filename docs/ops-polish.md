@@ -246,3 +246,13 @@ Tests:
   `getByRole('link', { name: 'Settings' })` match two links. Navigation
   link lookups in the e2e specs now use `exact: true`.
 - The chunk size warning limit is unchanged (Vite default, 500 kB).
+
+## Task 8: README and release
+
+- README has new "Features" and "Screenshots" sections. Its screenshots are
+  in `docs/screenshots/`, copied from this run's 1366×768 shots.
+- `fix/ui-bugs` was already in `main` (0 commits ahead). `main` is an ancestor
+  of `feat/ops-polish`, so the merge is a fast-forward.
+- `main` is pushed only after backend pytest, mock tests, vitest, lint, tsc,
+  build and the full Playwright e2e suite all pass on the final commit.
+- No tag was created or pushed.

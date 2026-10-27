@@ -60,3 +60,7 @@ These look the same as before. The point is that they render from lazy chunks.
   "Month" yield chart, which loads from `OverviewCharts-*.js` (recharts in
   `CartesianChart-*.js`).
 - `t7-heatmap-lazy.png`: `/inverters` from the `HeatmapPage-*.js` chunk.
+
+## Task 8: README
+- `t8-string-detail.png`: String detail for pv10 (dev data, 24 h).
+- The README screenshots are copies in `docs/screenshots/`.
