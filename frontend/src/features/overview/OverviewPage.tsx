@@ -1,9 +1,10 @@
-import { Badge, Box, Group, Stack, Text } from '@mantine/core'
+import { Stack, Table, Text } from '@mantine/core'
+import { PageTitle } from '../../components/PageTitle.tsx'
+import { AlertMark, StatusMark, cycleMark, sentence } from '../../components/StatusMark.tsx'
 import { type ReactNode, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, XAxis, YAxis } from 'recharts'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
-import { BoltIcon, PanelIcon, StringsIcon, SunIcon, ThermoIcon, WindIcon, YieldIcon } from '../../app/icons.tsx'
 import { useSelectedPlant } from '../../app/selectedPlant.ts'
 import { apiErrorMessage } from '../../lib/apiError.ts'
 import { formatEnergyKwh, formatIrradiance, formatPowerKw } from '../../lib/format.ts'
@@ -40,7 +41,6 @@ import {
   useRecentEnvironment,
   type AlertItem,
   type PlantDetail,
-  type PlantReading,
 } from './queries.ts'
 import {
   dailyYieldBars,
@@ -54,26 +54,6 @@ import {
   yieldBeforeFirstReading,
   type PeriodYieldBar,
 } from './yieldToday.ts'
-
-function cycleColor(status: string): string {
-  if (status === 'succeeded') {
-    return 'green'
-  }
-  if (status === 'partial') {
-    return 'yellow'
-  }
-  if (status === 'failed') {
-    return 'red'
-  }
-  return 'gray'
-}
-
-function severityClass(severity: string): string {
-  if (severity === 'high' || severity === 'medium' || severity === 'low') {
-    return `aim-sev aim-sev-${severity}`
-  }
-  return 'aim-sev aim-sev-other'
-}
 
 export function OverviewPage() {
   const { plantId, plant } = useSelectedPlant()
@@ -202,111 +182,98 @@ export function OverviewPage() {
     [stringQueries, latest.data?.items, thresholds.low, thresholds.high],
   )
 
+  const matrixGroups = (invertersQuery.data ?? [])
+    .map((inverter, index) => ({ inverter, strings: stringQueries[index]?.data ?? [] }))
+    .sort((left, right) => left.inverter.code.localeCompare(right.inverter.code))
+  const latestByString = new Map((latest.data?.items ?? []).map((item) => [item.string_id, item]))
+  const loadingPower = reading.isPending && plantId !== null
+  const powerValue =
+    reading.error != null
+      ? 'Could not load plant power'
+      : reading.data
+        ? reading.data.active_power_kw === null
+          ? 'No plant reading'
+          : formatPowerKw(reading.data.active_power_kw)
+        : loadingPower
+          ? 'Loading plant power'
+          : '—'
+  const yieldToday = reading.data
+    ? reading.data.daily_yield_kwh === null
+      ? 'No daily yield'
+      : formatEnergyKwh(reading.data.daily_yield_kwh)
+    : loadingPower
+      ? 'Loading energy'
+      : '—'
+  const totalYield = reading.data?.total_yield_kwh == null ? '—' : formatEnergyKwh(reading.data.total_yield_kwh)
+  const irradianceValue =
+    environment.error != null
+      ? 'Could not load environment'
+      : site === undefined
+        ? 'Loading irradiance'
+        : site.irradiance === null
+          ? 'No environment'
+          : formatIrradiance(site.irradiance)
+
   return (
-    <Stack className="aim-page-stack" gap="md">
+    <Stack className="aim-page-stack" gap={8}>
+      <PageTitle>Overview</PageTitle>
       <PlantStatus />
       {detail.error != null ? <Text c="red">{apiErrorMessage(detail.error, 'Could not load the plant')}</Text> : null}
       {reading.error != null ? <Text c="red">{apiErrorMessage(reading.error, 'Could not load plant power')}</Text> : null}
       {environment.error != null ? (
         <Text c="red">{apiErrorMessage(environment.error, 'Could not load environment')}</Text>
       ) : null}
-      <section className="aim-hero aim-bleed">
-        <div className="aim-hero-head">
-          <div>
-            <h1 className="aim-kicker">Overview</h1>
-            {detail.data ? (
-              <h2 className="aim-banner-title">{detail.data.name}</h2>
-            ) : detail.isPending && plantId !== null ? (
-              <p className="aim-banner-title">Loading plant</p>
-            ) : null}
-            {readingsAsOf !== null ? (
-              <p className="aim-asof">Readings as of {formatInTimeZone(readingsAsOf, timeZone)}</p>
-            ) : null}
-          </div>
-        </div>
-        <div className="aim-hero-layout">
-          <div className="aim-kpi-grid">
-            <PowerStat reading={reading.data} pending={reading.isPending && plantId !== null} error={reading.error} />
-            <StringsStat
-              monitored={detail.data?.monitored_count}
-              total={detail.data?.string_count}
-            />
-            <EnergyStat reading={reading.data} pending={reading.isPending && plantId !== null} />
-            <IrradianceStat
-              error={environment.error}
-              site={site}
-              items={environment.data?.items}
-            />
-            <Kpi icon={<ThermoIcon />} label="Ambient" value={formatTemp(site?.ambient ?? null)} />
-            <Kpi
-              icon={<WindIcon />}
-              label="Wind"
-              value={site?.wind == null ? '—' : `${formatNumber(site.wind)} m/s`}
-            />
-          </div>
-          <Ring
-            value={latest.isSuccess ? String(inRange) : '–'}
-            label="Strings in range"
-            color="#2fbf71"
-            legend={
-              <ul className="aim-legend">
-                <LegendDot color="#2fbf71" label="Normal" />
-                <LegendDot color="#f0b429" label="Low" />
-                <LegendDot color="#e35d5d" label="High" />
-                <LegendDot color="#d5d8de" label="Not monitored" />
-              </ul>
-            }
-          />
-          <Ring
-            value={openAlertTotal === null ? '–' : String(openAlertTotal)}
-            label="Open alerts"
-            color="#f08c00"
-            legend={
-              <ul className="aim-legend">
-                <li>
-                  <span className="aim-dot" style={{ background: 'var(--aim-severity-high)' }} />
-                  High: {severity?.high ?? '–'}
-                </li>
-                <li>
-                  <span className="aim-dot" style={{ background: 'var(--aim-severity-medium)' }} />
-                  Medium: {severity?.medium ?? '–'}
-                </li>
-                <li>
-                  <span className="aim-dot" style={{ background: 'var(--aim-severity-low)' }} />
-                  Low: {severity?.low ?? '–'}
-                </li>
-                <li>
-                  <Box component="section" aria-label="Flags" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span className="aim-dot" style={{ background: 'var(--aim-severity-info)' }} />
-                    Flags {flags.data?.total ?? '–'}
-                  </Box>
-                </li>
-                {severity?.other ? (
-                  <li>
-                    <span className="aim-dot" style={{ background: '#94a3b8' }} />
-                    Other: {severity.other}
-                  </li>
-                ) : null}
-                {severityIncomplete ? <li>Severity counts are incomplete.</li> : null}
-                {flags.error != null ? (
-                  <li>{apiErrorMessage(flags.error, 'Could not load flags')}</li>
-                ) : null}
-              </ul>
-            }
-          />
-        </div>
-      </section>
-      <div className="aim-split">
-        <YieldChart view={yieldView} period={yieldPeriod} onPeriod={setYieldPeriod} />
-        <section className="aim-card" aria-label="String ranking">
-          <h2 className="aim-card-title">String ranking</h2>
-          <p className="aim-card-note">Lowest actual ÷ expected current, latest cycle</p>
-          {latest.error != null ? (
-            <Text c="red">{apiErrorMessage(latest.error, 'Could not load latest readings')}</Text>
-          ) : latest.data === undefined ? null : (
-            <RankingBody ranking={ranking} />
-          )}
+      <div className="aim-toolbar" style={{ alignItems: 'baseline' }}>
+        {detail.data ? (
+          <h2 className="aim-card-title" style={{ margin: 0 }}>{detail.data.name}</h2>
+        ) : detail.isPending && plantId !== null ? (
+          <p className="aim-meta">Loading plant</p>
+        ) : null}
+        {readingsAsOf !== null ? (
+          <p className="aim-meta" style={{ margin: 0 }}>Readings as of {formatInTimeZone(readingsAsOf, timeZone)}</p>
+        ) : null}
+        <CycleStrip plant={detail.data} timeZone={timeZone} />
+      </div>
+      <div className="aim-kpis" aria-label="Key figures">
+        <Kpi label="Power" region="Power" value={powerValue} spark={<Sparkline points={powerPoints} />} />
+        <section aria-label="Energy" style={{ display: 'contents' }}>
+          <Kpi label="Yield today" value={yieldToday} />
+          <Kpi label="Total yield" value={totalYield} />
         </section>
+        <Kpi
+          label="Irradiance"
+          value={irradianceValue}
+          sub={site?.irradiance != null ? skyLabel(site.irradiance) : undefined}
+        />
+        <Kpi
+          label="Module temp"
+          value={formatTemp(site?.module ?? null)}
+          sub={`Ambient ${formatTemp(site?.ambient ?? null)}`}
+        />
+        <Kpi label="Wind" value={site?.wind == null ? '—' : `${formatNumber(site.wind)} m/s`} />
+        <Kpi
+          label="Strings in range"
+          region="Strings"
+          value={latest.isSuccess ? String(inRange) : '—'}
+          sub={`Monitored ${detail.data?.monitored_count ?? '—'} / ${detail.data?.string_count ?? '—'}`}
+          to="/inverters"
+        />
+        <div className="aim-kpi">
+          <p className="aim-kpi-label">
+            Open alarms {openAlertTotal === null ? '' : <span className="aim-mono">({openAlertTotal})</span>}
+          </p>
+          <div className="aim-kpi-alarms" aria-label="Open alarms by priority">
+            <StatusMark kind="p1" title="High">{`High: ${severity?.high ?? '–'}`}</StatusMark>
+            <StatusMark kind="p2" title="Medium">{`Medium: ${severity?.medium ?? '–'}`}</StatusMark>
+            <StatusMark kind="p3" title="Low">{`Low: ${severity?.low ?? '–'}`}</StatusMark>
+          </div>
+          <section aria-label="Flags" className="aim-kpi-sub">
+            <StatusMark kind="diag" size={10}>{`Flags ${flags.data?.total ?? '–'}`}</StatusMark>
+            {severity?.other ? ` · Other: ${severity.other}` : null}
+          </section>
+          {severityIncomplete ? <p className="aim-kpi-sub">Severity counts are incomplete.</p> : null}
+          {flags.error != null ? <p className="aim-kpi-sub">{apiErrorMessage(flags.error, 'Could not load flags')}</p> : null}
+        </div>
       </div>
       <div className="aim-split">
         <EnergyTrendChart
@@ -315,8 +282,11 @@ export function OverviewPage() {
           error={plantReadingsToday.error}
         />
         <section className="aim-card" aria-label="Alert timeline">
-          <h2 className="aim-card-title">Alerts</h2>
-          <p className="aim-card-note">Last 24 hours</p>
+          <div className="aim-card-head">
+            <h2 className="aim-card-title">Active alarms</h2>
+            <Link className="aim-panel-link" to="/alerts">All alerts</Link>
+          </div>
+          <p className="aim-card-note">Confirmed in the last 24 hours</p>
           {timeline.error != null ? <Text c="red">{apiErrorMessage(timeline.error, 'Could not load alerts')}</Text> : null}
           {timeline.data === undefined ? (
             timeline.isPending && plantId !== null ? <Text>Loading alerts</Text> : null
@@ -330,213 +300,102 @@ export function OverviewPage() {
           )}
         </section>
       </div>
-      <section className="aim-card" aria-label="Site conditions">
-        <h2 className="aim-card-title">Site conditions</h2>
-        <div className="aim-conditions">
-          <Condition
-            icon={<ThermoIcon />}
-            tint="#fff1f0"
-            color="#d64545"
-            label="Ambient"
-            value={formatTemp(site?.ambient ?? null)}
-          />
-          <Condition
-            icon={<PanelIcon />}
-            tint="#fff6e8"
-            color="#d97706"
-            label="Module"
-            value={formatTemp(site?.module ?? null)}
-          />
-          <Condition
-            icon={<WindIcon />}
-            tint="#e8f7ff"
-            color="#0284c7"
-            label="Wind"
-            value={site?.wind == null ? '—' : `${formatNumber(site.wind)} m/s`}
-          />
-          <Condition
-            icon={<SunIcon />}
-            tint="#fff8db"
-            color="#ca8a04"
-            label="Irradiance"
-            value={site?.irradiance == null ? '—' : formatNumber(site.irradiance)}
-            unit={site?.irradiance == null ? undefined : 'W/m²'}
-          />
-        </div>
-      </section>
-      <CycleStrip plant={detail.data} timeZone={timeZone} />
+      <div className="aim-row3">
+        <YieldChart view={yieldView} period={yieldPeriod} onPeriod={setYieldPeriod} />
+        <section className="aim-card" aria-label="String ranking">
+          <div className="aim-card-head">
+            <h2 className="aim-card-title">Lowest strings</h2>
+            <span className="aim-meta" style={{ margin: 0 }}>Actual ÷ expected, latest cycle</span>
+          </div>
+          {latest.error != null ? (
+            <Text c="red">{apiErrorMessage(latest.error, 'Could not load latest readings')}</Text>
+          ) : latest.data === undefined ? null : (
+            <RankingBody ranking={ranking} lowRatio={thresholds.low} />
+          )}
+        </section>
+        <section className="aim-card" aria-label="String matrix">
+          <div className="aim-card-head">
+            <h2 className="aim-card-title">String matrix</h2>
+            <Link className="aim-panel-link" to="/inverters">Open heatmap</Link>
+          </div>
+          <div className="aim-matrix" style={{ gridTemplateColumns: `72px repeat(${Math.max(1, ...matrixGroups.map((group) => group.strings.length))}, minmax(4px, 10px))` }}>
+            {matrixGroups.map((group) => (
+              <div key={group.inverter.id} style={{ display: 'contents' }}>
+                <span className="aim-matrix-rowhead" style={{ fontSize: 11 }} title={group.inverter.name}>{group.inverter.code}</span>
+                {[...group.strings]
+                  .sort((left, right) => left.input_index - right.input_index || left.code.localeCompare(right.code))
+                  .map((string) => {
+                    const ratio = latestByString.get(string.id)?.deviation_ratio ?? null
+                    const tone = heatmapStyle(string.monitored, ratio, thresholds.low, thresholds.high).tone
+                    return <span key={string.id} className="aim-cell" data-tone={tone} style={{ height: 10, cursor: 'default' }} title={string.code} />
+                  })}
+              </div>
+            ))}
+          </div>
+          <p className="aim-meta" style={{ marginTop: 6 }}>Grey in range · orange low · blue high · hatched no baseline</p>
+        </section>
+      </div>
     </Stack>
   )
 }
 
 function Kpi({
-  icon,
   label,
   value,
-  detail,
+  sub,
+  spark,
+  region,
+  to,
 }: {
-  readonly icon: ReactNode
   readonly label: string
-  readonly value: ReactNode
-  readonly detail?: ReactNode
+  readonly value: string
+  readonly sub?: string
+  readonly spark?: ReactNode
+  readonly region?: string
+  readonly to?: string
 }) {
-  return (
-    <div className="aim-kpi">
-      <span className="aim-kpi-icon">{icon}</span>
-      <div>
-        <p className="aim-kpi-label">{label}</p>
-        <p className="aim-kpi-value">{value}</p>
-        {detail}
-      </div>
-    </div>
+  const numeric = /^[-\d.,]+\s?\S*$/.test(value) || value === '—'
+  const body = (
+    <>
+      <p className="aim-kpi-label">{label}</p>
+      <p className={numeric ? 'aim-kpi-value' : 'aim-kpi-value is-text'}>
+        {value}
+      </p>
+      {sub === undefined ? null : <p className="aim-kpi-sub">{sub}</p>}
+      {spark}
+    </>
+  )
+  if (to !== undefined) {
+    return (
+      <Link className="aim-kpi" to={to} aria-label={region} role={region === undefined ? undefined : 'region'}>
+        {body}
+      </Link>
+    )
+  }
+  return region === undefined ? (
+    <div className="aim-kpi">{body}</div>
+  ) : (
+    <section className="aim-kpi" aria-label={region}>
+      {body}
+    </section>
   )
 }
 
-function PowerStat({
-  reading,
-  pending,
-  error,
-}: {
-  readonly reading: PlantReading | undefined
-  readonly pending: boolean
-  readonly error: unknown
-}) {
-  let value: string = '—'
-  if (error != null) {
-    value = 'Could not load plant power'
-  } else if (reading) {
-    value = reading.active_power_kw === null ? 'No plant reading' : formatPowerKw(reading.active_power_kw)
-  } else if (pending) {
-    value = 'Loading plant power'
+function Sparkline({ points }: { readonly points: ReturnType<typeof powerTrendPoints> }) {
+  const values = points.filter((point) => point.power_kw !== null)
+  if (values.length < 2) {
+    return null
   }
   return (
-    <Box component="section" aria-label="Power">
-      <Kpi icon={<BoltIcon />} label="Current power" value={value} />
-    </Box>
-  )
-}
-
-function StringsStat({
-  monitored,
-  total,
-}: {
-  readonly monitored: number | undefined
-  readonly total: number | undefined
-}) {
-  return (
-    <Box component="section" aria-label="Strings">
-      <Kpi
-        icon={<StringsIcon />}
-        label="Strings monitored"
-        value={monitored === undefined || total === undefined ? '—' : `${monitored} / ${total}`}
-      />
-    </Box>
-  )
-}
-
-function EnergyStat({
-  reading,
-  pending,
-}: {
-  readonly reading: PlantReading | undefined
-  readonly pending: boolean
-}) {
-  const yieldValue = reading
-    ? reading.daily_yield_kwh === null
-      ? 'No daily yield'
-      : formatEnergyKwh(reading.daily_yield_kwh)
-    : pending
-      ? 'Loading energy'
-      : '—'
-  const total = reading?.total_yield_kwh == null ? '—' : formatEnergyKwh(reading.total_yield_kwh)
-  return (
-    <Box component="section" aria-label="Energy" className="aim-kpi-wide">
-      <Kpi icon={<YieldIcon />} label="Yield today" value={yieldValue} />
-      <Kpi icon={<YieldIcon />} label="Total yield" value={total} />
-    </Box>
-  )
-}
-
-function IrradianceStat({
-  error,
-  site,
-  items,
-}: {
-  readonly error: unknown
-  readonly site: SitePoint | undefined
-  readonly items: readonly { observed_at: string; irradiance_w_m2: number | null }[] | undefined
-}) {
-  const value =
-    error != null
-      ? 'Could not load environment'
-      : site === undefined
-        ? 'Loading irradiance'
-        : site.irradiance === null
-          ? 'No environment'
-          : formatIrradiance(site.irradiance)
-  return (
-    <Kpi
-      icon={<SunIcon />}
-      label="Irradiance"
-      value={value}
-      detail={
-        <>
-          {site?.irradiance != null ? <p className="aim-kpi-sub">{skyLabel(site.irradiance)}</p> : null}
-          {items ? <IrradianceStrip items={items} /> : null}
-        </>
-      }
-    />
-  )
-}
-
-function Ring({
-  value,
-  label,
-  color,
-  legend,
-}: {
-  readonly value: string
-  readonly label: string
-  readonly color: string
-  readonly legend: ReactNode
-}) {
-  return (
-    <div className="aim-ring-wrap">
-      <div className="aim-ring">
-        <svg viewBox="0 0 120 120" aria-hidden="true">
-          <circle cx="60" cy="60" r="48" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="10" />
-          <circle
-            cx="60"
-            cy="60"
-            r="48"
-            fill="none"
-            stroke={color}
-            strokeWidth="10"
-            strokeLinecap="round"
-            strokeDasharray="276 26"
-            transform="rotate(128 60 60)"
-          />
-        </svg>
-        <div className="aim-ring-copy">
-          <p className="aim-ring-value">{value}</p>
-          <p className="aim-ring-label">{label}</p>
-        </div>
-      </div>
-      {legend}
+    <div className="aim-kpi-spark" aria-hidden>
+      <LineChart width={64} height={22} data={values} margin={{ top: 2, right: 0, bottom: 2, left: 0 }}>
+        <Line type="linear" dataKey="power_kw" stroke="#123e6b" strokeWidth={1} dot={false} isAnimationActive={false} />
+      </LineChart>
     </div>
   )
 }
 
-function LegendDot({ color, label }: { readonly color: string; readonly label: string }) {
-  return (
-    <li>
-      <span className="aim-dot" style={{ background: color }} />
-      {label}
-    </li>
-  )
-}
-
-function RankingBody({ ranking }: { readonly ranking: StringRanking }) {
+function RankingBody({ ranking, lowRatio }: { readonly ranking: StringRanking; readonly lowRatio: number }) {
   if (ranking.kind === 'no-readings') {
     return <Text>No string readings yet</Text>
   }
@@ -554,55 +413,37 @@ function RankingBody({ ranking }: { readonly ranking: StringRanking }) {
     return <Text>No ranked strings</Text>
   }
   return (
-    <Stack gap="sm">
+    <div>
       {ranking.items.map((item) => (
-        <RankBar key={item.code} code={item.code} label={item.label} ratio={item.ratio} />
+        <RankBar key={item.code} code={item.code} label={item.label} ratio={item.ratio} lowRatio={lowRatio} />
       ))}
-    </Stack>
-  )
-}
-
-function RankBar({ code, label, ratio }: { readonly code: string; readonly label: string; readonly ratio: number }) {
-  const width = Math.max(0, Math.min(ratio, 1)) * 100
-  return (
-    <div className="aim-rank">
-      <Text size="sm" truncate title={code}>
-        {label}
-      </Text>
-      <div className="aim-rank-track" aria-hidden>
-        <div className="aim-rank-fill" style={{ width: `${width}%` }} />
-      </div>
-      <Text size="sm" ta="right">
-        {ratio.toFixed(2)}
-      </Text>
     </div>
   )
 }
 
-function Condition({
-  icon,
-  tint,
-  color,
+function RankBar({
+  code,
   label,
-  value,
-  unit,
+  ratio,
+  lowRatio,
 }: {
-  readonly icon: ReactNode
-  readonly tint: string
-  readonly color: string
+  readonly code: string
   readonly label: string
-  readonly value: string
-  readonly unit?: string
+  readonly ratio: number
+  readonly lowRatio: number
 }) {
+  const scale = 1.5
+  const width = (Math.max(0, Math.min(ratio, scale)) / scale) * 100
   return (
-    <div className="aim-condition">
-      <span className="aim-condition-icon" style={{ background: tint, color }}>
-        {icon}
+    <div className="aim-kv">
+      <span title={code}>{label}</span>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+        <span className="aim-ratio-bar" aria-hidden>
+          <span className={ratio < lowRatio ? 'is-low' : ''} style={{ width: `${width}%` }} />
+          <i style={{ left: `${(lowRatio / scale) * 100}%` }} />
+        </span>
+        <span className="aim-mono">{ratio.toFixed(2)}</span>
       </span>
-      <div>
-        <p className="aim-condition-label">{label}</p>
-        <p className="aim-condition-value"><span>{value}</span>{unit === undefined ? null : <span className="aim-condition-unit">{unit}</span>}</p>
-      </div>
     </div>
   )
 }
@@ -684,7 +525,7 @@ function formatTemp(value: number | null): string {
   return `${formatNumber(value)} °C`
 }
 
-const yieldBarFill = '#2fbf71'
+const yieldBarFill = '#6e8aa6'
 
 type YieldPeriod = 'day' | 'month' | 'year'
 
@@ -744,7 +585,7 @@ function YieldChart({
             <div className="aim-chart">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={[...view.bars]} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-                  <CartesianGrid stroke="#eef1f5" vertical={false} />
+                  <CartesianGrid stroke="#e4e6e9" vertical={false} />
                   <XAxis dataKey="label" tick={{ fontSize: 11 }} interval={view.axisInterval} />
                   <YAxis tick={{ fontSize: 11 }} width={56} />
                   <Bar dataKey="yield_kwh" fill={yieldBarFill} isAnimationActive={false} name="Yield" />
@@ -779,9 +620,11 @@ function EnergyTrendChart({
 }) {
   return (
     <section className="aim-card" aria-label="Energy trend">
-      <h2 className="aim-card-title">Energy trend</h2>
+      <div className="aim-card-head">
+        <h2 className="aim-card-title">Power today</h2>
+      </div>
       <p className="aim-chart-key">
-        <span className="aim-chart-swatch" style={{ background: '#1f9d55' }} />
+        <span className="aim-chart-swatch" style={{ background: '#123e6b' }} />
         Active power (kW)
       </p>
       {error != null ? <Text c="red">{plantHistoryErrorMessage(error, 'Could not load power history')}</Text> : null}
@@ -790,7 +633,7 @@ function EnergyTrendChart({
         <div className="aim-chart">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-              <CartesianGrid stroke="#eef1f5" vertical={false} />
+              <CartesianGrid stroke="#e4e6e9" vertical={false} />
               <XAxis
                 dataKey="minute"
                 type="number"
@@ -803,9 +646,9 @@ function EnergyTrendChart({
               <Area
                 type="monotone"
                 dataKey="power_kw"
-                stroke="#1f9d55"
-                fill="#b7ebc9"
-                strokeWidth={2}
+                stroke="#123e6b"
+                fill="#dfe6ee"
+                strokeWidth={1.5}
                 isAnimationActive={false}
                 name="Active power"
               />
@@ -818,50 +661,16 @@ function EnergyTrendChart({
   )
 }
 
-function IrradianceStrip({
-  items,
-}: {
-  readonly items: readonly { observed_at: string; irradiance_w_m2: number | null }[]
-}) {
-  const points = items
-    .filter((item) => item.irradiance_w_m2 !== null)
-    .map((item) => ({ time: item.observed_at, irradiance: item.irradiance_w_m2 }))
-    .sort((left, right) => left.time.localeCompare(right.time))
-  if (points.length === 0) {
-    return null
-  }
-  return (
-    <div aria-hidden style={{ width: 112, height: 36 }}>
-      <LineChart width={112} height={36} data={points} margin={{ top: 4, right: 4, bottom: 4, left: 4 }}>
-        <Line
-          type="monotone"
-          dataKey="irradiance"
-          stroke="#f0b429"
-          strokeWidth={2}
-          dot={points.length < 2}
-          isAnimationActive={false}
-        />
-      </LineChart>
-    </div>
-  )
-}
-
 function CycleStrip({ plant, timeZone }: { readonly plant: PlantDetail | undefined; readonly timeZone: string }) {
   const cycle = plant?.last_cycle ?? null
   return (
-    <section className="aim-card" aria-label="Last cycle">
+    <section className="aim-meta" aria-label="Last cycle" style={{ margin: 0 }}>
       {plant === undefined ? null : cycle === null ? (
-        <Text>Last cycle: none</Text>
+        <StatusMark kind="off" size={11}>Last cycle: none</StatusMark>
       ) : (
-        <Group gap="sm">
-          <Text size="sm">Last cycle</Text>
-          <Badge variant="filled" color={cycleColor(cycle.status)}>
-            {cycle.status}
-          </Badge>
-          <Text size="sm">
-            {formatInTimeZone(cycle.window_start, timeZone)} – {formatInTimeZone(cycle.window_end, timeZone)}
-          </Text>
-        </Group>
+        <StatusMark kind={cycleMark(cycle.status)} size={11}>
+          Last cycle {cycle.status} · {formatInTimeZone(cycle.window_start, timeZone)} – {formatInTimeZone(cycle.window_end, timeZone)}
+        </StatusMark>
       )}
     </section>
   )
@@ -886,15 +695,43 @@ function AlertTimeline({
       {truncated ? (
         <Text>The timeline is truncated. More alerts were confirmed in this window than this page shows.</Text>
       ) : null}
-      {alerts.map((alert) => (
-        <div key={alert.id} className="aim-alert-row">
-          <span className={severityClass(alert.severity)}>{alert.severity}</span>
-          <Link to={`/alerts/${alert.id}`}>{alert.fingerprint}</Link>
-          <Text size="sm">{stringLabels.get(alert.string_id) ?? 'String'}</Text>
-          <Text size="sm">{alert.status}</Text>
-          <Text size="sm">{formatInTimeZone(alert.confirmed_at, timeZone)}</Text>
-        </div>
-      ))}
+      <div className="aim-table-wrap">
+        <Table>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Priority</Table.Th>
+              <Table.Th>Alarm</Table.Th>
+              <Table.Th>String</Table.Th>
+              <Table.Th>Status</Table.Th>
+              <Table.Th>Confirmed</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {alerts.map((alert) => (
+              <Table.Tr
+                key={alert.id}
+                className={
+                  alert.status === 'open'
+                    ? 'aim-row-unack'
+                    : alert.status === 'resolved' || alert.recovered_at !== null
+                      ? 'aim-row-muted'
+                      : undefined
+                }
+              >
+                <Table.Td>
+                  <AlertMark severity={alert.severity} status={alert.status} recoveredAt={alert.recovered_at} />
+                </Table.Td>
+                <Table.Td>
+                  <Link className="aim-id" to={`/alerts/${alert.id}`}>{alert.fingerprint}</Link>
+                </Table.Td>
+                <Table.Td>{stringLabels.get(alert.string_id) ?? 'String'}</Table.Td>
+                <Table.Td>{sentence(alert.status)}</Table.Td>
+                <Table.Td className="aim-mono">{formatInTimeZone(alert.confirmed_at, timeZone)}</Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </div>
     </div>
   )
 }

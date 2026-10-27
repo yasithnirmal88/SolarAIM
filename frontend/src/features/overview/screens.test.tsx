@@ -127,7 +127,7 @@ describe('overview and ingestion', () => {
     expect(await screen.findByText('640 W/m²')).toBeInTheDocument()
     expect(await screen.findByText('low_current')).toBeInTheDocument()
     expect(screen.queryByText('stale_gap')).not.toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Alert timeline' })).getByText('high')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Alert timeline' })).getByText('High')).toBeInTheDocument()
     expect(screen.getByText(/Readings as of/)).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Yield today' })).toBeInTheDocument()
   })

@@ -503,7 +503,7 @@ h1.aim-page-title {
 /* ---------- KPI strip ---------- */
 .aim-kpis {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: 1fr 1.1fr 1.35fr 1fr 1fr 0.75fr 0.95fr 1.75fr;
   background: var(--aim-surface);
   border: 1px solid var(--aim-border);
 }
@@ -581,10 +581,11 @@ a.aim-kpi:hover {
 .aim-kpi-alarms {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   height: 24px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .aim-kpi-alarms span {
