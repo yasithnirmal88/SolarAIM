@@ -35,7 +35,7 @@ router = APIRouter(prefix="/operations", tags=["operations"])
 
 def _evaluation(result: CycleRun) -> CycleEvaluationSummary | None:
     evaluation = result.evaluation
-    if evaluation is None or evaluation.status != "evaluated":
+    if evaluation is None:
         return None
     return CycleEvaluationSummary(
         cycle_id=evaluation.cycle_id,
@@ -68,7 +68,11 @@ def _cycle(result: CycleRun) -> RunCycleResponse:
 @router.post(
     "/run-cycle",
     summary="Run one ingestion cycle",
-    description="Ingest one window and evaluate it. Returns the cycle report.",
+    description=(
+        "Ingest one window and evaluate it when the window starts at or after "
+        "the latest evaluated window for the source. An older or repeated "
+        "window is ingested and reported as skipped."
+    ),
 )
 def run_cycle(
     body: RunCycleRequest,
