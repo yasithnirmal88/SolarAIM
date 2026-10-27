@@ -33,13 +33,27 @@ const solar: MantineColorsTuple = [
   '#06383d',
 ]
 
+/** Control-room navy greys for Mantine's dark scheme (0 = lightest text, 7 = body, 9 = deepest). */
+const dark: MantineColorsTuple = [
+  '#dfe5ee',
+  '#b9c2cf',
+  '#8f9aab',
+  '#66728a',
+  '#334058',
+  '#263247',
+  '#1a2435',
+  '#121a27',
+  '#0d141f',
+  '#090e16',
+]
+
 const sans = '"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif'
 const mono = '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace'
 
 export const theme = createTheme({
   primaryColor: 'solar',
   primaryShade: 6,
-  colors: { solar },
+  colors: { solar, dark },
   fontFamily: sans,
   fontFamilyMonospace: mono,
   fontSizes: { xs: '11px', sm: '12px', md: '13px', lg: '14px', xl: '16px' },

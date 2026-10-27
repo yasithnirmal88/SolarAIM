@@ -1,3 +1,4 @@
+import { useComputedColorScheme, useMantineColorScheme } from '@mantine/core'
 import { useEffect, useState } from 'react'
 import { PageTitleSlotContext } from '../components/PageTitle.tsx'
 import { ContextStatus } from './ContextStatus.tsx'
@@ -73,6 +74,9 @@ export function AppLayout() {
   function toggle(next: MenuId) {
     setMenu(menu === next ? null : next)
   }
+
+  const { setColorScheme } = useMantineColorScheme()
+  const colorScheme = useComputedColorScheme('light', { getInitialValueInEffect: false })
 
   async function handleLogout(): Promise<void> {
     try {
@@ -205,6 +209,18 @@ export function AppLayout() {
             </button>
             {menu === 'account' ? (
               <div className="aim-popover">
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={colorScheme === 'dark'}
+                  className="aim-menu-toggle"
+                  onClick={() => {
+                    setColorScheme(colorScheme === 'dark' ? 'light' : 'dark')
+                  }}
+                >
+                  <span>Dark mode</span>
+                  <span className="aim-switch" data-on={colorScheme === 'dark'} aria-hidden="true" />
+                </button>
                 <button type="button" onClick={() => void handleLogout()}>
                   Log out
                 </button>

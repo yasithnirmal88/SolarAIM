@@ -131,7 +131,7 @@ export function AppProviders({ children }: AppProvidersProps) {
       <SessionPersistence>
         <ConnectivityProvider>
           <PlantProvider>
-            <MantineProvider theme={theme}>
+            <MantineProvider theme={theme} defaultColorScheme="light">
               <Notifications />
               <InstallPromptProvider>{children}</InstallPromptProvider>
             </MantineProvider>

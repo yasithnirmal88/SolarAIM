@@ -39,9 +39,9 @@ const legendItems = [
   {
     label: 'No baseline',
     className: '',
-    style: { background: 'repeating-linear-gradient(45deg, #d3d7dc 0 2px, #eef0f2 2px 4px)' },
+    style: { background: 'repeating-linear-gradient(45deg, var(--aim-hatch-a) 0 2px, var(--aim-hatch-b) 2px 4px)' },
   },
-  { label: 'Not monitored', className: '', style: { border: '1px dashed #6e7681' } },
+  { label: 'Not monitored', className: '', style: { border: '1px dashed var(--aim-ink-3)' } },
 ] as const
 
 export function HeatmapLegend({ mode = 'category' }: { readonly mode?: HeatmapMode }) {

@@ -202,7 +202,7 @@ function EvaluationDot({ cx, cy, payload }: DotProps): ReactElement {
       cy={y}
       r={5}
       fill={outcomeFill(outcome)}
-      stroke="#ffffff"
+      stroke="var(--aim-surface)"
       strokeWidth={1}
       data-outcome={outcome}
       data-marker={outcome}

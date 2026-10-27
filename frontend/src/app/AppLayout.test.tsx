@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearSession, setSession } from '../api/session.ts'
 import { signedInAccount } from '../features/auth/fixtures.ts'
@@ -71,6 +71,30 @@ describe('app shell', () => {
     }
     fireEvent.click(screen.getByRole('button', { name: /Account menu/ }))
     expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument()
+  })
+
+  it('toggles dark mode from the account menu and remembers it', async () => {
+    setSession('token', '2026-10-23T00:00:00Z')
+    mockFetch()
+    window.localStorage.removeItem('mantine-color-scheme-value')
+
+    renderApp()
+
+    fireEvent.click(await screen.findByRole('button', { name: /Account menu/ }))
+    const toggle = screen.getByRole('menuitemcheckbox', { name: 'Dark mode' })
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+    fireEvent.click(toggle)
+    await waitFor(() => {
+      expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', 'dark')
+    })
+    expect(window.localStorage.getItem('mantine-color-scheme-value')).toBe('dark')
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Dark mode' })).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Dark mode' }))
+    await waitFor(() => {
+      expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', 'light')
+    })
+    expect(window.localStorage.getItem('mantine-color-scheme-value')).toBe('light')
+    window.localStorage.removeItem('mantine-color-scheme-value')
   })
 
   it('sends a stored token from the login page to the overview', async () => {
