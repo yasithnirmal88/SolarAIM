@@ -6,7 +6,13 @@ import { PlantStatus } from '../../app/PlantProvider.tsx'
 import { useSelectedPlant } from '../../app/selectedPlant.ts'
 import { apiErrorMessage } from '../../lib/apiError.ts'
 import { formatEnergyKwh, formatIrradiance, formatPowerKw } from '../../lib/format.ts'
-import { DAY_MS, formatInTimeZone, HOUR_MS, parseInstant, windowEnd, windowEndsAtNow } from '../../lib/time.ts'
+import {
+  formatInTimeZone,
+  HOUR_MS,
+  parseInstant,
+  plantReadingsDayAnchor,
+  windowEndsAtNow,
+} from '../../lib/time.ts'
 import {
   addSeverity,
   countBySeverity,
@@ -65,14 +71,15 @@ export function OverviewPage() {
   const timeline = useAlertTimeline(plantId)
   const openAlerts = useAlertsByStatus(plantId, 'open')
   const acknowledgedAlerts = useAlertsByStatus(plantId, 'acknowledged')
-  const dayAnchor = useMemo(() => {
-    const anchor = parseInstant(reading.data?.observed_at ?? null)
-    return windowEnd(new Date(), anchor, DAY_MS)
-  }, [reading.data?.observed_at])
-  const yieldBars = useMemo(
-    () => hourlyYieldBars(plantReadingsToday.data?.items ?? [], dayAnchor, timeZone),
-    [plantReadingsToday.data?.items, dayAnchor, timeZone],
-  )
+  const yieldBars = useMemo(() => {
+    const dayAnchor = plantReadingsDayAnchor(new Date(), reading.data?.observed_at)
+    return hourlyYieldBars(plantReadingsToday.data?.items ?? [], dayAnchor, timeZone)
+  }, [
+    plantReadingsToday.data?.items,
+    plantReadingsToday.dataUpdatedAt,
+    reading.data?.observed_at,
+    timeZone,
+  ])
   const storedAt = reading.data?.observed_at ?? null
   const irradianceAsOf =
     storedAt !== null && !windowEndsAtNow(new Date(), parseInstant(storedAt), HOUR_MS) ? storedAt : null

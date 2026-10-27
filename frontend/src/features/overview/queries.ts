@@ -8,6 +8,7 @@ import {
   lastHourRange,
   parseInstant,
   plantLocalCalendarDayRange,
+  plantReadingsDayAnchor,
   windowEnd,
   windowEndsAtNow,
 } from '../../lib/time.ts'
@@ -62,7 +63,7 @@ export function usePlantReadingsToday(plantId: string | null, timeZone: string) 
     refetchInterval: liveWindow ? LIVE_REFETCH_INTERVAL_MS : false,
     queryFn: () => {
       const now = new Date()
-      const dayAnchor = windowEnd(now, anchor, DAY_MS)
+      const dayAnchor = plantReadingsDayAnchor(now, anchorIso)
       const range = plantLocalCalendarDayRange(dayAnchor, timeZone)
       return getJson<PlantReadingsPage>(
         apiPath(`/api/v1/plants/${plantId}/plant-readings`, { from: range.from, to: range.to }),

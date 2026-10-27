@@ -175,6 +175,14 @@ export function windowEndsAtNow(now: Date, anchor: Date | null, windowMs: number
   return windowEnd(now, anchor, windowMs).getTime() === now.getTime()
 }
 
+/** Calendar-day anchor for plant yield history while the latest reading is inside the live day window. */
+export function plantReadingsDayAnchor(
+  now: Date,
+  observedAtIso: string | null | undefined,
+): Date {
+  return windowEnd(now, parseInstant(observedAtIso), DAY_MS)
+}
+
 export function lastHourRange(now: Date, anchor: Date | null = null): { from: string; to: string } {
   const end = windowEnd(now, anchor, HOUR_MS)
   return {

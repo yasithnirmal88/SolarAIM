@@ -5,6 +5,7 @@ import {
   formatInTimeZone,
   lastHourRange,
   plantLocalToOffsetIso,
+  plantReadingsDayAnchor,
   windowEndsAtNow,
 } from './time.ts'
 
@@ -42,5 +43,19 @@ describe('plant time', () => {
     expect(liveRange.to).toBe('2026-10-27T08:00:00.000Z')
     expect(Date.parse(liveRange.to) - Date.parse(liveRange.from)).toBe(60 * 60 * 1000)
     expect(windowEndsAtNow(now, recent, 60 * 60 * 1000)).toBe(true)
+  })
+
+  it('anchors plant yield day on now while the latest reading is inside the live day window', () => {
+    const now = new Date('2026-10-28T02:00:00.000Z')
+    const recentReading = '2026-10-27T20:00:00.000Z'
+    expect(plantReadingsDayAnchor(now, recentReading).toISOString()).toBe(now.toISOString())
+  })
+
+  it('anchors plant yield day on the reading when replay mode is active', () => {
+    const now = new Date('2026-10-28T02:00:00.000Z')
+    const staleReading = '2026-09-29T05:35:00.000Z'
+    expect(plantReadingsDayAnchor(now, staleReading).toISOString()).toBe(
+      new Date(staleReading).toISOString(),
+    )
   })
 })
