@@ -633,8 +633,25 @@ a.aim-kpi:focus-visible {
 
 .aim-kpi-spark {
   position: absolute;
+  top: 8px;
   right: 8px;
-  bottom: 8px;
+  opacity: 0.9;
+}
+
+.aim-kpi-delta {
+  margin: 0;
+  color: var(--aim-ink-3);
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.aim-kpi-delta-value {
+  color: var(--aim-ink-2);
+  font-weight: 500;
 }
 
 .aim-kpi-alarms {

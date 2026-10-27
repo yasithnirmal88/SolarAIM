@@ -27,6 +27,7 @@ import {
   useLatestReadings,
 } from '../strings/queries.ts'
 import { skyLabel } from './conditions.ts'
+import { daySeries, formatDelta, kpiDelta, sameTimeYesterday, valueNear } from './kpiTrend.ts'
 import { rankLowestStrings, stringShortLabel, type StringRanking } from './stringRanking.ts'
 import {
   addSeverity,
@@ -42,6 +43,8 @@ import {
   usePlantDetail,
   usePlantReading,
   usePlantReadingsToday,
+  useEnvironmentLastDay,
+  usePlantReadingsYesterday,
   useRecentEnvironment,
   type AlertItem,
   type PlantDetail,
@@ -218,6 +221,35 @@ export function OverviewPage() {
           ? 'No environment'
           : formatIrradiance(site.irradiance)
 
+  const yesterdayReadings = usePlantReadingsYesterday(plantId)
+  const environmentDay = useEnvironmentLastDay(plantId)
+  const readingYesterdayAt = sameTimeYesterday(reading.data?.observed_at)
+  const yesterdayPlant = (pick: (item: { active_power_kw: number | null; daily_yield_kwh: number | null; total_yield_kwh: number | null }) => number | null) =>
+    readingYesterdayAt === null ? null : valueNear(yesterdayReadings.data?.items, pick, readingYesterdayAt)
+  const environmentItems = environmentDay.data?.items
+  const newestEnvironmentAt = environmentItems?.reduce<string | null>(
+    (newest, item) => (newest === null || Date.parse(item.observed_at) > Date.parse(newest) ? item.observed_at : newest),
+    null,
+  )
+  const environmentYesterdayAt = sameTimeYesterday(newestEnvironmentAt)
+  const yesterdayEnvironment = (pick: (item: { irradiance_w_m2: number | null; module_temp_c: number | null; wind_speed_ms: number | null }) => number | null) =>
+    environmentYesterdayAt === null ? null : valueNear(environmentItems, pick, environmentYesterdayAt)
+  const deltas = {
+    power: formatDelta(kpiDelta(reading.data?.active_power_kw, yesterdayPlant((item) => item.active_power_kw)), formatPowerKw),
+    yieldToday: formatDelta(kpiDelta(reading.data?.daily_yield_kwh, yesterdayPlant((item) => item.daily_yield_kwh)), formatEnergyKwh),
+    totalYield: formatDelta(kpiDelta(reading.data?.total_yield_kwh, yesterdayPlant((item) => item.total_yield_kwh)), formatEnergyKwh),
+    irradiance: formatDelta(kpiDelta(site?.irradiance, yesterdayEnvironment((item) => item.irradiance_w_m2)), formatIrradiance),
+    module: formatDelta(kpiDelta(site?.module, yesterdayEnvironment((item) => item.module_temp_c)), (value) => formatTemp(value)),
+    wind: formatDelta(kpiDelta(site?.wind, yesterdayEnvironment((item) => item.wind_speed_ms)), (value) => `${formatNumber(value)} m/s`),
+  }
+  const sparks = {
+    power: powerPoints.map((point) => point.power_kw),
+    yieldToday: daySeries(plantReadingsToday.data?.items, (item) => item.daily_yield_kwh, dayAnchor, timeZone),
+    irradiance: daySeries(environmentItems, (item) => item.irradiance_w_m2, dayAnchor, timeZone),
+    module: daySeries(environmentItems, (item) => item.module_temp_c, dayAnchor, timeZone),
+    wind: daySeries(environmentItems, (item) => item.wind_speed_ms, dayAnchor, timeZone),
+  }
+
   return (
     <Stack className="aim-page-stack" gap={8}>
       <PageTitle>Overview</PageTitle>
@@ -239,27 +271,38 @@ export function OverviewPage() {
         <CycleStrip plant={detail.data} timeZone={timeZone} />
       </div>
       <div className="aim-kpis" aria-label="Key figures">
-        <Kpi label="Power" region="Power" value={powerValue} spark={<Sparkline points={powerPoints} />} />
+        <Kpi label="Power" region="Power" value={powerValue} delta={deltas.power} spark={<Sparkline values={sparks.power} />} />
         <section aria-label="Energy" style={{ display: 'contents' }}>
-          <Kpi label="Yield today" value={yieldToday} />
-          <Kpi label="Total yield" value={totalYield} />
+          <Kpi label="Yield today" value={yieldToday} delta={deltas.yieldToday} spark={<Sparkline values={sparks.yieldToday} />} />
+          <Kpi label="Total yield" value={totalYield} delta={deltas.totalYield} />
         </section>
         <Kpi
           label="Irradiance"
           value={irradianceValue}
           sub={site?.irradiance != null ? skyLabel(site.irradiance) : undefined}
+          delta={deltas.irradiance}
+          spark={<Sparkline values={sparks.irradiance} />}
         />
         <Kpi
           label="Module temp"
           value={formatTemp(site?.module ?? null)}
           sub={`Ambient ${formatTemp(site?.ambient ?? null)}`}
+          delta={deltas.module}
+          spark={<Sparkline values={sparks.module} />}
         />
-        <Kpi label="Wind" value={site?.wind == null ? '—' : `${formatNumber(site.wind)} m/s`} />
+        <Kpi
+          label="Wind"
+          value={site?.wind == null ? '—' : `${formatNumber(site.wind)} m/s`}
+          delta={deltas.wind}
+          spark={<Sparkline values={sparks.wind} />}
+        />
         <Kpi
           label="Strings in range"
           region="Strings"
           value={latest.isSuccess ? String(inRange) : '—'}
           sub={`Monitored ${detail.data?.monitored_count ?? '—'} / ${detail.data?.string_count ?? '—'}`}
+          delta="—"
+          deltaTitle="No string-range history is stored for yesterday"
           to="/inverters"
         />
         <div className="aim-kpi">
@@ -275,6 +318,7 @@ export function OverviewPage() {
             <StatusMark kind="diag" size={10}>{`Flags ${flags.data?.total ?? '–'}`}</StatusMark>
             {severity?.other ? ` · Other: ${severity.other}` : null}
           </section>
+          <KpiDelta value="—" title="No alarm-count history is stored for yesterday" />
           {severityIncomplete ? <p className="aim-kpi-sub">Severity counts are incomplete.</p> : null}
           {flags.error != null ? <p className="aim-kpi-sub">{apiErrorMessage(flags.error, 'Could not load flags')}</p> : null}
         </div>
@@ -348,6 +392,8 @@ function Kpi({
   value,
   sub,
   spark,
+  delta,
+  deltaTitle,
   region,
   to,
 }: {
@@ -355,6 +401,8 @@ function Kpi({
   readonly value: string
   readonly sub?: string
   readonly spark?: ReactNode
+  readonly delta?: string
+  readonly deltaTitle?: string
   readonly region?: string
   readonly to?: string
 }) {
@@ -371,6 +419,7 @@ function Kpi({
         <p className={numeric ? 'aim-kpi-value' : 'aim-kpi-value is-text'}>{value}</p>
       )}
       {sub === undefined ? null : <p className="aim-kpi-sub">{sub}</p>}
+      {delta === undefined ? null : <KpiDelta value={delta} title={deltaTitle} />}
       {spark}
     </>
   )
@@ -390,16 +439,30 @@ function Kpi({
   )
 }
 
-function Sparkline({ points }: { readonly points: ReturnType<typeof powerTrendPoints> }) {
+function KpiDelta({ value, title }: { readonly value: string; readonly title?: string }) {
+  const direction = value.startsWith('▲') ? 'up' : value.startsWith('▼') ? 'down' : 'flat'
+  return (
+    <p
+      className="aim-kpi-delta"
+      data-direction={direction}
+      title={title ?? (value === '—' ? 'No stored reading near the same time yesterday' : 'Change vs the same time yesterday')}
+    >
+      <span className="aim-kpi-delta-value">{value}</span> vs yest.
+    </p>
+  )
+}
+
+/** Today's stored values as a tiny line; hidden with fewer than two points. */
+function Sparkline({ values }: { readonly values: readonly (number | null)[] }) {
   const palette = useChartPalette()
-  const values = points.filter((point) => point.power_kw !== null)
-  if (values.length < 2) {
+  const data = values.filter((value): value is number => value !== null).map((value) => ({ value }))
+  if (data.length < 2) {
     return null
   }
   return (
     <div className="aim-kpi-spark" aria-hidden>
-      <LineChart width={64} height={22} data={values} margin={{ top: 2, right: 0, bottom: 2, left: 0 }}>
-        <Line type="linear" dataKey="power_kw" stroke={palette.line} strokeWidth={1} dot={false} isAnimationActive={false} />
+      <LineChart width={48} height={18} data={data} margin={{ top: 2, right: 0, bottom: 2, left: 0 }}>
+        <Line type="linear" dataKey="value" stroke={palette.line} strokeWidth={1} dot={false} isAnimationActive={false} />
       </LineChart>
     </div>
   )

@@ -15,6 +15,7 @@ import {
 } from '../../lib/time.ts'
 import { newestConfirmedAt, recentAlerts } from './overviewStats.ts'
 import { yieldPeriodRange } from './yieldToday.ts'
+import { YESTERDAY_TOLERANCE_MS } from './kpiTrend.ts'
 
 export type PlantDetail = components['schemas']['PlantDetailResponse']
 export type PlantReading = components['schemas']['PlantReadingResponse']
@@ -208,4 +209,51 @@ export function useIngestionIntervalMinutes(): number | null {
   const items: readonly { key: string; value: unknown }[] = Array.isArray(query.data?.items) ? query.data.items : []
   const value = items.find((item) => item.key === 'cycle_interval_minutes')?.value
   return typeof value === 'number' ? value : null
+}
+
+/** Stored plant readings around the same instant yesterday (latest observation minus 24 h). */
+export function usePlantReadingsYesterday(plantId: string | null) {
+  const reading = usePlantReading(plantId)
+  const observedAt = reading.data?.observed_at ?? null
+  const anchor = parseInstant(observedAt)
+  return useQuery({
+    queryKey: ['plants', plantId, 'plant-readings', 'yesterday', observedAt],
+    enabled: plantId !== null && anchor !== null,
+    staleTime: 5 * 60_000,
+    queryFn: () => {
+      const target = (anchor ?? new Date()).getTime() - DAY_MS
+      return getJson<PlantReadingsPage>(
+        apiPath(`/api/v1/plants/${plantId}/plant-readings`, {
+          from: new Date(target - YESTERDAY_TOLERANCE_MS).toISOString(),
+          to: new Date(target + YESTERDAY_TOLERANCE_MS).toISOString(),
+        }),
+      )
+    },
+  })
+}
+
+/**
+ * Environment readings for the 24 h up to the latest plant observation (plus tolerance),
+ * for today's sparklines and the same-time-yesterday comparison.
+ */
+export function useEnvironmentLastDay(plantId: string | null) {
+  const reading = usePlantReading(plantId)
+  const observedAt = reading.data?.observed_at ?? null
+  const anchor = parseInstant(observedAt)
+  const readingSettled = reading.isSuccess || reading.isError
+  const liveWindow = windowEndsAtNow(new Date(), anchor, HOUR_MS)
+  return useQuery({
+    queryKey: ['plants', plantId, 'environment', 'last-day', observedAt],
+    enabled: plantId !== null && readingSettled,
+    refetchInterval: liveWindowRefetchInterval(liveWindow),
+    queryFn: () => {
+      const end = windowEnd(new Date(), anchor, HOUR_MS).getTime()
+      return getJson<EnvironmentPage>(
+        apiPath(`/api/v1/plants/${plantId}/environment`, {
+          from: new Date(end - DAY_MS - YESTERDAY_TOLERANCE_MS).toISOString(),
+          to: new Date(end + 1000).toISOString(),
+        }),
+      )
+    },
+  })
 }

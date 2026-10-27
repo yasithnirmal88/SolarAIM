@@ -137,8 +137,12 @@ describe('overview and ingestion', () => {
     let to = ''
     server.use(
       http.get(`${origin}/api/v1/plants/:plantId/plant-readings`, ({ request }) => {
-        from = new URL(request.url).searchParams.get('from') ?? ''
-        to = new URL(request.url).searchParams.get('to') ?? ''
+        const params = new URL(request.url).searchParams
+        // The same-time-yesterday KPI comparison asks for a short window; this test checks the day request.
+        if (Date.parse(params.get('to') ?? '') - Date.parse(params.get('from') ?? '') > 2 * 3_600_000) {
+          from = params.get('from') ?? ''
+          to = params.get('to') ?? ''
+        }
         return HttpResponse.json(overview.plantReadingsToday)
       }),
     )
@@ -305,7 +309,11 @@ describe('overview and ingestion', () => {
         HttpResponse.json({ ...overview.reading, observed_at: observedAt }),
       ),
       http.get(`${origin}/api/v1/plants/:plantId/environment`, ({ request }) => {
-        environmentTo = new URL(request.url).searchParams.get('to') ?? ''
+        const params = new URL(request.url).searchParams
+        // Only the latest-hour request; the KPI sparklines ask for the last 24 h separately.
+        if (Date.parse(params.get('to') ?? '') - Date.parse(params.get('from') ?? '') <= 2 * 3_600_000) {
+          environmentTo = params.get('to') ?? ''
+        }
         return HttpResponse.json({
           items: [
             {
@@ -365,7 +373,11 @@ describe('overview and ingestion', () => {
         HttpResponse.json({ ...overview.reading, observed_at: observedAt }),
       ),
       http.get(`${origin}/api/v1/plants/:plantId/environment`, ({ request }) => {
-        environmentTo = new URL(request.url).searchParams.get('to') ?? ''
+        const params = new URL(request.url).searchParams
+        // Only the latest-hour request; the KPI sparklines ask for the last 24 h separately.
+        if (Date.parse(params.get('to') ?? '') - Date.parse(params.get('from') ?? '') <= 2 * 3_600_000) {
+          environmentTo = params.get('to') ?? ''
+        }
         return HttpResponse.json(overview.environment)
       }),
       http.get(`${origin}/api/v1/plants/:plantId/alerts`, ({ request }) => {
