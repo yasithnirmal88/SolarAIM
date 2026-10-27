@@ -1,8 +1,9 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     String,
@@ -42,3 +43,4 @@ class MaintenanceTask(ApplicationBase):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
     completion_note: Mapped[str | None] = mapped_column(Text)
+    due_date: Mapped[date | None] = mapped_column(Date)

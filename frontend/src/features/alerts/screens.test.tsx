@@ -226,7 +226,7 @@ describe('flags and alerts', () => {
   it('requests alerts with the status and severity filters', async () => {
     renderAt('/alerts')
 
-    expect(await screen.findByRole('link', { name: 'low_current' })).toHaveAttribute('href', `/alerts/${alertId}`)
+    expect(await screen.findByRole('link', { name: 'low_current' })).toHaveAttribute('href', `/alerts?alert=${alertId}`)
     expect(screen.getByText('Alert', { exact: true })).toBeInTheDocument()
     await waitFor(() => {
       expect(alertUrls.some((url) => !url.includes('status=') && url.includes('limit=200'))).toBe(true)
@@ -255,12 +255,12 @@ describe('flags and alerts', () => {
     setSession('token', '2026-10-24T00:00:00Z')
     renderAt(`/alerts/${alertId}`)
 
-    expect(
-      await screen.findByText(`First detected: ${formatInTimeZone(openAlert.first_detected_at, timeZone)}`),
-    ).toBeInTheDocument()
-    expect(screen.getByText(`Confirmed: ${formatInTimeZone(openAlert.confirmed_at, timeZone)}`)).toBeInTheDocument()
-    expect(screen.getByText(`Last seen: ${formatInTimeZone(openAlert.last_seen_at, timeZone)}`)).toBeInTheDocument()
-    expect(screen.getByText('Recovered: Not recovered')).toBeInTheDocument()
+    expect(await screen.findByLabelText('First detected')).toHaveTextContent(
+      formatInTimeZone(openAlert.first_detected_at, timeZone),
+    )
+    expect(screen.getByLabelText('Confirmed')).toHaveTextContent(formatInTimeZone(openAlert.confirmed_at, timeZone))
+    expect(screen.getByLabelText('Last seen')).toHaveTextContent(formatInTimeZone(openAlert.last_seen_at, timeZone))
+    expect(screen.getByLabelText('Recovered')).toHaveTextContent('Not recovered')
     expect(
       screen.getByText('One abnormal cycle is a flag. The next consecutive cycle confirms the alert.'),
     ).toBeInTheDocument()
@@ -274,6 +274,20 @@ describe('flags and alerts', () => {
       `/maintenance?alert_id=${alertId}`,
     )
     expect(screen.getByText('No deliveries')).toBeInTheDocument()
+  })
+
+  it('opens the alert detail in a drawer from a deep link and closes it', async () => {
+    setSession('token', '2026-10-24T00:00:00Z')
+    renderAt(`/alerts?alert=${alertId}`)
+
+    const drawer = await screen.findByRole('dialog', { name: /Alert detail/ })
+    expect(await within(drawer).findByLabelText('Alert status')).toHaveTextContent('open')
+    expect(within(drawer).getByRole('link', { name: 'Open full page' })).toHaveAttribute('href', `/alerts/${alertId}`)
+    expect(within(drawer).getByRole('button', { name: 'Acknowledge' })).toBeInTheDocument()
+    fireEvent.keyDown(drawer, { key: 'Escape' })
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: /Alert detail/ })).not.toBeInTheDocument()
+    })
   })
 
   it('shows an error instead of loading forever when the alert is forbidden', async () => {
@@ -388,7 +402,7 @@ describe('flags and alerts', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Resolve' }))
 
-    expect(await screen.findByText('Resolution note: Replaced the fuse')).toBeInTheDocument()
+    expect(await screen.findByLabelText('Resolution')).toHaveTextContent('Replaced the fuse')
     expect(screen.getByLabelText('Alert status')).toHaveTextContent('resolved')
     await waitFor(() => {
       expect(resolveBodies).toEqual([{ note: 'Replaced the fuse' }])

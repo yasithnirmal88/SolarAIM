@@ -1,5 +1,6 @@
 import { TableSkeleton } from '../../components/Skeletons.tsx'
-import { Button, Drawer, Group, NativeSelect, SegmentedControl, Stack, Table, Text, TextInput, Textarea } from '@mantine/core'
+import { Button, Drawer, Group, NativeSelect, Stack, Table, Text, TextInput, Textarea } from '@mantine/core'
+import { AssetPicker, type AssetChoice } from './AssetPicker.tsx'
 import { StatusMark } from '../../components/StatusMark.tsx'
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -145,6 +146,7 @@ function TaskTable({
             <Table.Th>Status</Table.Th>
             <Table.Th>Asset</Table.Th>
             <Table.Th>Alert</Table.Th>
+            <Table.Th>Due</Table.Th>
             <Table.Th>Created</Table.Th>
             <Table.Th>Note</Table.Th>
             {canManage ? <Table.Th>Actions</Table.Th> : null}
@@ -171,6 +173,9 @@ function TaskTable({
                   </Link>
                 )}
               </Table.Td>
+              <Table.Td className="aim-time">
+                <DueCell task={task} timeZone={timeZone} />
+              </Table.Td>
               <Table.Td className="aim-time">{formatInTimeZone(task.created_at, timeZone)}</Table.Td>
               <Table.Td>{task.completion_note ?? '—'}</Table.Td>
               {canManage ? (
@@ -187,6 +192,26 @@ function TaskTable({
         </Table.Tbody>
       </Table>
     </div>
+  )
+}
+
+/** Today's date (yyyy-mm-dd) in the plant's zone. */
+function plantToday(timeZone: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+}
+
+function DueCell({ task, timeZone }: { readonly task: MaintenanceTask; readonly timeZone: string }) {
+  const due = task.due_date ?? null
+  if (due === null) {
+    return <>—</>
+  }
+  const overdue = task.status !== 'completed' && due < plantToday(timeZone)
+  return overdue ? (
+    <span className="aim-text-alarm" title="Past the due date">
+      {due} · overdue
+    </span>
+  ) : (
+    <>{due}</>
   )
 }
 
@@ -266,8 +291,10 @@ function CreateTaskForm({
   readonly onClose?: () => void
 }) {
   const create = useCreateMaintenance(plantId)
-  const [assetType, setAssetType] = useState<AssetType>(initialAssetType)
-  const [assetId, setAssetId] = useState(initialAssetId)
+  const [asset, setAsset] = useState<AssetChoice | null>(
+    initialAssetId.trim() === '' ? null : { type: initialAssetType, id: initialAssetId.trim() },
+  )
+  const [dueDate, setDueDate] = useState('')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [assignee, setAssignee] = useState('')
@@ -278,7 +305,7 @@ function CreateTaskForm({
     return null
   }
 
-  const missingAsset = !fromAlert && assetId.trim() === ''
+  const missingAsset = !fromAlert && (asset === null || asset.id.trim() === '')
   const missingTitle = title.trim() === ''
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
@@ -286,11 +313,12 @@ function CreateTaskForm({
     setSubmitted(true)
     const body = maintenanceCreateBody({
       alertId,
-      assetType,
-      assetId,
+      assetType: asset?.type ?? 'string',
+      assetId: asset?.id ?? '',
       title,
       description,
       assignee,
+      dueDate,
     })
     if (body === null || missingAsset || missingTitle) {
       return
@@ -300,9 +328,10 @@ function CreateTaskForm({
         setTitle('')
         setDescription('')
         setAssignee('')
+        setDueDate('')
         setSubmitted(false)
         if (!fromAlert) {
-          setAssetId('')
+          setAsset(null)
         }
       },
     })
@@ -321,34 +350,11 @@ function CreateTaskForm({
               </Link>
             </div>
           ) : (
-            <>
-              <div>
-                <Text component="label" className="mantine-InputWrapper-label" id="asset-type-label" display="block" mb={2}>
-                  Asset type
-                </Text>
-                <SegmentedControl
-                  aria-labelledby="asset-type-label"
-                  fullWidth
-                  value={assetType}
-                  data={[...assetTypeOptions]}
-                  onChange={(value) => {
-                    if (isAssetType(value)) {
-                      setAssetType(value)
-                    }
-                  }}
-                />
-              </div>
-              <TextInput
-                label="Asset id"
-                description="Pre-filled when you come from the heatmap or an alert"
-                value={assetId}
-                onChange={(event) => {
-                  setAssetId(event.currentTarget.value)
-                }}
-                error={submitted && missingAsset ? 'Enter the asset id' : undefined}
-                required
-              />
-            </>
+            <AssetPicker
+              value={asset}
+              onChange={setAsset}
+              error={submitted && missingAsset ? 'Choose an asset' : undefined}
+            />
           )}
           <p className="aim-form-section">Task</p>
           <TextInput
@@ -369,13 +375,23 @@ function CreateTaskForm({
               setDescription(event.currentTarget.value)
             }}
           />
-          <TextInput
-            label="Assignee"
-            value={assignee}
-            onChange={(event) => {
-              setAssignee(event.currentTarget.value)
-            }}
-          />
+          <Group grow align="flex-start">
+            <TextInput
+              label="Assignee"
+              value={assignee}
+              onChange={(event) => {
+                setAssignee(event.currentTarget.value)
+              }}
+            />
+            <TextInput
+              type="date"
+              label="Due date"
+              value={dueDate}
+              onChange={(event) => {
+                setDueDate(event.currentTarget.value)
+              }}
+            />
+          </Group>
           <div className="aim-form-actions">
             {onClose === undefined ? null : (
               <Button type="button" variant="default" onClick={onClose}>

@@ -62,3 +62,25 @@ source), or mark those strings unmonitored if they are not wired.
   viewport" during the drawer slide-in), then closes the drawer before opening
   the System menu (the open drawer's overlay blocked it until the 180 s timeout).
 - Result on the box: `8 passed` twice in a row.
+
+## Task 3: Users, Settings, Ingestion, Maintenance and the alert drawer
+
+- **Users**: filterable dense table (inline role select, Active and Alert-email
+  switches, password state) with a right-side drawer for "New user" and "Edit".
+  Email stays read-only after creation because the update API has no email field.
+- **Settings**: a category rail (Detection, Baseline, Ingestion, Notifications)
+  with scroll-spy, one compact row per key; Save is highlighted only when dirty.
+- **Ingestion**: KPI strip (source, last cycle, succeeded, rejected), one ops bar
+  for "Run cycle" / "Rebuild baselines" (operations role only), and a dense cycle
+  table with a Details drawer.
+- **Maintenance**:
+  - new nullable `maintenance_tasks.due_date` (DATE, migration `0006`), accepted
+    by `POST /api/v1/maintenance` and returned on every task;
+  - the "Asset id" field became a searchable picker over the selected plant, its
+    inverters and every string ("Inverter · PV12 (code)"); panels and pasted ids
+    use "Panel or other asset by id";
+  - a Due column; open tasks past the due date (in the plant's zone) read
+    "overdue".
+- **Alerts**: clicking an alarm opens the detail in a right-side drawer. The URL
+  is `/alerts?alert=<id>`, so it can be shared or reloaded; "Open full page"
+  still goes to `/alerts/<id>`. Both use the same `AlertDetail` component.

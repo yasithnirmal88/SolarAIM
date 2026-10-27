@@ -55,13 +55,15 @@ test('operator sees the flag, acknowledges the alert, creates a task, and toggle
 
   await page.getByRole('link', { name: 'Alerts' }).click()
   await expect(page.getByRole('heading', { name: 'Alerts' })).toBeVisible()
-  await page.locator(`a[href="/alerts/${scenario.alertId}"]`).click()
-  await expect(page).toHaveURL(new RegExp(`/alerts/${scenario.alertId}$`))
-  await expect(page.getByLabel('Alert status')).toHaveText('open')
-  await page.getByRole('button', { name: 'Acknowledge' }).click()
-  await expect(page.getByLabel('Alert status')).toHaveText('acknowledged')
+  await page.locator(`a[href="/alerts?alert=${scenario.alertId}"]`).click()
+  await expect(page).toHaveURL(new RegExp(`/alerts\\?alert=${scenario.alertId}$`))
+  const detail = page.getByRole('dialog', { name: /Alert detail/ })
+  await expect(detail).toBeVisible()
+  await expect(detail.getByLabel('Alert status')).toHaveText('open')
+  await detail.getByRole('button', { name: 'Acknowledge', exact: true }).click()
+  await expect(detail.getByLabel('Alert status')).toHaveText('acknowledged')
 
-  await page.getByRole('link', { name: 'Create maintenance task' }).click()
+  await detail.getByRole('link', { name: 'Create maintenance task' }).click()
   await expect(page).toHaveURL(new RegExp(`/maintenance\\?alert_id=${scenario.alertId}$`))
   await expect(page.getByRole('heading', { name: 'Create from alert' })).toBeVisible()
   const taskTitle = `Inspect alert ${scenario.alertId}`

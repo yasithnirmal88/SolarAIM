@@ -2,6 +2,7 @@
 
 import uuid
 from dataclasses import dataclass
+from datetime import date
 
 from sqlalchemy.orm import Session
 
@@ -41,6 +42,7 @@ class MaintenanceService:
         title: str,
         description: str | None = None,
         assignee: str | None = None,
+        due_date: date | None = None,
     ) -> MaintenanceTask:
         alert = self._alerts.get(alert_id)
         if alert is None:
@@ -52,6 +54,7 @@ class MaintenanceService:
             title=title,
             description=description,
             assignee=assignee,
+            due_date=due_date,
             status=_OPEN,
         )
         self._tasks.add(task)
@@ -73,6 +76,7 @@ class MaintenanceService:
         title: str,
         description: str | None = None,
         assignee: str | None = None,
+        due_date: date | None = None,
     ) -> MaintenanceTask:
         if asset_type not in _ASSET_TYPES:
             raise ValidationError(f"unknown asset type {asset_type}")
@@ -84,6 +88,7 @@ class MaintenanceService:
             title=title,
             description=description,
             assignee=assignee,
+            due_date=due_date,
             status=_OPEN,
         )
         self._tasks.add(task)

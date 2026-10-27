@@ -37,7 +37,7 @@ test('a viewer sees no action buttons', async ({ page, request }) => {
   await page.screenshot({ path: `${evidenceDir}/viewer-settings.png`, fullPage: true })
 
   await openSystem(page)
-  await page.getByRole('link', { name: 'Ingestion' }).click()
+  await page.getByRole('link', { name: 'Ingestion', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Ingestion health' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Run cycle' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Rebuild baselines' })).toHaveCount(0)

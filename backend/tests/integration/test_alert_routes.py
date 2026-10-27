@@ -521,6 +521,7 @@ def test_maintenance_from_alert_and_asset_then_start_and_complete(
             "asset_id": str(inverter.id),
             "title": "Inspect inverter",
             "description": "thermal",
+            "due_date": "2026-11-03",
         },
         headers=headers,
     )
@@ -530,6 +531,8 @@ def test_maintenance_from_alert_and_asset_then_start_and_complete(
     assert asset_body["asset_type"] == "inverter"
     assert asset_body["asset_id"] == str(inverter.id)
     assert asset_body["description"] == "thermal"
+    assert asset_body["due_date"] == "2026-11-03"
+    assert task["due_date"] is None
 
     started = client.post(f"{_MAINTENANCE}/{task_id}/start", headers=headers)
     assert started.status_code == 200

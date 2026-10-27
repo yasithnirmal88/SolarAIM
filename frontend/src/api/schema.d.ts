@@ -1523,6 +1523,8 @@ export interface components {
             description?: string | null;
             /** Assignee */
             assignee?: string | null;
+            /** Due Date */
+            due_date?: string | null;
         };
         /** MaintenanceTaskResponse */
         MaintenanceTaskResponse: {
@@ -1560,6 +1562,8 @@ export interface components {
             updated_at: string;
             /** Completion Note */
             completion_note: string | null;
+            /** Due Date */
+            due_date?: string | null;
         };
         /** MeResponse */
         MeResponse: {

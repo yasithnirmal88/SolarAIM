@@ -105,7 +105,8 @@ describe('users screen', () => {
     expect(await screen.findByRole('cell', { name: 'master' })).toBeInTheDocument()
     expect(screen.getByText(/token already issued keeps its previous role/)).toBeInTheDocument()
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Username' }), {
+    fireEvent.click(screen.getByRole('button', { name: 'New user' }))
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Username' }), {
       target: { value: 'viewer-1' },
     })
     const createForm = screen.getByRole('form', { name: 'Create user' })
@@ -137,7 +138,8 @@ describe('users screen', () => {
       expect(patches).toContainEqual({ role: 'Operator' })
     })
 
-    const resetForm = screen.getByRole('form', { name: 'Reset password for master' })
+    fireEvent.click(screen.getByRole('button', { name: 'Edit master' }))
+    const resetForm = await screen.findByRole('form', { name: 'Reset password for master' })
     fireEvent.change(within(resetForm).getByLabelText('master temporary password'), {
       target: { value: 'reset-secret' },
     })

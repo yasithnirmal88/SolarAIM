@@ -248,7 +248,7 @@ describe('role visibility', () => {
     settings.unmount()
 
     const alert = renderPage(<AlertDetailPage />, `/alerts/${alertId}`)
-    expect(await screen.findByText('Fingerprint: low_current')).toBeInTheDocument()
+    expect(await screen.findByLabelText('Alert status')).toHaveTextContent('open')
     expect(screen.queryByRole('button', { name: 'Acknowledge' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Resolve' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Create maintenance task' })).not.toBeInTheDocument()

@@ -5,6 +5,7 @@ export interface AlertMaintenanceCreate {
   title: string
   description?: string
   assignee?: string
+  due_date?: string
 }
 
 export interface AssetMaintenanceCreate {
@@ -13,6 +14,7 @@ export interface AssetMaintenanceCreate {
   title: string
   description?: string
   assignee?: string
+  due_date?: string
 }
 
 export type MaintenanceCreateBody = AlertMaintenanceCreate | AssetMaintenanceCreate
@@ -24,6 +26,8 @@ interface CreateInput {
   readonly title: string
   readonly description: string
   readonly assignee: string
+  /** yyyy-mm-dd from a date input, or empty. */
+  readonly dueDate?: string
 }
 
 export function maintenanceCreateBody(input: CreateInput): MaintenanceCreateBody | null {
@@ -31,7 +35,7 @@ export function maintenanceCreateBody(input: CreateInput): MaintenanceCreateBody
   if (title === '') {
     return null
   }
-  const extras: { description?: string; assignee?: string } = {}
+  const extras: { description?: string; assignee?: string; due_date?: string } = {}
   const description = input.description.trim()
   const assignee = input.assignee.trim()
   if (description !== '') {
@@ -39,6 +43,10 @@ export function maintenanceCreateBody(input: CreateInput): MaintenanceCreateBody
   }
   if (assignee !== '') {
     extras.assignee = assignee
+  }
+  const dueDate = input.dueDate?.trim() ?? ''
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+    extras.due_date = dueDate
   }
   const alertId = input.alertId?.trim() ?? ''
   if (alertId !== '') {

@@ -64,6 +64,7 @@ test('a warm session opens offline with cached pages and no writes', async ({ pa
   await expect(page.getByText('Loading maintenance')).toHaveCount(0)
   await page.getByRole('button', { name: 'New task' }).click()
   await page.getByLabel('Title').fill('Offline task')
+  await page.getByRole('button', { name: 'Panel or other asset by id' }).click()
   await page.getByLabel('Asset id').fill('string-1')
   const createTask = page.getByRole('button', { name: 'Create task' })
   await expect(createTask).toBeDisabled()
@@ -81,7 +82,7 @@ test('a warm session opens offline with cached pages and no writes', async ({ pa
   await expect(save.locator('xpath=..')).toHaveAttribute('title', 'Unavailable while offline')
 
   await openSystem(page)
-  await page.getByRole('link', { name: 'Ingestion' }).click()
+  await page.getByRole('link', { name: 'Ingestion', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Run cycle' })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Rebuild baselines' })).toBeDisabled()
   expect(writes).toEqual([])

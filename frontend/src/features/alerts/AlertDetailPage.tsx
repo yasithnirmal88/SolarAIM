@@ -1,6 +1,6 @@
 import { LinesSkeleton } from '../../components/Skeletons.tsx'
-import { Anchor, Button, Stack, Table, Text, Textarea, Title } from '@mantine/core'
-import { useMemo, useState, type FormEvent } from 'react'
+import { Anchor, Button, Group, Stack, Table, Text, Textarea } from '@mantine/core'
+import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import type { components } from '../../api/schema.d.ts'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
@@ -28,6 +28,31 @@ type DeliveryItem = NotificationHistory['items'][number]
 export function AlertDetailPage() {
   const { alertId } = useParams()
   const id = alertId ?? null
+  return (
+    <Stack className="aim-page-stack" gap={8}>
+      <PageTitle>Alert</PageTitle>
+      <PlantStatus />
+      {id === null ? <Text>Missing alert</Text> : <AlertDetail id={id} />}
+    </Stack>
+  )
+}
+
+function Kv({ label, children, valueLabel }: { readonly label: string; readonly children: ReactNode; readonly valueLabel?: string }) {
+  const labelId = useId()
+  return (
+    <div className="aim-kv">
+      <span id={labelId}>{label}</span>
+      {valueLabel === undefined ? (
+        <span aria-labelledby={labelId}>{children}</span>
+      ) : (
+        <span aria-label={valueLabel}>{children}</span>
+      )}
+    </div>
+  )
+}
+
+/** The alert's summary, actions, evaluation timeline and deliveries; used by the page and the Alerts drawer. */
+export function AlertDetail({ id }: { readonly id: string }) {
   const { plantId, plant } = useSelectedPlant()
   const timeZone = plant?.timezone ?? 'UTC'
   const alertQuery = useAlertDetail(id)
@@ -54,86 +79,58 @@ export function AlertDetailPage() {
     resolve.mutate(trimmed)
   }
 
+  if (alertQuery.error != null && alert === undefined) {
+    return (
+      <section className="aim-card" role="alert" aria-label="Alert unavailable">
+        <Text c="red">{alertLoadErrorMessage(alertQuery.error)}</Text>
+        <Anchor component={Link} to="/alerts">
+          Back to alerts
+        </Anchor>
+      </section>
+    )
+  }
+  if (alert === undefined) {
+    return alertQuery.isPending ? <LinesSkeleton label="Loading alert" lines={5} /> : null
+  }
+  const canAck = canAcknowledge && alert.status === 'open'
+  const canRes = canResolve && (alert.status === 'open' || alert.status === 'acknowledged')
   return (
-    <Stack className="aim-page-stack" gap={8}>
-      <PageTitle>Alert</PageTitle>
-      <PlantStatus />
-      {id === null ? <Text>Missing alert</Text> : null}
-      {alertQuery.error != null && alert === undefined ? (
-        <section className="aim-card" role="alert" aria-label="Alert unavailable">
-          <Text c="red">{alertLoadErrorMessage(alertQuery.error)}</Text>
-          <Anchor component={Link} to="/alerts">
-            Back to alerts
+    <Stack gap={8}>
+      <section className="aim-card" aria-label="Alert summary">
+        <div className="aim-alert-head">
+          <AlertMark severity={alert.severity} status={alert.status} recoveredAt={alert.recovered_at} withLabel={false} />
+          <span className="aim-id aim-alert-fingerprint">{alert.fingerprint}</span>
+          <span className="aim-meta">{alertBadgeText(alert.recovered_at)}</span>
+        </div>
+        <Kv label="String">
+          <Anchor component={Link} to={`/strings/${alert.string_id}`} className="aim-id">
+            {codes.get(alert.string_id) ?? alert.string_id}
           </Anchor>
-        </section>
-      ) : null}
-      {alert === undefined ? (
-        alertQuery.isPending && alertQuery.error == null && id !== null ? <LinesSkeleton label="Loading alert" lines={5} /> : null
-      ) : (
-        <>
-          <Stack gap={4}>
-            <Text>
-              String:{' '}
-              <Anchor component={Link} to={`/strings/${alert.string_id}`}>
-                {codes.get(alert.string_id) ?? alert.string_id}
-              </Anchor>
-            </Text>
-            <Text>Fingerprint: {alert.fingerprint}</Text>
-            <AlertMark severity={alert.severity} status={alert.status} recoveredAt={alert.recovered_at} withLabel={false} />
-            <Text component="span">{alertBadgeText(alert.recovered_at)}</Text>
-            <Text>Severity: {alert.severity}</Text>
-            <Text aria-label="Alert status">{alert.status}</Text>
-            <Text>First detected: {formatInTimeZone(alert.first_detected_at, timeZone)}</Text>
-            <Text>Confirmed: {formatInTimeZone(alert.confirmed_at, timeZone)}</Text>
-            <Text>Last seen: {formatInTimeZone(alert.last_seen_at, timeZone)}</Text>
-            <Text>
-              Recovered:{' '}
-              {alert.recovered_at === null ? 'Not recovered' : formatInTimeZone(alert.recovered_at, timeZone)}
-            </Text>
-            {alert.resolution_note !== null && alert.resolution_note !== '' ? (
-              <Text>Resolution note: {alert.resolution_note}</Text>
-            ) : null}
-          </Stack>
-          <section className="aim-card" aria-label="Evaluation timeline">
-            <Title order={2}>Evaluation timeline</Title>
-            <Text>One abnormal cycle is a flag. The next consecutive cycle confirms the alert.</Text>
-            <TimelineTable items={alert.timeline ?? []} timeZone={timeZone} />
-          </section>
-          <section className="aim-card" aria-label="Delivery status">
-            <Title order={2}>Delivery status</Title>
-            {deliveries.error != null ? (
-              <Text c="red">{apiErrorMessage(deliveries.error, 'Could not load deliveries')}</Text>
-            ) : null}
-            {deliveries.isPending ? <LinesSkeleton label="Loading deliveries" /> : null}
-            {deliveries.data ? <DeliveryTable items={deliveries.data.items} /> : null}
-          </section>
-          <section className="aim-card" aria-label="Alert actions">
-            <Stack gap="sm">
-              {canAcknowledge && alert.status === 'open' ? (
+        </Kv>
+        <Kv label="Severity">{alert.severity}</Kv>
+        <Kv label="Status" valueLabel="Alert status">
+          {alert.status}
+        </Kv>
+        <Kv label="First detected">{formatInTimeZone(alert.first_detected_at, timeZone)}</Kv>
+        <Kv label="Confirmed">{formatInTimeZone(alert.confirmed_at, timeZone)}</Kv>
+        <Kv label="Last seen">{formatInTimeZone(alert.last_seen_at, timeZone)}</Kv>
+        <Kv label="Recovered">
+          {alert.recovered_at === null ? 'Not recovered' : formatInTimeZone(alert.recovered_at, timeZone)}
+        </Kv>
+        {alert.resolution_note !== null && alert.resolution_note !== '' ? (
+          <Kv label="Resolution">{alert.resolution_note}</Kv>
+        ) : null}
+      </section>
+      {canAck || canRes || canManageMaintenance ? (
+        <section className="aim-card" aria-label="Alert actions">
+          <Stack gap="sm">
+            <Group gap={8}>
+              {canAck ? (
                 <OfflineWrite>
                   <Button type="button" onClick={() => acknowledge.mutate()} disabled={acknowledge.isPending}>
                     Acknowledge
                   </Button>
                 </OfflineWrite>
-              ) : null}
-              {canResolve && (alert.status === 'open' || alert.status === 'acknowledged') ? (
-                <form aria-label="Resolve alert" onSubmit={submitResolve}>
-                  <Stack gap="sm">
-                    <Textarea
-                      label="Resolution note"
-                      required
-                      value={note}
-                      onChange={(event) => {
-                        setNote(event.currentTarget.value)
-                      }}
-                    />
-                    <OfflineWrite>
-                      <Button type="submit" disabled={note.trim() === '' || resolve.isPending}>
-                        Resolve
-                      </Button>
-                    </OfflineWrite>
-                  </Stack>
-                </form>
               ) : null}
               {canManageMaintenance ? (
                 <OfflineWrite>
@@ -142,10 +139,56 @@ export function AlertDetailPage() {
                   </Button>
                 </OfflineWrite>
               ) : null}
-            </Stack>
-          </section>
-        </>
-      )}
+            </Group>
+            {canRes ? (
+              <form aria-label="Resolve alert" onSubmit={submitResolve}>
+                <Stack gap={6}>
+                  <Textarea
+                    label="Resolution note"
+                    required
+                    autosize
+                    minRows={2}
+                    value={note}
+                    onChange={(event) => {
+                      setNote(event.currentTarget.value)
+                    }}
+                  />
+                  <div className="aim-form-actions">
+                    <OfflineWrite>
+                      <Button type="submit" variant="default" disabled={note.trim() === '' || resolve.isPending}>
+                        Resolve
+                      </Button>
+                    </OfflineWrite>
+                  </div>
+                </Stack>
+              </form>
+            ) : null}
+          </Stack>
+        </section>
+      ) : null}
+      <section className="aim-card aim-panel-flush" aria-label="Evaluation timeline">
+        <div className="aim-panel-head">
+          <h2 className="aim-card-title">Evaluation timeline</h2>
+        </div>
+        <Text className="aim-meta" px={10} pt={6}>
+          One abnormal cycle is a flag. The next consecutive cycle confirms the alert.
+        </Text>
+        <div className="aim-table-wrap">
+          <TimelineTable items={alert.timeline ?? []} timeZone={timeZone} />
+        </div>
+      </section>
+      <section className="aim-card aim-panel-flush" aria-label="Delivery status">
+        <div className="aim-panel-head">
+          <h2 className="aim-card-title">Delivery status</h2>
+        </div>
+        {deliveries.error != null ? (
+          <Text c="red" px={10}>
+            {apiErrorMessage(deliveries.error, 'Could not load deliveries')}
+          </Text>
+        ) : null}
+        {deliveries.isPending ? <LinesSkeleton label="Loading deliveries" /> : null}
+        {deliveries.data ? <DeliveryTable items={deliveries.data.items} /> : null}
+      </section>
     </Stack>
   )
 }
@@ -159,7 +202,7 @@ function formatMaybe(value: number | null, suffix: string): string {
 
 function DeliveryTable({ items }: { readonly items: readonly DeliveryItem[] }) {
   if (items.length === 0) {
-    return <Text>No deliveries</Text>
+    return <Text px={10} py={6}>No deliveries</Text>
   }
   return (
     <Table>
@@ -193,7 +236,7 @@ function TimelineTable({
   readonly timeZone: string
 }) {
   if (items.length === 0) {
-    return <Text>No evaluations</Text>
+    return <Text px={10} py={6}>No evaluations</Text>
   }
   return (
     <Table>
@@ -212,7 +255,7 @@ function TimelineTable({
       <Table.Tbody>
         {items.map((item) => (
           <Table.Tr key={item.id}>
-            <Table.Td>{formatInTimeZone(item.evaluated_at, timeZone)}</Table.Td>
+            <Table.Td className="aim-time">{formatInTimeZone(item.evaluated_at, timeZone)}</Table.Td>
             <Table.Td>{item.outcome}</Table.Td>
             <Table.Td>{formatMaybe(item.actual_current_a, ' A')}</Table.Td>
             <Table.Td>{formatMaybe(item.expected_current_a, ' A')}</Table.Td>

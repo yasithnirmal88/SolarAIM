@@ -9,3 +9,17 @@ against the dev stack (mock source, replayed 2026-09-28 data).
   cells are outlined "No data" (no telemetry on the box).
 - `t1-overview-night.png`, `t1-overview-night-dark.png`: Overview string matrix
   with the same notice.
+
+## Task 3: Users, Settings, Ingestion, Maintenance, Alert drawer
+- `t3-users.png`, `t3-users-dark.png`: dense Users table with filter, inline role
+  and switches; `t3-users-edit-drawer.png`: the right-side Edit drawer.
+- `t3-settings.png`, `t3-settings-dark.png`: Settings with the category rail and
+  one row per key (default under the key, Save on the right).
+- `t3-ingestion.png`, `t3-ingestion-dark.png`: KPI strip, run-cycle bar and the
+  dense cycle table with per-cycle Details.
+- `t3-maintenance-due.png`: Due column; a past due date on an open task shows
+  "overdue" in the alarm colour.
+- `t3-maintenance-picker.png`, `t3-maintenance-picker-dark.png`: New task drawer
+  with the searchable asset picker filtered by "PV1".
+- `t3-alert-drawer.png`, `t3-alert-drawer-dark.png`: Alert detail in a right-side
+  drawer at `/alerts?alert=<id>` with "Open full page".

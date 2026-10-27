@@ -1,7 +1,8 @@
 import { TableSkeleton } from '../../components/Skeletons.tsx'
-import { Button, Checkbox, NativeSelect, Stack, Table, Text } from '@mantine/core'
+import { Anchor, Button, Checkbox, Drawer, Group, NativeSelect, Stack, Table, Text } from '@mantine/core'
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
+import { AlertDetail } from './AlertDetailPage.tsx'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
 import { useSelectedPlant } from '../../app/selectedPlant.ts'
 import { apiErrorMessage } from '../../lib/apiError.ts'
@@ -60,6 +61,18 @@ export function AlertsPage() {
   const codes = useStringCodes(stringIds)
 
   const canAcknowledge = useCan('acknowledge_alerts')
+  const [params, setParams] = useSearchParams()
+  const drawerAlertId = params.get('alert')
+  const closeDrawer = () => {
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.delete('alert')
+        return next
+      },
+      { replace: false },
+    )
+  }
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const bulk = useBulkAcknowledge(plantId)
   const openSelected = (alerts.data?.items ?? []).filter(
@@ -136,9 +149,28 @@ export function AlertsPage() {
             selectable={canAcknowledge}
             selected={selected}
             onSelected={setSelected}
+            openId={drawerAlertId}
           />
         </section>
       )}
+      <Drawer
+        opened={drawerAlertId !== null}
+        onClose={closeDrawer}
+        position="right"
+        size={640}
+        title={
+          <Group gap={12}>
+            <span className="aim-card-title">Alert detail</span>
+            {drawerAlertId === null ? null : (
+              <Anchor component={Link} to={`/alerts/${drawerAlertId}`} size="xs">
+                Open full page
+              </Anchor>
+            )}
+          </Group>
+        }
+      >
+        {drawerAlertId === null ? null : <AlertDetail key={drawerAlertId} id={drawerAlertId} />}
+      </Drawer>
     </Stack>
   )
 }
@@ -206,7 +238,9 @@ function AlertTable({
   selectable,
   selected,
   onSelected,
+  openId,
 }: {
+  readonly openId: string | null
   readonly items: readonly AlertItem[]
   readonly timeZone: string
   readonly codes: ReadonlyMap<string, string>
@@ -274,8 +308,9 @@ function AlertTable({
             return (
               <Table.Tr
                 key={alert.id}
+                aria-current={openId === alert.id ? 'true' : undefined}
                 className={
-                  selected.has(alert.id)
+                  selected.has(alert.id) || openId === alert.id
                     ? 'aim-row-selected'
                     : alert.status === 'open'
                       ? 'aim-row-unack'
@@ -309,7 +344,7 @@ function AlertTable({
                   <span className="aim-meta" style={{ margin: '0 6px 0 0' }}>
                     {alertBadgeText(alert.recovered_at)}
                   </span>
-                  <Link className="aim-id" to={`/alerts/${alert.id}`}>
+                  <Link className="aim-id" to={`/alerts?alert=${alert.id}`}>
                     {alert.fingerprint}
                   </Link>
                 </Table.Td>

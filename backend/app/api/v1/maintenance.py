@@ -32,6 +32,7 @@ def _task(task: MaintenanceTask) -> MaintenanceTaskResponse:
         created_at=task.created_at,
         updated_at=task.updated_at,
         completion_note=task.completion_note,
+        due_date=task.due_date,
     )
 
 
@@ -77,6 +78,7 @@ def create_maintenance(
             body.title,
             description=body.description,
             assignee=body.assignee,
+            due_date=body.due_date,
         )
     else:
         asset_type = body.asset_type
@@ -92,6 +94,7 @@ def create_maintenance(
             body.title,
             description=body.description,
             assignee=body.assignee,
+            due_date=body.due_date,
         )
     return _task(task)
 

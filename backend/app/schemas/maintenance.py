@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import model_validator
@@ -19,6 +19,7 @@ class MaintenanceTaskResponse(ResponseSchema):
     created_at: datetime
     updated_at: datetime
     completion_note: str | None
+    due_date: date | None = None
 
 
 class MaintenanceCreateRequest(RequestSchema):
@@ -28,6 +29,7 @@ class MaintenanceCreateRequest(RequestSchema):
     title: str
     description: str | None = None
     assignee: str | None = None
+    due_date: date | None = None
 
     @model_validator(mode="after")
     def _exactly_one_target(self) -> "MaintenanceCreateRequest":
