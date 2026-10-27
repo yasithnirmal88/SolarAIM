@@ -10,6 +10,7 @@ from app.models.application.anomaly import (
     AnomalyConfirmationState,
     AnomalyEvaluation,
 )
+from app.models.application.ingestion import IngestionCycle
 from app.repositories.base import Repository, RepositoryError
 
 
@@ -149,6 +150,20 @@ class AnomalyRepository(Repository):
             .limit(1)
         )
         return found is not None
+
+    def latest_evaluated_window_end(self, source_key: str) -> datetime | None:
+        """Latest window_end of a cycle for this source that has an evaluation."""
+        evaluated = (
+            select(AnomalyEvaluation.id)
+            .where(AnomalyEvaluation.cycle_id == IngestionCycle.id)
+            .exists()
+        )
+        return self._session.scalar(
+            select(func.max(IngestionCycle.window_end)).where(
+                IngestionCycle.source_key == source_key,
+                evaluated,
+            )
+        )
 
     def other_open_states_for_update(
         self, string_id: uuid.UUID, exclude_fingerprint: str | None

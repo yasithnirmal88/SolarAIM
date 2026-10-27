@@ -313,6 +313,61 @@ def test_second_call_on_the_same_cycle_writes_nothing(
     assert (state.state, state.consecutive_count) == ("potential", 1)
 
 
+def test_older_or_repeated_window_does_not_move_confirmation(
+    application_session: Session,
+    telemetry_session: Session,
+    asset_factory: AssetFactory,
+) -> None:
+    fixture = _setup(application_session, asset_factory)
+    faulty = fixture.strings[0].id
+    dispatcher = _Dispatcher()
+    service = _service(application_session, telemetry_session, dispatcher)
+    later = _cycle(application_session, 1)
+    _telemetry(telemetry_session, fixture, 1, _currents(fixture, first_a=4.0))
+    evaluated = service.evaluate_cycle(later)
+    assert evaluated.status == "evaluated"
+    flagged = _state(application_session, faulty, "low_current")
+    assert flagged is not None
+    assert (flagged.state, flagged.consecutive_count) == ("potential", 1)
+
+    older = _cycle(application_session, 0)
+    _telemetry(telemetry_session, fixture, 0, _currents(fixture))
+    skipped = service.evaluate_cycle(older)
+
+    assert (skipped.status, skipped.skip_reason) == ("skipped", "window_out_of_order")
+    assert _evaluations(application_session, older) == {}
+    assert dispatcher.events == []
+    held = _state(application_session, faulty, "low_current")
+    assert held is not None
+    assert (held.state, held.consecutive_count) == ("potential", 1)
+    assert held.last_abnormal_cycle_id == later
+
+    repeat_start = _T0 + _INTERVAL
+    repeat = IngestionCycle(
+        source_key="fake",
+        window_start=repeat_start,
+        window_end=repeat_start + _INTERVAL,
+        started_at=repeat_start + _INTERVAL,
+        status="succeeded",
+        readings_received=0,
+        readings_stored=0,
+        readings_rejected=0,
+    )
+    application_session.add(repeat)
+    application_session.commit()
+    repeated = service.evaluate_cycle(repeat.id)
+
+    assert (repeated.status, repeated.skip_reason) == (
+        "skipped",
+        "window_out_of_order",
+    )
+    assert _evaluations(application_session, repeat.id) == {}
+    still = _state(application_session, faulty, "low_current")
+    assert still is not None
+    assert (still.state, still.consecutive_count) == ("potential", 1)
+    assert still.last_abnormal_cycle_id == later
+
+
 @pytest.mark.parametrize(
     ("status", "length", "reason"),
     [

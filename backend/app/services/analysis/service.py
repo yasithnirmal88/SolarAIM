@@ -1,7 +1,9 @@
 """Evaluate one ingestion cycle and apply the two-cycle confirmation rule.
 
 Only ``succeeded`` and ``partial`` cycles whose window is exactly one cycle
-interval are evaluated, and each only once. Every string of every active plant
+interval are evaluated, and each only once. A window that starts before the
+latest evaluated window for that source is skipped, so a repeated or older
+run cannot move confirmation. Every string of every active plant
 gets one evaluation. One application transaction covers the whole cycle; any
 error rolls it back, including errors raised by event handlers. When
 ``alerts_enabled`` is false, those rows are still stored and
@@ -162,6 +164,9 @@ class AnalysisService:
             return "not_a_cycle_window"
         if self._anomaly.has_evaluations(cycle.id):
             return "already_evaluated"
+        frontier = self._anomaly.latest_evaluated_window_end(cycle.source_key)
+        if frontier is not None and cycle.window_start < frontier:
+            return "window_out_of_order"
         return None
 
     def _evaluate_plant(
