@@ -189,6 +189,7 @@ def _baseline_cell(
         f"{_PLANTS}/{_MISSING}/environment",
         f"{_PLANTS}/{_MISSING}/latest",
         f"{_PLANTS}/{_MISSING}/plant-reading",
+        f"{_PLANTS}/{_MISSING}/plant-readings",
     ],
 )
 def test_missing_token_is_unauthenticated(
@@ -319,6 +320,7 @@ def test_plant_detail_counts_strings_alerts_and_last_cycle(
         f"{_PLANTS}/{_MISSING}/environment",
         f"{_PLANTS}/{_MISSING}/latest",
         f"{_PLANTS}/{_MISSING}/plant-reading",
+        f"{_PLANTS}/{_MISSING}/plant-readings",
     ],
 )
 def test_unknown_asset_is_not_found(
@@ -390,6 +392,7 @@ def test_range_longer_than_seven_days_is_rejected(
     paths = (
         f"{_STRINGS}/{solar_string.id}/readings",
         f"{_PLANTS}/{plant.id}/environment",
+        f"{_PLANTS}/{plant.id}/plant-readings",
     )
 
     for path in paths:
@@ -607,3 +610,36 @@ def test_plant_reading_returns_the_latest_row(
     assert body["active_power_kw"] == 22.5
     assert body["daily_yield_kwh"] == 12.5
     assert body["total_yield_kwh"] == 400.0
+
+
+def test_plant_readings_are_half_open_and_ascending(
+    application_session: Session,
+    telemetry_session: Session,
+    asset_factory: AssetFactory,
+    client: TestClient,
+    headers: dict[str, str],
+) -> None:
+    plant = asset_factory.plant()
+    other = asset_factory.plant()
+    application_session.commit()
+    included = (_START, datetime(2026, 1, 15, 1, tzinfo=UTC), _UNMATCHED)
+    for observed_at in (*included, _END, _START - timedelta(minutes=5)):
+        _plant_reading(telemetry_session, plant.id, observed_at, 1.0)
+    _plant_reading(telemetry_session, other.id, _MATCHED, 99.0)
+    telemetry_session.commit()
+
+    response = client.get(
+        f"{_PLANTS}/{plant.id}/plant-readings",
+        params={"from": _START.isoformat(), "to": _END.isoformat()},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert [_instant(row["observed_at"]) for row in body["items"]] == list(included)
+    assert body["total"] == 3
+    assert body["limit"] == 3
+    assert body["offset"] == 0
+    assert body["items"][0]["active_power_kw"] == 1.0
+    assert body["items"][0]["daily_yield_kwh"] == 12.5
+    assert body["items"][0]["total_yield_kwh"] == 400.0

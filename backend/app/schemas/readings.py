@@ -28,6 +28,13 @@ class PlantReadingResponse(ResponseSchema):
     total_yield_kwh: float | None
 
 
+class PlantReadingHistoryPoint(ResponseSchema):
+    observed_at: datetime
+    active_power_kw: float | None
+    daily_yield_kwh: float | None
+    total_yield_kwh: float | None
+
+
 class LatestStringReading(ResponseSchema):
     string_id: uuid.UUID
     observed_at: datetime

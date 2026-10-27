@@ -83,13 +83,15 @@ The browser may send `Authorization` and `Content-Type`. Credentials are off: th
 
 `GET /plants`, `GET /plants/{id}/inverters`, and `GET /inverters/{id}/strings` return a JSON array.
 
-Readings, environment history, and evaluations take required `from` and `to` query parameters. Both must be timezone-aware. The range is half-open `[from, to)` and at most 7 days. Rows are oldest first. The body is `{items, total, limit, offset}`.
+Readings, environment history, plant power history, and evaluations take required `from` and `to` query parameters. Both must be timezone-aware. The range is half-open `[from, to)` and at most 7 days. Rows are oldest first. The body is `{items, total, limit, offset}`.
 
 Cycles, flags, alerts, and maintenance take `limit` (default 50, maximum 200) and `offset` (default 0). Rows are newest first. The body is the same page object.
 
 `expected_current_a` and `deviation_ratio` on a reading are numbers when a baseline cell exists for that point, and `null` otherwise.
 
 `GET /plants/{id}/plant-reading` returns one object: `observed_at`, `active_power_kw`, `daily_yield_kwh`, and `total_yield_kwh`. It is the latest `plant_readings` row by `observed_at`. A plant with no stored row is 200 and every field is null. A missing plant is 404 `not_found`.
+
+`GET /plants/{id}/plant-readings` returns the same fields for every row in `[from, to)`. `daily_yield_kwh` is the cumulative yield for the plant's local day at that instant, not the energy produced in the interval. An hourly yield bar is the difference between `daily_yield_kwh` values. A missing plant is 404 `not_found`. A range longer than 7 days is 400 `validation_error`.
 
 Each flag item includes `window_start` and `window_end` from the ingestion cycle in `last_abnormal_cycle_id`. Both are null when that id is null.
 
@@ -180,6 +182,7 @@ Every route except login and the two health checks declares a permission. The to
 | `GET` | `/api/v1/plants/{plant_id}/environment` | `view` |
 | `GET` | `/api/v1/plants/{plant_id}/latest` | `view` |
 | `GET` | `/api/v1/plants/{plant_id}/plant-reading` | `view` |
+| `GET` | `/api/v1/plants/{plant_id}/plant-readings` | `view` |
 | `GET` | `/api/v1/plants/{plant_id}/cycles` | `view` |
 | `GET` | `/api/v1/cycles/{cycle_id}` | `view` |
 | `GET` | `/api/v1/plants/{plant_id}/flags` | `view` |

@@ -1,4 +1,4 @@
-"""String history, environment history, and latest values.
+"""String history, environment history, plant power history, and latest values.
 
 Telemetry stays in the ingestion-owned store. Expected current comes from
 one baseline lookup per plant per request. Environment irradiance is
@@ -45,6 +45,14 @@ class EnvironmentPoint:
 @dataclass(frozen=True)
 class PlantReadingPoint:
     observed_at: datetime | None
+    active_power_kw: float | None
+    daily_yield_kwh: float | None
+    total_yield_kwh: float | None
+
+
+@dataclass(frozen=True)
+class PlantHistoryPoint:
+    observed_at: datetime
     active_power_kw: float | None
     daily_yield_kwh: float | None
     total_yield_kwh: float | None
@@ -202,6 +210,23 @@ class ReadingService:
             daily_yield_kwh=row.daily_yield_kwh,
             total_yield_kwh=row.total_yield_kwh,
         )
+
+    def plant_history(
+        self, plant_id: uuid.UUID, start: datetime, end: datetime
+    ) -> list[PlantHistoryPoint]:
+        if self._assets.get_plant(plant_id) is None:
+            raise NotFoundError(f"plant {plant_id} does not exist")
+        _require_range(start, end)
+        rows = self._telemetry.plant_readings_in_range(plant_id, start, end)
+        return [
+            PlantHistoryPoint(
+                observed_at=row.observed_at,
+                active_power_kw=row.active_power_kw,
+                daily_yield_kwh=row.daily_yield_kwh,
+                total_yield_kwh=row.total_yield_kwh,
+            )
+            for row in rows
+        ]
 
     def _irradiance(
         self,

@@ -130,6 +130,20 @@ class TelemetryRepository(Repository):
             .limit(1)
         )
 
+    def plant_readings_in_range(
+        self, plant_id: uuid.UUID, start: datetime, end: datetime
+    ) -> list[PlantReading]:
+        statement = (
+            select(PlantReading)
+            .where(
+                PlantReading.plant_id == plant_id,
+                PlantReading.observed_at >= start,
+                PlantReading.observed_at < end,
+            )
+            .order_by(PlantReading.observed_at, PlantReading.source_key)
+        )
+        return list(self._session.scalars(statement).all())
+
     def latest_string_observed_at(
         self, string_ids: Sequence[uuid.UUID]
     ) -> datetime | None:

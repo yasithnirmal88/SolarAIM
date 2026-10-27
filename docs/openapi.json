@@ -757,6 +757,75 @@
         }
       }
     },
+    "/api/v1/plants/{plant_id}/plant-readings": {
+      "get": {
+        "tags": [
+          "readings"
+        ],
+        "summary": "List plant power readings",
+        "description": "Return plant power readings in a half-open time range. daily_yield_kwh is the cumulative yield for the plant's local day at that instant, not the energy produced in the interval. Hourly yield is the difference between daily_yield_kwh values.",
+        "operationId": "list_plant_readings_api_v1_plants__plant_id__plant_readings_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plant Id"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_PlantReadingHistoryPoint_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/plants/{plant_id}/cycles": {
       "get": {
         "tags": [
@@ -4242,6 +4311,39 @@
         ],
         "title": "Page[MaintenanceTaskResponse]"
       },
+      "Page_PlantReadingHistoryPoint_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlantReadingHistoryPoint"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[PlantReadingHistoryPoint]"
+      },
       "Page_StringReadingPoint_": {
         "properties": {
           "items": {
@@ -4346,6 +4448,56 @@
           "last_cycle"
         ],
         "title": "PlantDetailResponse"
+      },
+      "PlantReadingHistoryPoint": {
+        "properties": {
+          "observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Observed At"
+          },
+          "active_power_kw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Power Kw"
+          },
+          "daily_yield_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Yield Kwh"
+          },
+          "total_yield_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Yield Kwh"
+          }
+        },
+        "type": "object",
+        "required": [
+          "observed_at",
+          "active_power_kw",
+          "daily_yield_kwh",
+          "total_yield_kwh"
+        ],
+        "title": "PlantReadingHistoryPoint"
       },
       "PlantReadingResponse": {
         "properties": {

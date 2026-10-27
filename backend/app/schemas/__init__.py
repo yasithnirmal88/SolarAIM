@@ -51,6 +51,7 @@ from app.schemas.operations import (
 from app.schemas.readings import (
     EnvironmentReadingPoint,
     LatestStringReading,
+    PlantReadingHistoryPoint,
     PlantReadingResponse,
     StringReadingPoint,
 )
@@ -89,6 +90,7 @@ __all__ = [
     "MeResponse",
     "Page",
     "PlantDetailResponse",
+    "PlantReadingHistoryPoint",
     "PlantReadingResponse",
     "PlantResponse",
     "RebuildBaselinesRequest",

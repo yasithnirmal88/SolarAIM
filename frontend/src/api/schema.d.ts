@@ -328,6 +328,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plants/{plant_id}/plant-readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List plant power readings
+         * @description Return plant power readings in a half-open time range. daily_yield_kwh is the cumulative yield for the plant's local day at that instant, not the energy produced in the interval. Hourly yield is the difference between daily_yield_kwh values.
+         */
+        get: operations["list_plant_readings_api_v1_plants__plant_id__plant_readings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plants/{plant_id}/cycles": {
         parameters: {
             query?: never;
@@ -1624,6 +1644,17 @@ export interface components {
             /** Offset */
             offset: number;
         };
+        /** Page[PlantReadingHistoryPoint] */
+        Page_PlantReadingHistoryPoint_: {
+            /** Items */
+            items: components["schemas"]["PlantReadingHistoryPoint"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
         /** Page[StringReadingPoint] */
         Page_StringReadingPoint_: {
             /** Items */
@@ -1659,6 +1690,20 @@ export interface components {
             /** Open Alert Count */
             open_alert_count: number;
             last_cycle: components["schemas"]["LastCycleSummary"] | null;
+        };
+        /** PlantReadingHistoryPoint */
+        PlantReadingHistoryPoint: {
+            /**
+             * Observed At
+             * Format: date-time
+             */
+            observed_at: string;
+            /** Active Power Kw */
+            active_power_kw: number | null;
+            /** Daily Yield Kwh */
+            daily_yield_kwh: number | null;
+            /** Total Yield Kwh */
+            total_yield_kwh: number | null;
         };
         /** PlantReadingResponse */
         PlantReadingResponse: {
@@ -2375,6 +2420,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlantReadingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_plant_readings_api_v1_plants__plant_id__plant_readings_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                plant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_PlantReadingHistoryPoint_"];
                 };
             };
             /** @description Validation Error */

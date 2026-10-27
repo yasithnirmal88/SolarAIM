@@ -11,6 +11,7 @@ from app.schemas.common import Page
 from app.schemas.readings import (
     EnvironmentReadingPoint,
     LatestStringReading,
+    PlantReadingHistoryPoint,
     PlantReadingResponse,
     StringReadingPoint,
 )
@@ -18,6 +19,7 @@ from app.schemas.time import TimeRangeQuery
 from app.services.ingestion.readings import (
     EnvironmentPoint,
     LatestPoint,
+    PlantHistoryPoint,
     PlantReadingPoint,
     ReadingService,
     StringHistoryPoint,
@@ -56,6 +58,15 @@ def _environment_point(point: EnvironmentPoint) -> EnvironmentReadingPoint:
         ambient_temp_c=point.ambient_temp_c,
         module_temp_c=point.module_temp_c,
         wind_speed_ms=point.wind_speed_ms,
+    )
+
+
+def _plant_history_point(point: PlantHistoryPoint) -> PlantReadingHistoryPoint:
+    return PlantReadingHistoryPoint(
+        observed_at=point.observed_at,
+        active_power_kw=point.active_power_kw,
+        daily_yield_kwh=point.daily_yield_kwh,
+        total_yield_kwh=point.total_yield_kwh,
     )
 
 
@@ -157,3 +168,27 @@ def get_plant_reading(
 ) -> PlantReadingResponse:
     point = _readings(request, application, telemetry).plant_reading(plant_id)
     return _plant_point(point)
+
+
+@router.get(
+    "/plants/{plant_id}/plant-readings",
+    summary="List plant power readings",
+    description=(
+        "Return plant power readings in a half-open time range. "
+        "daily_yield_kwh is the cumulative yield for the plant's local day "
+        "at that instant, not the energy produced in the interval. "
+        "Hourly yield is the difference between daily_yield_kwh values."
+    ),
+)
+def list_plant_readings(
+    plant_id: uuid.UUID,
+    bounds: Annotated[TimeRangeQuery, Depends(_time_range)],
+    request: Request,
+    _user: User = Depends(require_permission("view")),
+    application: Session = Depends(get_app_session),
+    telemetry: Session = Depends(get_telemetry_session),
+) -> Page[PlantReadingHistoryPoint]:
+    points = _readings(request, application, telemetry).plant_history(
+        plant_id, bounds.from_, bounds.to
+    )
+    return _page([_plant_history_point(point) for point in points])
