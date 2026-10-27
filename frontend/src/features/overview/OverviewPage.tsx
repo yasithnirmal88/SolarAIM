@@ -3,7 +3,8 @@ import { PageTitle } from '../../components/PageTitle.tsx'
 import { AlertMark, StatusMark, cycleMark, sentence } from '../../components/StatusMark.tsx'
 import { type ReactNode, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, XAxis, YAxis } from 'recharts'
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { ChartTooltipCard, firstPayload } from '../../components/ChartTooltip.tsx'
 import { useChartPalette } from '../../app/chartPalette.ts'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
 import { useSelectedPlant } from '../../app/selectedPlant.ts'
@@ -591,7 +592,20 @@ function YieldChart({
                   <CartesianGrid stroke={palette.grid} vertical={false} />
                   <XAxis dataKey="label" tick={{ fontSize: 11, fill: palette.axis }} stroke={palette.grid} tickLine={false} interval={view.axisInterval} />
                   <YAxis tick={{ fontSize: 11, fill: palette.axis }} stroke={palette.grid} tickLine={false} width={56} />
-                  <Bar dataKey="yield_kwh" fill={yieldBarFill} isAnimationActive={false} name="Yield" />
+                  <Tooltip
+                    cursor={{ fill: palette.grid }}
+                    isAnimationActive={false}
+                    content={({ active, payload }) => {
+                      const bar = active ? firstPayload<PeriodYieldBar>(payload) : null
+                      return bar === null ? null : (
+                        <ChartTooltipCard
+                          title={bar.label}
+                          rows={[{ name: 'Yield', value: formatEnergyKwh(bar.yield_kwh), colour: yieldBarFill }]}
+                        />
+                      )
+                    }}
+                  />
+                  <Bar dataKey="yield_kwh" fill={yieldBarFill} radius={[2, 2, 0, 0]} isAnimationActive={false} name="Yield" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -626,17 +640,23 @@ function EnergyTrendChart({
     <section className="aim-card" aria-label="Energy trend">
       <div className="aim-card-head">
         <h2 className="aim-card-title">Power today</h2>
+        <p className="aim-chart-key" style={{ margin: 0 }}>
+          <span className="aim-chart-swatch" style={{ background: palette.line }} />
+          Active power (kW)
+        </p>
       </div>
-      <p className="aim-chart-key">
-        <span className="aim-chart-swatch" style={{ background: palette.line }} />
-        Active power (kW)
-      </p>
       {error != null ? <Text c="red">{plantHistoryErrorMessage(error, 'Could not load power history')}</Text> : null}
       {pending ? <Text>Loading power history</Text> : null}
       {!pending && error == null && points.length > 0 ? (
         <div className="aim-chart">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+              <defs>
+                <linearGradient id="aim-power-fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={palette.areaTop} />
+                  <stop offset="100%" stopColor={palette.areaBottom} />
+                </linearGradient>
+              </defs>
               <CartesianGrid stroke={palette.grid} vertical={false} />
               <XAxis
                 dataKey="minute"
@@ -647,12 +667,26 @@ function EnergyTrendChart({
                 tick={{ fontSize: 11, fill: palette.axis }} stroke={palette.grid} tickLine={false}
               />
               <YAxis tick={{ fontSize: 11, fill: palette.axis }} stroke={palette.grid} tickLine={false} width={48} />
+              <Tooltip
+                cursor={{ stroke: palette.cursor, strokeWidth: 1, strokeDasharray: '3 3' }}
+                isAnimationActive={false}
+                content={({ active, payload }) => {
+                  const point = active ? firstPayload<ReturnType<typeof powerTrendPoints>[number]>(payload) : null
+                  return point === null ? null : (
+                    <ChartTooltipCard
+                      title={point.label}
+                      rows={[{ name: 'Active power', value: formatPowerKw(point.power_kw), colour: palette.line }]}
+                    />
+                  )
+                }}
+              />
               <Area
                 type="monotone"
                 dataKey="power_kw"
                 stroke={palette.line}
-                fill={palette.areaTop}
+                fill="url(#aim-power-fill)"
                 strokeWidth={1.5}
+                activeDot={{ r: 3.5, stroke: palette.tooltipBg, strokeWidth: 1.5, fill: palette.line }}
                 isAnimationActive={false}
                 name="Active power"
               />

@@ -18,7 +18,7 @@ export interface ChartPalette {
 
 export const lightChartPalette: ChartPalette = {
   line: '#0e7c86',
-  areaTop: 'rgba(14, 124, 134, 0.26)',
+  areaTop: 'rgba(14, 124, 134, 0.32)',
   areaBottom: 'rgba(14, 124, 134, 0.02)',
   expected: '#6b7587',
   bar: '#5fa9b0',

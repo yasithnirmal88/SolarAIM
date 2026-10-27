@@ -1328,3 +1328,42 @@ a.aim-id:hover {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* ---------- chart hover readout ---------- */
+.aim-chart-tooltip {
+  min-width: 140px;
+  padding: 6px 8px;
+  border: 1px solid var(--aim-border);
+  border-radius: var(--aim-radius);
+  background: var(--aim-surface);
+  color: var(--aim-ink);
+  box-shadow: var(--aim-overlay-shadow);
+  font-size: 12px;
+  line-height: 16px;
+  pointer-events: none;
+}
+
+.aim-chart-tooltip p {
+  margin: 0;
+}
+
+.aim-chart-tooltip-title {
+  margin-bottom: 2px !important;
+  color: var(--aim-ink-3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.aim-chart-tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.aim-chart-tooltip-row strong {
+  margin-left: auto;
+  padding-left: 12px;
+  font-family: var(--aim-mono);
+  font-size: 12px;
+  font-weight: 500;
+}
