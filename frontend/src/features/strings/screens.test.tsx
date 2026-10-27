@@ -1,5 +1,5 @@
 import { MantineProvider } from '@mantine/core'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
@@ -9,6 +9,7 @@ import { chartRange, chartRangeEndsAtNow } from './chartData.ts'
 import { HeatmapGrid, HeatmapLegend } from './HeatmapGrid.tsx'
 import {
   HIGH_COLOUR,
+  LOW_COLOUR,
   NORMAL_COLOUR,
   NO_BASELINE_COLOUR,
   UNMONITORED_COLOUR,
@@ -50,14 +51,6 @@ function renderChart(ui: ReactNode) {
   return render(<MantineProvider theme={theme}>{ui}</MantineProvider>)
 }
 
-function lightness(colour: string | null): number {
-  const match = /^hsl\(36 92% (\d+)%\)$/.exec(colour ?? '')
-  if (match?.[1] === undefined) {
-    throw new Error(`expected a low red, got ${colour ?? 'nothing'}`)
-  }
-  return Number(match[1])
-}
-
 describe('heatmap and string chart', () => {
   it('colours a ratio of 0.5 as low when the low threshold is 0.60', () => {
     renderHeatmap({
@@ -72,8 +65,8 @@ describe('heatmap and string chart', () => {
     const low = screen.getByRole('link', { name: 'PV-LOW, Low' })
     const deeper = screen.getByRole('link', { name: 'PV-DEEP, Low' })
     expect(low).toHaveAttribute('data-tone', 'low')
-    expect(low.getAttribute('data-colour')).toMatch(/^hsl\(36 92% \d+%\)$/)
-    expect(lightness(deeper.getAttribute('data-colour'))).toBeLessThan(lightness(low.getAttribute('data-colour')))
+    expect(low).toHaveAttribute('data-colour', LOW_COLOUR)
+    expect(deeper).toHaveAttribute('data-tone', 'low')
   })
 
   it('keeps a ratio of 0.5 inside the band when the low threshold is 0.40', () => {
@@ -116,7 +109,7 @@ describe('heatmap and string chart', () => {
     })
 
     const cell = screen.getByRole('link', { name: 'PV-NONE, No baseline' })
-    expect(within(cell).getByText('No baseline')).toBeInTheDocument()
+    expect(cell).toHaveAttribute('title', 'PV-NONE · No baseline')
     expect(cell).toHaveAttribute('data-tone', 'no-baseline')
     expect(cell).toHaveAttribute('data-colour', NO_BASELINE_COLOUR)
     expect(cell.getAttribute('data-colour')).not.toBe(UNMONITORED_COLOUR)
@@ -141,9 +134,9 @@ describe('heatmap and string chart', () => {
     expect(cell).toHaveAttribute('data-tone', 'unmonitored')
     expect(cell).toHaveAttribute('data-colour', UNMONITORED_COLOUR)
     expect(cell).toHaveAttribute('href', '/strings/s-off')
-    expect(within(cell).getByText('Not monitored')).toBeInTheDocument()
-    expect(within(cell).queryByText('Flag')).not.toBeInTheDocument()
-    expect(within(cell).queryByText('Alert')).not.toBeInTheDocument()
+    expect(cell).not.toHaveAttribute('data-flags')
+    expect(cell).not.toHaveAttribute('data-alerts')
+    expect(cell.querySelector('.aim-cell-alarm')).toBeNull()
   })
 
   it('shows a flag badge and an alert badge on the same string', () => {
@@ -162,8 +155,10 @@ describe('heatmap and string chart', () => {
     })
 
     const cell = screen.getByRole('link', { name: 'PV-BOTH, In range' })
-    expect(within(cell).getByText('Flag')).toBeInTheDocument()
-    expect(within(cell).getByText('Alert')).toBeInTheDocument()
+    expect(cell).toHaveAttribute('data-flags', 'low_current')
+    expect(cell).toHaveAttribute('data-alerts', 'Alert high')
+    expect(cell.querySelector('.aim-cell-alarm')).not.toBeNull()
+    expect(cell.querySelector('.aim-cell-flag')).not.toBeNull()
   })
 
   it('keeps a recovered alert on the badge and skips a resolved alert', () => {
@@ -191,12 +186,12 @@ describe('heatmap and string chart', () => {
       ],
     })
 
-    expect(
-      within(screen.getByRole('link', { name: 'PV-RECOVERED, In range' })).getByText('Alert Recovered'),
-    ).toBeInTheDocument()
+    const recovered = screen.getByRole('link', { name: 'PV-RECOVERED, In range' })
+    expect(recovered).toHaveAttribute('data-alerts', 'Alert Recovered medium')
+    expect(recovered.querySelector('.aim-cell-alarm')).toBeNull()
     const resolved = screen.getByRole('link', { name: 'PV-RESOLVED, In range' })
-    expect(within(resolved).getByText('Flag')).toBeInTheDocument()
-    expect(within(resolved).queryByText(/Alert/)).not.toBeInTheDocument()
+    expect(resolved).toHaveAttribute('data-flags', 'high_current')
+    expect(resolved).not.toHaveAttribute('data-alerts')
   })
 
   it('exposes the expected series and an abnormal marker from the chart fixture', () => {
@@ -233,7 +228,7 @@ describe('heatmap and string chart', () => {
     expect(screen.queryByRole('region', { name: 'Latest point' })).not.toBeInTheDocument()
   })
 
-  it('shows string amps on the cell and voltage in the tooltip', async () => {
+  it('shows the string reading on hover in the reading line', () => {
     renderHeatmap({
       strings: [
         {
@@ -252,13 +247,14 @@ describe('heatmap and string chart', () => {
     })
 
     const cell = screen.getByRole('link', { name: 'PV-AMPS, Low' })
-    expect(cell).toHaveTextContent('4.2 A')
-    expect(cell).toHaveTextContent('0.50')
+    expect(cell).toHaveAttribute('title', 'PV-AMPS · Low · 4.2 A / exp 8.4 A · ratio 0.50 · 410 V')
+    expect(cell).toHaveTextContent('')
     expect(screen.getByText('In range 0, high 0, low 1, no baseline 0, not monitored 0')).toBeInTheDocument()
     fireEvent.mouseEnter(cell)
-    expect(await screen.findByText('Voltage 410 V')).toBeInTheDocument()
-    expect(screen.getByText('Expected 8.4 A')).toBeInTheDocument()
-    expect(screen.getByText('Flag low_current')).toBeInTheDocument()
+    const line = screen.getByText(/^PV-AMPS · Low/)
+    expect(line).toHaveTextContent('4.2 A / exp 8.4 A')
+    expect(line).toHaveTextContent('410 V')
+    expect(line).toHaveTextContent('Flag low_current')
   })
 
   it('keeps a cell when voltage is missing', () => {
@@ -276,8 +272,7 @@ describe('heatmap and string chart', () => {
     })
 
     const cell = screen.getByRole('link', { name: 'PV-NOV, In range' })
-    expect(cell).toHaveTextContent('3 A')
-    expect(cell).toHaveTextContent('1.00')
+    expect(cell).toHaveAttribute('title', 'PV-NOV · In range · 3 A · ratio 1.00')
   })
 
   it('renders the heatmap legend labels', () => {

@@ -1,13 +1,17 @@
-import { Stack, Text } from '@mantine/core'
+import { Button, Checkbox, Group, NativeSelect, SegmentedControl, Stack, Text } from '@mantine/core'
+import { Link } from 'react-router'
+import { PageTitle } from '../../components/PageTitle.tsx'
+import { useCan } from '../auth/permissions.ts'
+import { AlertMark, StatusMark, sentence } from '../../components/StatusMark.tsx'
+import { formatInTimeZone } from '../../lib/time.ts'
 import { useState } from 'react'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
 import { useSelectedPlant } from '../../app/selectedPlant.ts'
 import { apiErrorMessage } from '../../lib/apiError.ts'
 import { formatIrradiance } from '../../lib/format.ts'
-import { skyLabel } from '../overview/conditions.ts'
 import { latestIrradiance } from '../overview/overviewStats.ts'
 import { useRecentEnvironment } from '../overview/queries.ts'
-import { HeatmapGrid, HeatmapLegend } from './HeatmapGrid.tsx'
+import { HeatmapGrid, HeatmapLegend, type HeatmapMode } from './HeatmapGrid.tsx'
 import { formatElectrical, heatmapStyle, type HeatmapGroupModel, type HeatmapStringModel } from './heatmap.ts'
 import {
   useAlertBadges,
@@ -50,6 +54,10 @@ export function HeatmapPage() {
   const thresholds = useDetectionThresholds()
   const environment = useRecentEnvironment(plantId)
   const [inspected, setInspected] = useState<HeatmapStringModel | null>(null)
+  const [inverterFilter, setInverterFilter] = useState('all')
+  const [deviationsOnly, setDeviationsOnly] = useState(false)
+  const [mode, setMode] = useState<HeatmapMode>('category')
+  const canMaintain = useCan('manage_maintenance')
 
   const stringsLoading = stringQueries.some((query) => query.isLoading)
   const stringError = stringQueries.find((query) => query.error)?.error
@@ -101,37 +109,69 @@ export function HeatmapPage() {
       ? null
       : heatmapStyle(inspected.monitored, inspected.deviationRatio, thresholds.low, thresholds.high)
 
+  const visibleGroups = inverterFilter === 'all' ? groups : groups.filter((group) => group.id === inverterFilter)
+  const flagModels = (flags.data ?? []).map((flag) => ({ stringId: flag.string_id, fingerprint: flag.fingerprint }))
+  const alertModels = alerts.alerts.map((alert) => ({
+    id: alert.id,
+    stringId: alert.string_id,
+    status: alert.status,
+    severity: alert.severity,
+    recoveredAt: alert.recovered_at,
+  }))
+  const inspectedFlags = inspected === null ? [] : flagModels.filter((flag) => flag.stringId === inspected.id)
+  const inspectedAlerts =
+    inspected === null
+      ? []
+      : alertModels.filter(
+        (alert) =>
+          alert.stringId === inspected.id && (alert.status === 'open' || alert.status === 'acknowledged'),
+      )
+  const inspectedGroup = inspected === null ? undefined : groups.find((group) => group.strings.some((s) => s.id === inspected.id))
+
   return (
-    <Stack className="aim-page-stack" gap="md">
-      <header className="aim-banner aim-bleed">
-        <div className="aim-banner-head">
-          <div>
-            <h1 className="aim-kicker">Heatmap</h1>
-            <p className="aim-banner-title">{plant?.name ?? 'Plant'}</p>
-          </div>
-          <div className="aim-weather" aria-label="Weather">
-            <p className="aim-weather-sky">
-              {environment.data === undefined ? 'Loading weather' : skyLabel(irradiance)}
-            </p>
-            <p className="aim-weather-wind-label">wind</p>
-            <p className="aim-weather-temp">
-              {latestPoint?.ambient_temp_c == null ? '—' : `${formatNumber(latestPoint.ambient_temp_c)} °C`}
-            </p>
-            <p className="aim-weather-wind-value">
-              {latestPoint?.wind_speed_ms == null ? '—' : formatNumber(latestPoint.wind_speed_ms)}
-            </p>
-            <p className="aim-weather-sun">{irradiance === null ? '—' : formatIrradiance(irradiance)}</p>
-            <p className="aim-weather-wind-unit">m/s</p>
-          </div>
-        </div>
-      </header>
+    <Stack className="aim-page-stack" gap={8}>
+      <PageTitle>Heatmap</PageTitle>
       <PlantStatus />
-      <div className="aim-legend-row">
-        <HeatmapLegend />
-        <p className="aim-threshold">
-          Low below {thresholds.low.toFixed(2)}, high above {thresholds.high.toFixed(2)}
-        </p>
+      <div className="aim-toolbar">
+        <NativeSelect
+          label="Inverter"
+          value={inverterFilter}
+          onChange={(event) => setInverterFilter(event.currentTarget.value)}
+          data={[
+            { value: 'all', label: 'All inverters' },
+            ...inverters.map((inverter) => ({ value: inverter.id, label: inverter.code })),
+          ]}
+          w={160}
+        />
+        <SegmentedControl
+          aria-label="Colour mode"
+          value={mode}
+          onChange={(value) => setMode(value === 'ratio' ? 'ratio' : 'category')}
+          data={[
+            { value: 'category', label: 'Status' },
+            { value: 'ratio', label: 'Ratio' },
+          ]}
+        />
+        <Checkbox
+          label="Deviations only"
+          checked={deviationsOnly}
+          onChange={(event) => setDeviationsOnly(event.currentTarget.checked)}
+          style={{ alignSelf: 'center' }}
+        />
+        <span className="aim-toolbar-end aim-meta" style={{ alignSelf: 'center', margin: 0 }}>
+          Low below <span className="aim-mono">{thresholds.low.toFixed(2)}</span>, high above{' '}
+          <span className="aim-mono">{thresholds.high.toFixed(2)}</span> · Irradiance{' '}
+          <span className="aim-mono">{irradiance === null ? '—' : formatIrradiance(irradiance)}</span> · Ambient{' '}
+          <span className="aim-mono">
+            {latestPoint?.ambient_temp_c == null ? '—' : `${formatNumber(latestPoint.ambient_temp_c)} °C`}
+          </span>{' '}
+          · Wind{' '}
+          <span className="aim-mono">
+            {latestPoint?.wind_speed_ms == null ? '—' : `${formatNumber(latestPoint.wind_speed_ms)} m/s`}
+          </span>
+        </span>
       </div>
+      <HeatmapLegend mode={mode} />
       {thresholds.error != null ? (
         <Text c="red">
           {apiErrorMessage(thresholds.error, 'Could not load detection thresholds. Showing 0.60 and 1.40.')}
@@ -146,44 +186,54 @@ export function HeatmapPage() {
       {latest.error != null ? (
         <Text c="red">{apiErrorMessage(latest.error, 'Could not load latest readings')}</Text>
       ) : null}
-      {flags.error != null ? (
-        <Text c="red">Flags did not load, so flag badges are missing.</Text>
-      ) : null}
+      {flags.error != null ? <Text c="red">Flags did not load, so flag marks are missing.</Text> : null}
       {alerts.error != null ? (
-        <Text c="red">Some alerts did not load, so alert badges may be missing.</Text>
+        <Text c="red">Some alerts did not load, so alarm marks may be missing.</Text>
       ) : null}
       {loading ? <Text>Loading heatmap</Text> : null}
       {!loading && invertersQuery.isSuccess && inverters.length === 0 ? <Text>No inverters</Text> : null}
       {gridReady ? (
-        <div className="aim-heatmap-body">
-          <div className="aim-card">
+        <div className="aim-heatmap-body" style={{ gridTemplateColumns: 'minmax(0, 1fr) 320px' }}>
+          <section className="aim-card" aria-label="String matrix panel">
+            <div className="aim-card-head">
+              <h2 className="aim-card-title">Strings by inverter</h2>
+              <span className="aim-meta" style={{ margin: 0 }}>
+                {visibleGroups.reduce((total, group) => total + group.strings.length, 0)} strings
+              </span>
+            </div>
             <HeatmapGrid
-              groups={groups}
-              flags={(flags.data ?? []).map((flag) => ({
-                stringId: flag.string_id,
-                fingerprint: flag.fingerprint,
-              }))}
-              alerts={alerts.alerts.map((alert) => ({
-                id: alert.id,
-                stringId: alert.string_id,
-                status: alert.status,
-                severity: alert.severity,
-                recoveredAt: alert.recovered_at,
-              }))}
+              groups={visibleGroups}
+              flags={flagModels}
+              alerts={alertModels}
               lowRatio={thresholds.low}
               highRatio={thresholds.high}
               timeZone={timeZone}
               inspectedId={inspected?.id ?? null}
               onInspect={setInspected}
+              mode={mode}
+              deviationsOnly={deviationsOnly}
             />
-          </div>
+          </section>
           <aside className="aim-card aim-reading" aria-label="Latest reading">
-            <h2 className="aim-card-title">Latest reading</h2>
+            <div className="aim-card-head">
+              <h2 className="aim-card-title">Selection</h2>
+              {inspected === null ? null : (
+                <Link className="aim-panel-link" to={`/strings/${inspected.id}`}>
+                  Open string
+                </Link>
+              )}
+            </div>
             {inspected === null || inspectedStyle === null ? (
-              <p className="aim-card-note">Hover a string to read it here. Open the string for its chart.</p>
+              <p className="aim-card-note">Click a cell to select a string. Ctrl-click opens it.</p>
             ) : (
               <>
                 <ReadingLine label="Selected string" value={inspected.code} />
+                <ReadingLine label="Inverter" value={inspectedGroup?.code ?? '—'} />
+                <ReadingLine label="Outcome" value={inspectedStyle.label} tone={inspectedStyle.tone} />
+                <ReadingLine
+                  label="Ratio"
+                  value={inspected.deviationRatio == null ? '—' : inspected.deviationRatio.toFixed(2)}
+                />
                 <ReadingLine
                   label="Current"
                   value={inspected.currentA == null ? '—' : formatElectrical(inspected.currentA, 'A')}
@@ -197,7 +247,36 @@ export function HeatmapPage() {
                   value={inspected.voltageV == null ? '—' : formatElectrical(inspected.voltageV, 'V')}
                 />
                 <ReadingLine label="Irradiance" value={irradiance === null ? '—' : formatIrradiance(irradiance)} />
-                <ReadingLine label="Outcome" value={inspectedStyle.label} tone={inspectedStyle.tone} />
+                <ReadingLine
+                  label="Observed"
+                  value={inspected.observedAt == null ? '—' : formatInTimeZone(inspected.observedAt, timeZone)}
+                />
+                <ReadingLine label="Quality" value={inspected.quality ?? '—'} />
+                {inspectedFlags.map((flag) => (
+                  <div key={flag.fingerprint} className="aim-reading-line">
+                    <StatusMark kind="diag">Flag</StatusMark>
+                    <strong>{flag.fingerprint}</strong>
+                  </div>
+                ))}
+                {inspectedAlerts.map((alert) => (
+                  <div key={alert.id} className="aim-reading-line">
+                    <AlertMark severity={alert.severity} status={alert.status} recoveredAt={alert.recoveredAt} />
+                    <Link className="aim-panel-link" to={`/alerts/${alert.id}`}>
+                      Alert {sentence(alert.status)}
+                    </Link>
+                  </div>
+                ))}
+                {canMaintain ? (
+                  <Group justify="flex-end" mt={8}>
+                    <Button
+                      component={Link}
+                      to={`/maintenance?asset_type=string&asset_id=${inspected.id}`}
+                      variant="default"
+                    >
+                      Create maintenance task
+                    </Button>
+                  </Group>
+                ) : null}
               </>
             )}
           </aside>

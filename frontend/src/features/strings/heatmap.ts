@@ -5,12 +5,14 @@ export const DEFAULT_ZERO_CURRENT_A = 0.2
 export const DEFAULT_EVAL_MIN_IRRADIANCE_W_M2 = 200
 export const DEFAULT_STALE_TOLERANCE_MINUTES = 15
 
-export const UNMONITORED_COLOUR = '#d5d8de'
-export const NO_BASELINE_COLOUR = '#c5ced6'
-export const NORMAL_COLOUR = '#b7e4c7'
-export const HIGH_COLOUR = '#f0a3a3'
+/* Grey HMI palette: only deviations carry colour. */
+export const UNMONITORED_COLOUR = '#ffffff'
+export const NO_BASELINE_COLOUR = '#e9ebee'
+export const NORMAL_COLOUR = '#c3c9d0'
+export const LOW_COLOUR = '#d06a12'
+export const HIGH_COLOUR = '#2b78b5'
 
-const TEXT_COLOUR = '#1a1b1e'
+const TEXT_COLOUR = '#1b1f24'
 
 export const FLAG_BADGE_LABEL = 'Flag'
 
@@ -92,12 +94,11 @@ export function heatmapStyle(
     }
   }
   if (deviationRatio < lowRatio) {
-    const paint = lowPaint(deviationRatio, lowRatio)
     return {
       tone: 'low',
       label: 'Low',
-      background: paint.background,
-      color: paint.color,
+      background: LOW_COLOUR,
+      color: '#ffffff',
       showBadges: true,
     }
   }
@@ -185,12 +186,35 @@ export function configNumber(
   return Number.isFinite(value) ? value : fallback
 }
 
-function lowPaint(ratio: number, lowRatio: number): { background: string; color: string } {
-  const span = lowRatio > 0 ? lowRatio : 1
-  const depth = Math.min(1, Math.max(0, (lowRatio - ratio) / span))
-  const lightness = Math.round(78 - depth * 38)
-  return {
-    background: `hsl(36 92% ${lightness}%)`,
-    color: lightness < 55 ? '#ffffff' : TEXT_COLOUR,
+const RATIO_MIN = 0.3
+const RATIO_MAX = 1.5
+
+function mix(from: readonly number[], to: readonly number[], t: number): string {
+  const channel = (index: number) => Math.round((from[index] ?? 0) + ((to[index] ?? 0) - (from[index] ?? 0)) * t)
+  return `rgb(${channel(0)} ${channel(1)} ${channel(2)})`
+}
+
+/**
+ * Ratio mode: a continuous scale from 0.30 (deep orange) through 1.00 (grey)
+ * to 1.50 (deep blue). Classification and thresholds are unchanged.
+ */
+export function ratioColour(ratio: number): string {
+  const grey = [0xc3, 0xc9, 0xd0]
+  const clamped = Math.min(RATIO_MAX, Math.max(RATIO_MIN, ratio))
+  if (clamped < 1) {
+    return mix(grey, [0xb0, 0x52, 0x00], (1 - clamped) / (1 - RATIO_MIN))
   }
+  return mix(grey, [0x1a, 0x5a, 0x94], (clamped - 1) / (RATIO_MAX - 1))
+}
+
+export function median(values: readonly number[]): number | null {
+  if (values.length === 0) {
+    return null
+  }
+  const sorted = [...values].sort((left, right) => left - right)
+  const middle = Math.floor(sorted.length / 2)
+  if (sorted.length % 2 === 1) {
+    return sorted[middle] ?? null
+  }
+  return ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2
 }
