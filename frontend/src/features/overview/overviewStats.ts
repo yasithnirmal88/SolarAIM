@@ -85,3 +85,28 @@ export function newestConfirmedAt(items: readonly { confirmed_at: string }[]): D
   }
   return newest === null ? null : new Date(newest)
 }
+
+const SEVERITY_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 }
+
+/**
+ * Active alarms, the same set the header "Open alarms" counts: unacknowledged (open) plus
+ * acknowledged but not yet resolved. Highest priority first, then newest confirmation.
+ */
+export function activeAlarms<T extends { id: string; severity: string; confirmed_at: string }>(
+  open: readonly T[],
+  acknowledged: readonly T[],
+): T[] {
+  const seen = new Set<string>()
+  const merged: T[] = []
+  for (const alert of [...open, ...acknowledged]) {
+    if (!seen.has(alert.id)) {
+      seen.add(alert.id)
+      merged.push(alert)
+    }
+  }
+  return merged.sort(
+    (left, right) =>
+      (SEVERITY_RANK[left.severity] ?? 3) - (SEVERITY_RANK[right.severity] ?? 3) ||
+      Date.parse(right.confirmed_at) - Date.parse(left.confirmed_at),
+  )
+}

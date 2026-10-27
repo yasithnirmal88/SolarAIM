@@ -28,6 +28,11 @@ let plantReadingsToday:
   | typeof overview.plantReadingsToday
   | typeof overview.emptyPlantReadingsToday = overview.plantReadingsToday
 
+/** The Active alarms panel opens on the active list; the 24-hour timeline is its second tab. */
+async function showLast24Hours() {
+  fireEvent.click(await screen.findByRole('tab', { name: /Last 24 h/ }))
+}
+
 function timelinePage(total = 2) {
   return {
     items: overview.timeline,
@@ -111,6 +116,7 @@ describe('overview and ingestion', () => {
 
   it('renders the overview tile from fixture JSON', async () => {
     renderPage(<OverviewPage />)
+    await showLast24Hours()
 
     expect(await screen.findByRole('heading', { name: overview.plant.name })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Strings' })).toHaveTextContent(
@@ -292,6 +298,7 @@ describe('overview and ingestion', () => {
     )
 
     renderPage(<OverviewPage />)
+    await showLast24Hours()
 
     const ranking = await screen.findByRole('region', { name: 'String ranking' })
     expect(await within(ranking).findByText('INV-01 PV12')).toHaveAttribute('title', 'mdb1-inverter-01-pv12')
@@ -356,6 +363,7 @@ describe('overview and ingestion', () => {
     )
 
     renderPage(<OverviewPage />)
+    await showLast24Hours()
 
     expect(await screen.findByText('810 W/m²')).toBeInTheDocument()
     expect(await screen.findByText('replay_low')).toBeInTheDocument()
@@ -406,6 +414,7 @@ describe('overview and ingestion', () => {
     )
 
     renderPage(<OverviewPage />)
+    await showLast24Hours()
 
     expect(await screen.findByText('within_day')).toBeInTheDocument()
     expect(await screen.findByText('640 W/m²')).toBeInTheDocument()
@@ -414,6 +423,42 @@ describe('overview and ingestion', () => {
     expect(environmentTo).not.toBe('')
     expect(Math.abs(Date.parse(environmentTo) - Date.now())).toBeLessThan(15_000)
     expect(Date.parse(environmentTo)).not.toBe(Date.parse(observedAt))
+  })
+
+  it('lists the same open and acknowledged alarms the header counts, even when none were confirmed in 24 h', async () => {
+    // Regression: the header said "Open alarms (4) High: 4" while the panel said
+    // "No alerts in the last 24 hours", because the panel only listed recent confirmations.
+    const open = overview.timeline.map((item, index) => ({
+      ...item,
+      id: `0000000${String(index)}-0000-4000-8000-000000000000`,
+      status: 'open',
+      severity: 'high',
+      confirmed_at: '2026-09-01T00:00:00.000Z',
+      fingerprint: `old_open_${String(index)}`,
+    }))
+    server.use(
+      http.get(`${origin}/api/v1/plants/:plantId/alerts`, ({ request }) => {
+        const status = new URL(request.url).searchParams.get('status')
+        if (status === 'open') {
+          return HttpResponse.json({ items: open, total: open.length, limit: 200, offset: 0 })
+        }
+        if (status === 'acknowledged') {
+          return HttpResponse.json({ items: [], total: 0, limit: 200, offset: 0 })
+        }
+        return HttpResponse.json({ items: [], total: 0, limit: 200, offset: 0 })
+      }),
+    )
+
+    renderPage(<OverviewPage />)
+
+    const panel = await screen.findByRole('region', { name: 'Active alarms' })
+    expect(await screen.findByText(`High: ${String(open.length)}`)).toBeInTheDocument()
+    for (const alert of open) {
+      expect(await within(panel).findByText(alert.fingerprint)).toBeInTheDocument()
+    }
+    expect(within(panel).getByRole('tab', { name: `Active (${String(open.length)})` })).toHaveAttribute('aria-selected', 'true')
+    await showLast24Hours()
+    expect(await within(panel).findByText('No alerts in the last 24 hours')).toBeInTheDocument()
   })
 
   it('renders No plant reading when plant power is null', async () => {
@@ -462,6 +507,7 @@ describe('overview and ingestion', () => {
     )
 
     renderPage(<OverviewPage />)
+    await showLast24Hours()
 
     expect(await screen.findByText(/timeline is truncated/i)).toBeInTheDocument()
     expect(screen.getByText('older_in_window')).toBeInTheDocument()

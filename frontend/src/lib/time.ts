@@ -131,6 +131,26 @@ export function formatInTimeZone(iso: string, timeZone: string): string {
   }
 }
 
+/** Compact "06 Oct, 11:25" in the plant zone, for dense tables; pair it with the full form in a title. */
+export function formatShortInTimeZone(iso: string, timeZone: string): string {
+  const instant = new Date(iso)
+  if (Number.isNaN(instant.getTime())) {
+    return iso
+  }
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      month: 'short',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(instant)
+  } catch {
+    return instant.toISOString()
+  }
+}
+
 export function dateTimeLocalInZone(instant: Date, timeZone: string): string {
   const parts = zonedParts(instant, timeZone)
   return `${String(parts.year)}-${pad(parts.month)}-${pad(parts.day)}T${pad(parts.hour)}:${pad(parts.minute)}`

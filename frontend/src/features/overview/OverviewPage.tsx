@@ -14,6 +14,7 @@ import { apiErrorMessage } from '../../lib/apiError.ts'
 import { formatEnergyKwh, formatIrradiance, formatPowerKw } from '../../lib/format.ts'
 import {
   formatInTimeZone,
+  formatShortInTimeZone,
   HOUR_MS,
   parseInstant,
   plantReadingsDayAnchor,
@@ -30,6 +31,7 @@ import { skyLabel } from './conditions.ts'
 import { daySeries, formatDelta, kpiDelta, sameTimeYesterday, valueNear } from './kpiTrend.ts'
 import { rankLowestStrings, stringShortLabel, type StringRanking } from './stringRanking.ts'
 import {
+  activeAlarms,
   addSeverity,
   countBySeverity,
   latestIrradiance,
@@ -153,6 +155,11 @@ export function OverviewPage() {
       severityPageTruncated(acknowledgedAlerts.data.total, acknowledgedAlerts.data.items.length))
   const openAlertTotal =
     severity === null ? null : severity.high + severity.medium + severity.low + severity.other
+  const active =
+    openAlerts.data !== undefined && acknowledgedAlerts.data !== undefined
+      ? activeAlarms(openAlerts.data.items, acknowledgedAlerts.data.items)
+      : null
+  const [alarmView, setAlarmView] = useState<'active' | 'recent'>('active')
   const site = latestSite(environment.data?.items)
   const { zeroCurrentA, minIrradianceWm2, staleToleranceMinutes } = thresholds
   const ranking = useMemo(
@@ -329,22 +336,69 @@ export function OverviewPage() {
           pending={plantReadingsToday.isPending && plantId !== null}
           error={plantReadingsToday.error}
         />
-        <section className="aim-card" aria-label="Alert timeline">
+        <section className="aim-card" aria-label="Active alarms">
           <div className="aim-card-head">
             <h2 className="aim-card-title">Active alarms</h2>
+            <div className="aim-tabs" role="tablist" aria-label="Alarm list">
+              <button
+                type="button"
+                className={alarmView === 'active' ? 'aim-tab is-active' : 'aim-tab'}
+                role="tab"
+                aria-selected={alarmView === 'active'}
+                onClick={() => setAlarmView('active')}
+              >
+                {`Active${openAlertTotal === null ? '' : ` (${String(openAlertTotal)})`}`}
+              </button>
+              <button
+                type="button"
+                className={alarmView === 'recent' ? 'aim-tab is-active' : 'aim-tab'}
+                role="tab"
+                aria-selected={alarmView === 'recent'}
+                onClick={() => setAlarmView('recent')}
+              >
+                {`Last 24 h${timeline.data === undefined ? '' : ` (${String(timeline.data.alerts.length)})`}`}
+              </button>
+            </div>
             <Link className="aim-panel-link" to="/alerts">All alerts</Link>
           </div>
-          <p className="aim-card-note">Confirmed in the last 24 hours</p>
-          {timeline.error != null ? <Text c="red">{apiErrorMessage(timeline.error, 'Could not load alerts')}</Text> : null}
-          {timeline.data === undefined ? (
-            timeline.isPending && plantId !== null ? <TableSkeleton label="Loading alerts" rows={4} columns={4} /> : null
+          {alarmView === 'active' ? (
+            <>
+              <p className="aim-card-note">Unacknowledged and acknowledged, not yet resolved. Same set as Open alarms.</p>
+              {openAlerts.error != null || acknowledgedAlerts.error != null ? (
+                <Text c="red">{apiErrorMessage(openAlerts.error ?? acknowledgedAlerts.error, 'Could not load alerts')}</Text>
+              ) : null}
+              {active === null ? (
+                plantId !== null && (openAlerts.isPending || acknowledgedAlerts.isPending) ? (
+                  <TableSkeleton label="Loading alerts" rows={4} columns={4} />
+                ) : null
+              ) : (
+                <AlertTimeline
+                  alerts={active}
+                  truncated={severityIncomplete}
+                  truncatedText="Only the first 200 open and 200 acknowledged alarms are listed."
+                  empty="No active alarms"
+                  timeZone={timeZone}
+                  stringLabels={stringLabels}
+                />
+              )}
+            </>
           ) : (
-            <AlertTimeline
-              alerts={timeline.data.alerts}
-              truncated={timeline.data.truncated}
-              timeZone={timeZone}
-              stringLabels={stringLabels}
-            />
+            <section aria-label="Alert timeline">
+              <p className="aim-card-note">Confirmed in the last 24 hours, any status</p>
+              {timeline.error != null ? <Text c="red">{apiErrorMessage(timeline.error, 'Could not load alerts')}</Text> : null}
+              {timeline.data === undefined ? (
+                timeline.isPending && plantId !== null ? <TableSkeleton label="Loading alerts" rows={4} columns={4} /> : null
+              ) : (
+                <AlertTimeline
+                  alerts={timeline.data.alerts}
+                  truncated={timeline.data.truncated}
+                  truncatedText="The timeline is truncated. More alerts were confirmed in this window than this page shows."
+                  empty="No alerts in the last 24 hours"
+                  timeZone={timeZone}
+                  stringLabels={stringLabels}
+                />
+              )}
+            </section>
           )}
         </section>
       </div>
@@ -787,21 +841,25 @@ function CycleStrip({ plant, timeZone }: { readonly plant: PlantDetail | undefin
 function AlertTimeline({
   alerts,
   truncated,
+  truncatedText,
+  empty,
   timeZone,
   stringLabels,
 }: {
   readonly alerts: readonly AlertItem[]
   readonly truncated: boolean
+  readonly truncatedText: string
+  readonly empty: string
   readonly timeZone: string
   readonly stringLabels: ReadonlyMap<string, string>
 }) {
   if (alerts.length === 0) {
-    return <Text>No alerts in the last 24 hours</Text>
+    return <Text>{empty}</Text>
   }
   return (
     <div>
       {truncated ? (
-        <Text>The timeline is truncated. More alerts were confirmed in this window than this page shows.</Text>
+        <Text>{truncatedText}</Text>
       ) : null}
       <div className="aim-table-wrap">
         <Table>
@@ -832,9 +890,11 @@ function AlertTimeline({
                 <Table.Td>
                   <Link className="aim-id" to={`/alerts/${alert.id}`}>{alert.fingerprint}</Link>
                 </Table.Td>
-                <Table.Td>{stringLabels.get(alert.string_id) ?? 'String'}</Table.Td>
+                <Table.Td style={{ whiteSpace: 'nowrap' }}>{stringLabels.get(alert.string_id) ?? 'String'}</Table.Td>
                 <Table.Td>{sentence(alert.status)}</Table.Td>
-                <Table.Td className="aim-time">{formatInTimeZone(alert.confirmed_at, timeZone)}</Table.Td>
+                <Table.Td className="aim-time" title={formatInTimeZone(alert.confirmed_at, timeZone)}>
+                  {formatShortInTimeZone(alert.confirmed_at, timeZone)}
+                </Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>
