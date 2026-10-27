@@ -311,7 +311,7 @@ These rules are final. Telemetry rows store asset and cycle ids as UUIDs and do 
 
 ## Handoff to Phase 7
 
-The frontend calls this API only. The committed contract is `docs/openapi.json` (43 paths, written from `app.openapi()` on 2026-10-27 with `APP_ENV=development`). With the server running, the same document is at `http://127.0.0.1:8000/openapi.json`, Swagger UI at `/docs`, and ReDoc at `/redoc`. The narrative, the error envelope, and curl examples are in `docs/api.md`.
+The frontend calls this API only. The committed contract is `docs/openapi.json` (45 paths, written from `app.openapi()` on 2026-10-27 with `APP_ENV=development`). With the server running, the same document is at `http://127.0.0.1:8000/openapi.json`, Swagger UI at `/docs`, and ReDoc at `/redoc`. The narrative, the error envelope, and curl examples are in `docs/api.md`.
 
 Plant power is `GET /plants/{id}/plant-reading`. Flag items include the cycle window (`window_start` and `window_end` from `last_abnormal_cycle_id`).
 
