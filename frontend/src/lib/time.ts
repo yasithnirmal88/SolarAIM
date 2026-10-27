@@ -1,5 +1,5 @@
 const MINUTE_MS = 60_000
-const HOUR_MS = 60 * MINUTE_MS
+export const HOUR_MS = 60 * MINUTE_MS
 
 interface ZonedParts {
   year: number
@@ -118,9 +118,38 @@ export function plantLocalToOffsetIso(localValue: string, timeZone: string): str
   return `${match[1]}-${match[2]}-${match[3]}T${pad(hour)}:${pad(minute)}:${pad(second)}${sign}${pad(offsetHours)}:${pad(offsetMinutes)}`
 }
 
-export function lastHourRange(now: Date): { from: string; to: string } {
+export const DAY_MS = 24 * HOUR_MS
+
+export function parseInstant(iso: string | null | undefined): Date | null {
+  if (iso == null || iso === '') {
+    return null
+  }
+  const instant = new Date(iso)
+  return Number.isNaN(instant.getTime()) ? null : instant
+}
+
+/**
+ * End a window at `now` when `anchor` is inside it.
+ * An older stored instant ends the window on that instant so replay data stays visible.
+ */
+export function windowEnd(now: Date, anchor: Date | null, windowMs: number): Date {
+  if (anchor === null) {
+    return now
+  }
+  if (now.getTime() - anchor.getTime() > windowMs) {
+    return anchor
+  }
+  return now
+}
+
+export function windowEndsAtNow(now: Date, anchor: Date | null, windowMs: number): boolean {
+  return windowEnd(now, anchor, windowMs).getTime() === now.getTime()
+}
+
+export function lastHourRange(now: Date, anchor: Date | null = null): { from: string; to: string } {
+  const end = windowEnd(now, anchor, HOUR_MS)
   return {
-    from: new Date(now.getTime() - HOUR_MS).toISOString(),
-    to: now.toISOString(),
+    from: new Date(end.getTime() - HOUR_MS).toISOString(),
+    to: end.toISOString(),
   }
 }

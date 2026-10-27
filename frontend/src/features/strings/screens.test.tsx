@@ -1,11 +1,12 @@
 import { MantineProvider } from '@mantine/core'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { theme } from '../../app/theme.ts'
 import chartFixture from './fixtures/chart.json' with { type: 'json' }
-import { HeatmapGrid } from './HeatmapGrid.tsx'
+import { chartRange, chartRangeEndsAtNow } from './chartData.ts'
+import { HeatmapGrid, HeatmapLegend } from './HeatmapGrid.tsx'
 import {
   HIGH_COLOUR,
   NORMAL_COLOUR,
@@ -214,7 +215,96 @@ describe('heatmap and string chart', () => {
     expect(chart).toHaveAttribute('data-irradiance-series', chartFixture.irradianceSeries)
     expect(chartFixture.expectedSeries).toBe('9.5||8')
     expect(chart.querySelector('[data-marker="abnormal"]')).not.toBeNull()
-    expect(screen.getByText('Baseline level: string')).toBeInTheDocument()
-    expect(screen.getByText('Baseline confidence: high')).toBeInTheDocument()
+    const readout = screen.getByRole('region', { name: 'Latest point' })
+    expect(readout).toHaveTextContent('Current 8 A')
+    expect(readout).toHaveTextContent('Voltage 412 V')
+    expect(readout).toHaveTextContent('Baseline level: string')
+    expect(readout).toHaveTextContent('Baseline confidence: high')
+    expect(screen.getByRole('columnheader', { name: 'Current' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: '4.2 A' })).toBeInTheDocument()
+  })
+
+  it('says there are no readings when the chart range is empty', () => {
+    renderChart(
+      <StringChart readings={[]} environment={[]} evaluations={[]} timeZone="Asia/Colombo" />,
+    )
+
+    expect(screen.getByText('No readings in this range')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Latest point' })).not.toBeInTheDocument()
+  })
+
+  it('shows string amps on the cell and voltage in the tooltip', async () => {
+    renderHeatmap({
+      strings: [
+        {
+          id: 's-amps',
+          code: 'PV-AMPS',
+          monitored: true,
+          deviationRatio: 0.5,
+          currentA: 4.2,
+          expectedCurrentA: 8.4,
+          voltageV: 410,
+          quality: 'valid',
+          observedAt: '2026-09-29T05:35:00Z',
+        },
+      ],
+      flags: [{ stringId: 's-amps', fingerprint: 'low_current' }],
+    })
+
+    const cell = screen.getByRole('link', { name: 'PV-AMPS, Low current' })
+    expect(cell).toHaveTextContent('4.2 A')
+    expect(cell).toHaveTextContent('0.50')
+    expect(screen.getByText('In range 0, high 0, low 1, no baseline 0, not monitored 0')).toBeInTheDocument()
+    fireEvent.mouseEnter(cell)
+    expect(await screen.findByText('Voltage 410 V')).toBeInTheDocument()
+    expect(screen.getByText('Expected 8.4 A')).toBeInTheDocument()
+    expect(screen.getByText('Flag low_current')).toBeInTheDocument()
+  })
+
+  it('keeps a cell when voltage is missing', () => {
+    renderHeatmap({
+      strings: [
+        {
+          id: 's-nov',
+          code: 'PV-NOV',
+          monitored: true,
+          deviationRatio: 1,
+          currentA: 3,
+          voltageV: null,
+        },
+      ],
+    })
+
+    const cell = screen.getByRole('link', { name: 'PV-NOV, Within range' })
+    expect(cell).toHaveTextContent('3 A')
+    expect(cell).toHaveTextContent('1.00')
+  })
+
+  it('renders the heatmap legend labels', () => {
+    render(
+      <MantineProvider theme={theme}>
+        <HeatmapLegend />
+      </MantineProvider>,
+    )
+
+    expect(screen.getByText('Not monitored')).toBeInTheDocument()
+    expect(screen.getByText('No baseline')).toBeInTheDocument()
+    expect(screen.getByText('Within range')).toBeInTheDocument()
+    expect(screen.getByText('Low (deepens as the ratio falls)')).toBeInTheDocument()
+    expect(screen.getByText('High')).toBeInTheDocument()
+  })
+
+  it('ends a stale chart range on the stored instant and keeps a recent instant on now', () => {
+    const now = new Date('2026-10-27T08:00:00.000Z')
+    const stale = new Date('2026-09-29T05:35:00.000Z')
+    const staleRange = chartRange('24h', now, stale)
+    expect(staleRange.to).toBe('2026-09-29T05:35:00.000Z')
+    expect(Date.parse(staleRange.to) - Date.parse(staleRange.from)).toBe(24 * 60 * 60 * 1000)
+    expect(chartRangeEndsAtNow('24h', now, stale)).toBe(false)
+
+    const recent = new Date(now.getTime() - 30 * 60 * 1000)
+    const liveRange = chartRange('24h', now, recent)
+    expect(liveRange.to).toBe(now.toISOString())
+    expect(chartRangeEndsAtNow('24h', now, recent)).toBe(true)
   })
 })

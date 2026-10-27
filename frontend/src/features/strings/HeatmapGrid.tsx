@@ -1,11 +1,19 @@
 import { Anchor, Badge, Group, Stack, Text, Title, Tooltip } from '@mantine/core'
 import { Link } from 'react-router'
+import { formatInTimeZone } from '../../lib/time.ts'
 import {
   alertBadgeText,
   alertSeverityColor,
   FLAG_BADGE_LABEL,
   FLAG_EXPLANATION,
+  formatElectrical,
+  formatTally,
   heatmapStyle,
+  heatmapTally,
+  HIGH_COLOUR,
+  NORMAL_COLOUR,
+  NO_BASELINE_COLOUR,
+  UNMONITORED_COLOUR,
   type HeatmapAlertModel,
   type HeatmapFlagModel,
   type HeatmapGroupModel,
@@ -19,6 +27,41 @@ interface HeatmapGridProps {
   readonly alerts: readonly HeatmapAlertModel[]
   readonly lowRatio: number
   readonly highRatio: number
+  readonly timeZone?: string
+}
+
+const legendItems = [
+  { label: 'Not monitored', colour: UNMONITORED_COLOUR },
+  { label: 'No baseline', colour: NO_BASELINE_COLOUR },
+  { label: 'Within range', colour: NORMAL_COLOUR },
+  {
+    label: 'Low (deepens as the ratio falls)',
+    colour: 'linear-gradient(90deg, hsl(0 74% 78%), hsl(0 74% 40%))',
+  },
+  { label: 'High', colour: HIGH_COLOUR },
+] as const
+
+export function HeatmapLegend() {
+  return (
+    <Group aria-label="Heatmap legend" gap="md" wrap="wrap">
+      {legendItems.map((item) => (
+        <Group key={item.label} gap={6} wrap="nowrap">
+          <span
+            aria-hidden
+            style={{
+              width: 16,
+              height: 16,
+              borderRadius: 3,
+              background: item.colour,
+              display: 'inline-block',
+              flex: '0 0 auto',
+            }}
+          />
+          <Text size="sm">{item.label}</Text>
+        </Group>
+      ))}
+    </Group>
+  )
 }
 
 const gridStyle = {
@@ -27,30 +70,41 @@ const gridStyle = {
   gap: '0.5rem',
 } as const
 
-export function HeatmapGrid({ groups, flags, alerts, lowRatio, highRatio }: HeatmapGridProps) {
+export function HeatmapGrid({
+  groups,
+  flags,
+  alerts,
+  lowRatio,
+  highRatio,
+  timeZone = 'UTC',
+}: HeatmapGridProps) {
   return (
     <Stack gap="lg">
       {groups.map((group) => (
         <section key={group.id} aria-label={`${group.name} ${group.code}`}>
           <Title order={2}>{group.name}</Title>
-          <Text size="sm" mb="sm">
-            {group.code}
-          </Text>
+          <Text size="sm">{group.code}</Text>
           {group.strings.length === 0 ? (
             <Text>No strings</Text>
           ) : (
-            <div style={gridStyle}>
-              {group.strings.map((string) => (
-                <StringCell
-                  key={string.id}
-                  string={string}
-                  flags={flags}
-                  alerts={alerts}
-                  lowRatio={lowRatio}
-                  highRatio={highRatio}
-                />
-              ))}
-            </div>
+            <>
+              <Text size="sm" mb="sm">
+                {formatTally(heatmapTally(group.strings, lowRatio, highRatio))}
+              </Text>
+              <div style={gridStyle}>
+                {group.strings.map((string) => (
+                  <StringCell
+                    key={string.id}
+                    string={string}
+                    flags={flags}
+                    alerts={alerts}
+                    lowRatio={lowRatio}
+                    highRatio={highRatio}
+                    timeZone={timeZone}
+                  />
+                ))}
+              </div>
+            </>
           )}
         </section>
       ))}
@@ -64,12 +118,14 @@ function StringCell({
   alerts,
   lowRatio,
   highRatio,
+  timeZone,
 }: {
   readonly string: HeatmapStringModel
   readonly flags: readonly HeatmapFlagModel[]
   readonly alerts: readonly HeatmapAlertModel[]
   readonly lowRatio: number
   readonly highRatio: number
+  readonly timeZone: string
 }) {
   const style = heatmapStyle(string.monitored, string.deviationRatio, lowRatio, highRatio)
   const stringFlags = flags.filter((flag) => flag.stringId === string.id)
@@ -78,8 +134,10 @@ function StringCell({
       alert.stringId === string.id &&
       (alert.status === 'open' || alert.status === 'acknowledged'),
   )
+  const lines = cellLines(string, style.tone, style.label)
 
   return (
+    <Tooltip label={<CellTooltip string={string} flags={stringFlags} timeZone={timeZone} />} multiline w={280}>
     <Anchor
       component={Link}
       to={`/strings/${string.id}`}
@@ -104,9 +162,11 @@ function StringCell({
       <Text fw={600} size="sm" c="inherit">
         {string.code}
       </Text>
-      <Text size="xs" c="inherit">
-        {cellDetail(string, style.tone, style.label)}
-      </Text>
+      {lines.map((line) => (
+        <Text key={line} size="xs" c="inherit">
+          {line}
+        </Text>
+      ))}
       {style.showBadges ? (
         <Group gap={4}>
           {stringFlags.map((flag) => (
@@ -136,12 +196,46 @@ function StringCell({
         </Group>
       ) : null}
     </Anchor>
+    </Tooltip>
   )
 }
 
-function cellDetail(string: HeatmapStringModel, tone: HeatmapTone, label: string): string {
+function cellLines(string: HeatmapStringModel, tone: HeatmapTone, label: string): string[] {
   if (tone === 'unmonitored' || tone === 'no-baseline' || string.deviationRatio === null) {
-    return label
+    return [label]
   }
-  return string.deviationRatio.toFixed(2)
+  const lines: string[] = []
+  if (string.currentA != null) {
+    lines.push(formatElectrical(string.currentA, 'A'))
+  }
+  lines.push(string.deviationRatio.toFixed(2))
+  return lines
+}
+
+function CellTooltip({
+  string,
+  flags,
+  timeZone,
+}: {
+  readonly string: HeatmapStringModel
+  readonly flags: readonly HeatmapFlagModel[]
+  readonly timeZone: string
+}) {
+  const expected = string.expectedCurrentA == null ? '—' : formatElectrical(string.expectedCurrentA, 'A')
+  const voltage = string.voltageV == null ? '—' : formatElectrical(string.voltageV, 'V')
+  return (
+    <Stack gap={2}>
+      <Text size="xs">Expected {expected}</Text>
+      <Text size="xs">Voltage {voltage}</Text>
+      <Text size="xs">Quality {string.quality ?? '—'}</Text>
+      <Text size="xs">
+        {string.observedAt == null ? 'No observed time' : formatInTimeZone(string.observedAt, timeZone)}
+      </Text>
+      {flags.map((flag) => (
+        <Text key={flag.fingerprint} size="xs">
+          Flag {flag.fingerprint}
+        </Text>
+      ))}
+    </Stack>
+  )
 }

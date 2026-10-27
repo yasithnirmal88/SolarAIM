@@ -88,6 +88,7 @@ export function AlertDetailPage() {
           </Stack>
           <section aria-label="Evaluation timeline">
             <Title order={2}>Evaluation timeline</Title>
+            <Text>One abnormal cycle is a flag. The next consecutive cycle confirms the alert.</Text>
             <TimelineTable items={alert.timeline ?? []} timeZone={timeZone} />
           </section>
           <section aria-label="Delivery status">
@@ -141,6 +142,13 @@ export function AlertDetailPage() {
   )
 }
 
+function formatMaybe(value: number | null, suffix: string): string {
+  if (value === null) {
+    return '—'
+  }
+  return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value)}${suffix}`
+}
+
 function DeliveryTable({ items }: { readonly items: readonly DeliveryItem[] }) {
   if (items.length === 0) {
     return <Text>No deliveries</Text>
@@ -185,6 +193,10 @@ function TimelineTable({
         <Table.Tr>
           <Table.Th>Evaluated</Table.Th>
           <Table.Th>Outcome</Table.Th>
+          <Table.Th>Actual current</Table.Th>
+          <Table.Th>Expected current</Table.Th>
+          <Table.Th>Ratio</Table.Th>
+          <Table.Th>Irradiance</Table.Th>
           <Table.Th>Fingerprint</Table.Th>
           <Table.Th>Severity</Table.Th>
         </Table.Tr>
@@ -194,6 +206,10 @@ function TimelineTable({
           <Table.Tr key={item.id}>
             <Table.Td>{formatInTimeZone(item.evaluated_at, timeZone)}</Table.Td>
             <Table.Td>{item.outcome}</Table.Td>
+            <Table.Td>{formatMaybe(item.actual_current_a, ' A')}</Table.Td>
+            <Table.Td>{formatMaybe(item.expected_current_a, ' A')}</Table.Td>
+            <Table.Td>{item.deviation_ratio === null ? '—' : item.deviation_ratio.toFixed(2)}</Table.Td>
+            <Table.Td>{formatMaybe(item.irradiance_w_m2, ' W/m²')}</Table.Td>
             <Table.Td>{item.fingerprint ?? 'none'}</Table.Td>
             <Table.Td>{item.severity ?? 'none'}</Table.Td>
           </Table.Tr>

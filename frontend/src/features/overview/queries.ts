@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { apiPath, getJson } from '../../api/json.ts'
 import type { components } from '../../api/schema.d.ts'
 import { LIVE_REFETCH_INTERVAL_MS } from '../../lib/liveQuery.ts'
-import { lastHourRange } from '../../lib/time.ts'
-import { recentAlerts } from './overviewStats.ts'
+import { DAY_MS, HOUR_MS, lastHourRange, parseInstant, windowEnd, windowEndsAtNow } from '../../lib/time.ts'
+import { newestConfirmedAt, recentAlerts } from './overviewStats.ts'
 
 export type PlantDetail = components['schemas']['PlantDetailResponse']
 export type PlantReading = components['schemas']['PlantReadingResponse']
@@ -42,12 +42,17 @@ export function usePlantReading(plantId: string | null) {
 }
 
 export function useRecentEnvironment(plantId: string | null) {
+  const reading = usePlantReading(plantId)
+  const anchorIso = reading.data?.observed_at ?? null
+  const anchor = parseInstant(anchorIso)
+  const readingSettled = reading.isSuccess || reading.isError
+  const liveWindow = windowEndsAtNow(new Date(), anchor, HOUR_MS)
   return useQuery({
-    queryKey: ['plants', plantId, 'environment', 'recent'],
-    enabled: plantId !== null,
-    ...live,
+    queryKey: ['plants', plantId, 'environment', 'recent', anchorIso],
+    enabled: plantId !== null && readingSettled,
+    refetchInterval: liveWindow ? LIVE_REFETCH_INTERVAL_MS : false,
     queryFn: () => {
-      const range = lastHourRange(new Date())
+      const range = lastHourRange(new Date(), anchor)
       return getJson<EnvironmentPage>(
         apiPath(`/api/v1/plants/${plantId}/environment`, { from: range.from, to: range.to }),
       )
@@ -65,13 +70,27 @@ export function useFlagCount(plantId: string | null) {
 }
 
 export function useAlertTimeline(plantId: string | null) {
+  const reading = usePlantReading(plantId)
+  const anchorIso = reading.data?.observed_at ?? null
+  const readingSettled = reading.isSuccess || reading.isError
   return useQuery({
-    queryKey: ['plants', plantId, 'alerts', { limit: 200 }],
-    enabled: plantId !== null,
-    ...live,
+    queryKey: ['plants', plantId, 'alerts', { limit: 200, anchor: anchorIso }],
+    enabled: plantId !== null && readingSettled,
+    refetchInterval: (query) => {
+      const now = new Date()
+      const plantAnchor = parseInstant(anchorIso)
+      if (plantAnchor !== null) {
+        return windowEndsAtNow(now, plantAnchor, DAY_MS) ? LIVE_REFETCH_INTERVAL_MS : false
+      }
+      return query.state.data?.asOf == null ? LIVE_REFETCH_INTERVAL_MS : false
+    },
     queryFn: async () => {
       const page = await getJson<AlertPage>(apiPath(`/api/v1/plants/${plantId}/alerts`, { limit: 200 }))
-      return recentAlerts(page.items, page.total, Date.now())
+      const now = new Date()
+      const anchor = parseInstant(anchorIso) ?? newestConfirmedAt(page.items)
+      const end = windowEnd(now, anchor, DAY_MS)
+      const result = recentAlerts(page.items, page.total, end.getTime())
+      return { ...result, asOf: end.getTime() === now.getTime() ? null : end.toISOString() }
     },
   })
 }

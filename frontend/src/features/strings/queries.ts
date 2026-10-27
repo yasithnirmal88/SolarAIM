@@ -2,6 +2,8 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import { apiPath, getJson } from '../../api/json.ts'
 import type { components } from '../../api/schema.d.ts'
 import { LIVE_REFETCH_INTERVAL_MS } from '../../lib/liveQuery.ts'
+import { parseInstant } from '../../lib/time.ts'
+import { usePlantReading } from '../overview/queries.ts'
 import {
   chartRange,
   chartRangeEndsAtNow,
@@ -145,19 +147,31 @@ export function useInverter(inverterId: string | null) {
 }
 
 export function useStringChart(stringId: string | null, plantId: string | null, preset: ChartPreset) {
+  const latest = useLatestReadings(plantId)
+  const reading = usePlantReading(plantId)
+  const stringObserved =
+    stringId === null
+      ? null
+      : (latest.data?.items.find((item) => item.string_id === stringId)?.observed_at ?? null)
+  const anchorIso = stringObserved ?? reading.data?.observed_at ?? null
+  const anchor = parseInstant(anchorIso)
+  const settled = (latest.isSuccess || latest.isError) && (reading.isSuccess || reading.isError)
+  const liveWindow = chartRangeEndsAtNow(preset, new Date(), anchor)
   return useQuery({
-    queryKey: ['strings', stringId, 'chart', preset],
-    enabled: stringId !== null && plantId !== null,
+    queryKey: ['strings', stringId, 'chart', preset, anchorIso],
+    enabled: stringId !== null && plantId !== null && settled,
     // Poll only while the selected range ends at now.
-    refetchInterval: chartRangeEndsAtNow(preset) ? LIVE_REFETCH_INTERVAL_MS : false,
+    refetchInterval: liveWindow ? LIVE_REFETCH_INTERVAL_MS : false,
     queryFn: async () => {
-      const range = chartRange(preset, new Date())
+      const now = new Date()
+      const range = chartRange(preset, now, anchor)
+      const endsAtNow = chartRangeEndsAtNow(preset, now, anchor)
       const [readings, environment, evaluations] = await Promise.all([
         getJson<StringReadingPage>(apiPath(`/api/v1/strings/${stringId}/readings`, range)),
         getJson<EnvironmentPage>(apiPath(`/api/v1/plants/${plantId}/environment`, range)),
         getJson<EvaluationPage>(apiPath(`/api/v1/strings/${stringId}/evaluations`, range)),
       ])
-      return { readings, environment, evaluations }
+      return { readings, environment, evaluations, asOf: endsAtNow ? null : range.to }
     },
   })
 }

@@ -1,4 +1,4 @@
-import { Text } from '@mantine/core'
+import { Group, Table, Text } from '@mantine/core'
 import { type ReactElement } from 'react'
 import {
   CartesianGrid,
@@ -11,6 +11,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import { formatIrradiance } from '../../lib/format.ts'
 import {
   baselineFrom,
   buildChartPoints,
@@ -41,6 +42,7 @@ const irradianceStroke = '#f08c00'
 export function StringChart({ readings, environment, evaluations, timeZone }: StringChartProps) {
   const points = buildChartPoints(readings, environment, evaluations)
   const baseline = baselineFrom(evaluations)
+  const latest = points[points.length - 1]
   const markers = points.filter((point) => point.outcome !== null)
 
   return (
@@ -51,8 +53,18 @@ export function StringChart({ readings, environment, evaluations, timeZone }: St
       data-expected-series={seriesAttribute(points.map((point) => point.expectedA))}
       data-irradiance-series={seriesAttribute(points.map((point) => point.irradiance))}
     >
-      <Text>Baseline level: {baseline.level ?? 'none'}</Text>
-      <Text>Baseline confidence: {baseline.confidence ?? 'none'}</Text>
+      {latest !== undefined ? (
+        <Group component="section" aria-label="Latest point" gap="md" wrap="wrap">
+          <Text>Current {formatUnit(latest.currentA, 'A')}</Text>
+          <Text>Expected {formatUnit(latest.expectedA, 'A')}</Text>
+          <Text>Ratio {latest.ratio === null ? '—' : latest.ratio.toFixed(2)}</Text>
+          <Text>Voltage {formatUnit(latest.voltageV, 'V')}</Text>
+          <Text>Irradiance {latest.irradiance === null ? '—' : formatIrradiance(latest.irradiance)}</Text>
+          <Text>Outcome {latest.outcome ?? '—'}</Text>
+          <Text>Baseline level: {baseline.level ?? 'none'}</Text>
+          <Text>Baseline confidence: {baseline.confidence ?? 'none'}</Text>
+        </Group>
+      ) : null}
       <ul hidden>
         {markers.map((point) => (
           <li key={`${point.time}-${point.outcome}`} data-marker={point.outcome} data-outcome={point.outcome} />
@@ -70,8 +82,17 @@ export function StringChart({ readings, environment, evaluations, timeZone }: St
                 tickFormatter={(value: string) => shortTime(value, timeZone)}
                 minTickGap={28}
               />
-              <YAxis yAxisId="current" />
-              <YAxis yAxisId="irradiance" orientation="right" />
+              <YAxis
+                yAxisId="current"
+                width={48}
+                label={{ value: 'A', angle: -90, position: 'insideLeft' }}
+              />
+              <YAxis
+                yAxisId="irradiance"
+                orientation="right"
+                width={56}
+                label={{ value: 'W/m²', angle: 90, position: 'insideRight' }}
+              />
               <Tooltip labelFormatter={(value) => shortTime(String(value), timeZone)} />
               <Legend />
               <Line
@@ -121,8 +142,49 @@ export function StringChart({ readings, environment, evaluations, timeZone }: St
         </div>
       )}
       <Text size="sm">Dots mark evaluations. Green is normal, red is abnormal, and grey is ineligible.</Text>
+      {points.length > 0 ? <ReadingsTable points={points} timeZone={timeZone} /> : null}
     </section>
   )
+}
+
+function ReadingsTable({
+  points,
+  timeZone,
+}: {
+  readonly points: readonly ChartPoint[]
+  readonly timeZone: string
+}) {
+  return (
+    <Table>
+      <Table.Thead>
+        <Table.Tr>
+          <Table.Th>Time</Table.Th>
+          <Table.Th>Current</Table.Th>
+          <Table.Th>Expected</Table.Th>
+          <Table.Th>Irradiance</Table.Th>
+          <Table.Th>Outcome</Table.Th>
+        </Table.Tr>
+      </Table.Thead>
+      <Table.Tbody>
+        {points.map((point) => (
+          <Table.Tr key={point.time}>
+            <Table.Td>{shortTime(point.time, timeZone)}</Table.Td>
+            <Table.Td>{formatUnit(point.currentA, 'A')}</Table.Td>
+            <Table.Td>{formatUnit(point.expectedA, 'A')}</Table.Td>
+            <Table.Td>{point.irradiance === null ? '—' : formatIrradiance(point.irradiance)}</Table.Td>
+            <Table.Td>{point.outcome ?? '—'}</Table.Td>
+          </Table.Tr>
+        ))}
+      </Table.Tbody>
+    </Table>
+  )
+}
+
+function formatUnit(value: number | null, unit: string): string {
+  if (value === null) {
+    return '—'
+  }
+  return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value)} ${unit}`
 }
 
 function EvaluationDot({ cx, cy, payload }: DotProps): ReactElement {

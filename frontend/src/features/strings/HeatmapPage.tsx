@@ -2,7 +2,7 @@ import { Stack, Text, Title } from '@mantine/core'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
 import { useSelectedPlant } from '../../app/selectedPlant.ts'
 import { apiErrorMessage } from '../../lib/apiError.ts'
-import { HeatmapGrid } from './HeatmapGrid.tsx'
+import { HeatmapGrid, HeatmapLegend } from './HeatmapGrid.tsx'
 import type { HeatmapGroupModel } from './heatmap.ts'
 import {
   useAlertBadges,
@@ -31,7 +31,8 @@ function ratioOf(reading: LatestItem | undefined): number | null {
 }
 
 export function HeatmapPage() {
-  const { plantId } = useSelectedPlant()
+  const { plantId, plant } = useSelectedPlant()
+  const timeZone = plant?.timezone ?? 'UTC'
   const invertersQuery = useInverters(plantId)
   const inverters = [...(invertersQuery.data ?? [])].sort((left, right) =>
     left.code.localeCompare(right.code),
@@ -66,12 +67,20 @@ export function HeatmapPage() {
             id: inverter.id,
             name: inverter.name,
             code: inverter.code,
-            strings: [...strings].sort(compareStrings).map((item) => ({
-              id: item.id,
-              code: item.code,
-              monitored: item.monitored,
-              deviationRatio: ratioOf(readings.get(item.id)),
-            })),
+              strings: [...strings].sort(compareStrings).map((item) => {
+              const reading = readings.get(item.id)
+              return {
+                id: item.id,
+                code: item.code,
+                monitored: item.monitored,
+                deviationRatio: ratioOf(reading),
+                currentA: reading?.current_a ?? null,
+                expectedCurrentA: reading?.expected_current_a ?? null,
+                voltageV: reading?.voltage_v ?? null,
+                quality: reading?.quality ?? null,
+                observedAt: reading?.observed_at ?? null,
+              }
+            }),
           },
         ]
       })
@@ -85,6 +94,7 @@ export function HeatmapPage() {
       <Text size="sm">
         Low below {thresholds.low.toFixed(2)}, high above {thresholds.high.toFixed(2)}.
       </Text>
+      <HeatmapLegend />
       {thresholds.error != null ? (
         <Text c="red">
           {apiErrorMessage(thresholds.error, 'Could not load detection thresholds. Showing 0.60 and 1.40.')}
@@ -123,6 +133,7 @@ export function HeatmapPage() {
           }))}
           lowRatio={thresholds.low}
           highRatio={thresholds.high}
+          timeZone={timeZone}
         />
       ) : null}
     </Stack>

@@ -131,7 +131,12 @@ export function StringDetailPage() {
         {chartQuery.error != null ? (
           <Text c="red">{apiErrorMessage(chartQuery.error, 'Could not load the chart')}</Text>
         ) : null}
-        {plantId !== null && chartQuery.isLoading ? <Text>Loading chart</Text> : null}
+        {plantId !== null && chartQuery.isPending && chartQuery.data === undefined ? (
+          <Text>Loading chart</Text>
+        ) : null}
+        {chartQuery.data?.asOf != null ? (
+          <Text>Readings as of {formatInTimeZone(chartQuery.data.asOf, timeZone)}</Text>
+        ) : null}
         {chartQuery.data ? (
           <StringChart
             readings={chartQuery.data.readings.items}

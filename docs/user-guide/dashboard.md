@@ -49,7 +49,7 @@ Flags are not notified.
 
 Times on screen use the plant timezone from the plant record. On the seeded plant that is `Asia/Colombo`.
 
-Plant detail, the latest string readings, plant power, flags, alerts, cycles, and source health refresh every 30 seconds. Settings do not. The string chart refreshes on that same interval while the selected range ends at the current time.
+Plant detail, the latest string readings, plant power, flags, alerts, cycles, and source health refresh every 30 seconds. Settings do not. The string chart, the overview irradiance hour, and the 24-hour alert list refresh on that same interval while their window ends at the current time. A window that ends on an older stored instant does not keep refreshing.
 
 | Path | Screen |
 |---|---|
@@ -68,19 +68,23 @@ Plant detail, the latest string readings, plant power, flags, alerts, cycles, an
 
 ### Overview
 
-The plant tile shows the name, timezone, string count, monitored count, open alerts (status `open` or `acknowledged`) split by severity, the flag total, and the last cycle status and window.
+The page shows the plant name and timezone, then one tile each for power, energy, irradiance, strings, alerts, flags, and the last cycle. Every tile shows its number.
 
-Plant power is the latest stored plant reading, in kW, or the text **No plant reading**. Irradiance is the latest environment point in the last 60 minutes, or **No environment**. The timeline keeps alerts whose `confirmed_at` is within the last 24 hours. If that list is cut short, the page says the timeline is truncated.
+Power is the latest stored plant reading, in kW, with the time of that reading, or the text **No plant reading**. Energy shows daily yield and total yield in kWh. Irradiance is the latest environment point in the anchored hour, or **No environment**, with a line of that hour beside the number. Strings shows monitored count / string count. Alerts shows high, medium, and low counts in the severity colours. Flags is an outline count, kept distinct from an alert. Last cycle shows a status chip and the window.
+
+When the latest plant reading is inside the last hour, irradiance still ends at the current time. When that reading is older, the hour ends on the reading. The 24-hour alert list uses that same instant, or the newest confirmed time on the loaded page when the plant reading has no time. If that instant is older than 24 hours, the list ends there. The page then says **Readings as of** and the plant time. A live plant stays on the current time. If the alert list is cut short, the page says the timeline is truncated. Each row shows the severity colour, the fingerprint, the status, and the time.
 
 ![Overview](../evidence/phase-07/overview.png)
 
-The capture on 23 October 2026 is Vallibel Dolahena - Plant 1: 252 strings, 214 monitored, 7 open alerts (0 high, 1 medium, 6 low), 0 flags, and a succeeded cycle for 29 September 2026, 11:00–11:10. Plant power is 2,659.75 kW at 11:05 that day. The last hour had no environment point, and no alert had been confirmed in the last 24 hours.
+The capture on 23 October 2026 is Vallibel Dolahena - Plant 1: 252 strings, 214 monitored, 7 open alerts (0 high, 1 medium, 6 low), 0 flags, and a succeeded cycle for 29 September 2026, 11:00–11:10. Plant power is 2,659.75 kW at 11:05 that day. The picture was taken before the plant clock, so the last hour and the alert list were empty against the computer date. Those windows now end on 11:05 that day and the page says **Readings as of**.
 
 ### Heatmap
 
 `/inverters` is one grid per inverter. A cell opens that string.
 
-A string with `monitored` false is grey and reads **Not monitored**. It has no flag or alert badge. A monitored string with no deviation ratio reads **No baseline**. Otherwise the cell compares the latest deviation ratio with the live low and high ratios from detection settings. Until those settings load, the page uses 0.60 and 1.40. Below the low ratio the cell is red, and the red deepens as the ratio falls. Between the two ratios it is green. Above the high ratio it is amber. The line under the title states the two ratios in use.
+A legend on the page names not monitored, no baseline, within range, low, and high. Low is a red that deepens as the ratio falls. The line under the title still states the two ratios in use.
+
+A string with `monitored` false is grey and reads **Not monitored**. It has no flag or alert badge. A monitored string with no deviation ratio reads **No baseline**. Otherwise the cell compares the latest deviation ratio with the live low and high ratios from detection settings. Until those settings load, the page uses 0.60 and 1.40. Below the low ratio the cell is red, and the red deepens as the ratio falls. Between the two ratios it is green. Above the high ratio it is amber. A monitored cell with a baseline shows the string code, the current in A, and the ratio to two decimals. Hover shows the expected current, voltage, quality, observed time, and the flag fingerprint when one is present. A missing voltage does not remove the cell. Each inverter has one tally line: in range, high, low, no baseline, and not monitored.
 
 A flag badge and an alert badge can both sit on one cell.
 
@@ -90,13 +94,15 @@ On this capture the thresholds are 0.60 and 1.40. Inverter 01 shows green cells 
 
 ### String detail
 
-The chart range buttons are **6h**, **24h**, **3d**, and **7d**. The default is 24h ending at the current time. When the range has readings, the chart draws current as a solid line, expected current as a dashed line, and irradiance on a second axis. Dots mark evaluations: green is normal, red is abnormal, and grey is ineligible. Baseline level and confidence come from the newest evaluation in the range that has them. An empty range says **No readings in this range**.
+The chart range buttons are **6h**, **24h**, **3d**, and **7d**. The default is 24h. The range ends at the current time when the newest reading for that string, or the plant reading when the string has none, is inside the range. When that instant is older, the range ends on it and the page says **Readings as of** with the plant time.
+
+Above the chart, the latest point in the loaded range shows current, expected current, ratio, voltage, irradiance, outcome, baseline level, and baseline confidence. The chart draws current as a solid line, expected current as a dashed line, and irradiance on a second axis labelled **W/m²**. The current axis is labelled **A**. Dots mark evaluations: green is normal, red is abnormal, and grey is ineligible. A table under the chart lists those same points: time, current, expected, irradiance, and outcome. An empty range says **No readings in this range**.
 
 The page also has the monitored switch and the open alerts and maintenance tasks for this string. Turning monitoring off waits for the API. It does not update the switch early.
 
 ![String detail](../evidence/phase-07/string-detail.png)
 
-`mdb1-inverter-01-pv01` (PV1) on inverter 01, with monitoring on. The 24h window ended at the time of the capture, 23 October 2026, and the newest stored cycle is 29 September, so the chart has no points and the baseline level and confidence are none. The open alert is `low_current`, severity medium, status open, recovered at 29 September 2026, 10:45. There is no maintenance task for the string.
+`mdb1-inverter-01-pv01` (PV1) on inverter 01, with monitoring on. The picture was taken before the plant clock: the 24h window ended at the computer time, 23 October 2026, while the newest stored cycle was 29 September, so the chart was empty. That window now ends on the newest stored reading when the reading is older than the selected range, and the page says **Readings as of**. The open alert is `low_current`, severity medium, status open, recovered at 29 September 2026, 10:45. There is no maintenance task for the string.
 
 ### Flags
 
@@ -108,7 +114,7 @@ This capture has no flag rows. The explanation is still on the page.
 
 ### Alerts
 
-Filter by status (`open`, `acknowledged`, `resolved`) and severity (`high`, `medium`, `low`). Open a row for the detail: first detected, confirmed, last seen, recovered, the evaluation timeline, and delivery status. Delivery status lists each recipient, the status (`pending`, `sent`, or `failed`), the attempt count, and the last error. A flag is never emailed. A later cycle that only refreshes the same alert does not send another message.
+Filter by status (`open`, `acknowledged`, `resolved`) and severity (`high`, `medium`, `low`). The high, medium, and low counts above the filters set that severity select. The table stays. Open a row for the detail: first detected, confirmed, last seen, recovered, the evaluation timeline, and delivery status. Above the evaluation table, one line states that one abnormal cycle is a flag and the next consecutive cycle confirms the alert. The table includes actual current, expected current, ratio, irradiance, and outcome. Delivery status lists each recipient, the status (`pending`, `sent`, or `failed`), the attempt count, and the last error. A flag is never emailed. A later cycle that only refreshes the same alert does not send another message.
 
 ![Alert delivery](../evidence/phase-09/alert-detail.png)
 
@@ -152,7 +158,7 @@ Signed in as `master`, so each key has Save. The help lines include default 15 f
 
 ### Ingestion health
 
-Recent cycles show status, window, received, stored, rejected, and the error summary. A failed status stays on the page. Source health is reachable or unreachable, with the source time when the API sends one.
+Recent cycles show status, window, received, stored, rejected, and the error summary. Succeeded, partial, and failed statuses are coloured. Beside those counts, a bar shows how much of the received set was stored. The numeric columns stay. A failed status stays on the page. Source health is reachable or unreachable, with the source time when the API sends one.
 
 **Run cycle** takes a window start. The field is read in the plant timezone and sent with that offset. The page then shows the counts from the response. **Rebuild baselines** starts a rebuild. There is no separate sync-assets button.
 

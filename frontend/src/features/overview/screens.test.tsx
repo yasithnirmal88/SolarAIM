@@ -1,7 +1,7 @@
 import { MantineProvider } from '@mantine/core'
 import { Notifications } from '@mantine/notifications'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { configure, render, screen, fireEvent } from '@testing-library/react'
+import { configure, render, screen, fireEvent, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { type ReactNode } from 'react'
@@ -25,19 +25,8 @@ let reading: typeof overview.reading | typeof overview.nullReading = overview.re
 let environment: typeof overview.environment | typeof overview.emptyEnvironment = overview.environment
 
 function timelinePage(total = 2) {
-  const now = Date.now()
-  const recent = new Date(now - 60 * 60 * 1000).toISOString()
-  const old = new Date(now - 48 * 60 * 60 * 1000).toISOString()
-  const recentAlert = overview.timeline[0]
-  const oldAlert = overview.timeline[1]
-  if (recentAlert === undefined || oldAlert === undefined) {
-    throw new Error('timeline fixture is missing alerts')
-  }
   return {
-    items: [
-      { ...recentAlert, confirmed_at: recent },
-      { ...oldAlert, confirmed_at: old },
-    ],
+    items: overview.timeline,
     total,
     limit: 200,
     offset: 0,
@@ -107,19 +96,129 @@ describe('overview and ingestion', () => {
     renderPage(<OverviewPage />)
 
     expect(await screen.findByRole('heading', { name: overview.plant.name })).toBeInTheDocument()
-    expect(screen.getByText(`Strings: ${overview.plant.string_count}`)).toBeInTheDocument()
-    expect(screen.getByText(`Monitored: ${overview.plant.monitored_count}`)).toBeInTheDocument()
-    expect(screen.getByText(`Open alerts: ${overview.plant.open_alert_count}`)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Strings' })).toHaveTextContent(
+      `${overview.plant.monitored_count} / ${overview.plant.string_count}`,
+    )
     expect(await screen.findByText('High: 1')).toBeInTheDocument()
     expect(screen.getByText('Medium: 1')).toBeInTheDocument()
     expect(screen.getByText('Low: 1')).toBeInTheDocument()
-    expect(await screen.findByText(`Flags: ${overview.flags.total}`)).toBeInTheDocument()
-    expect(screen.getByText(`Last cycle: ${overview.plant.last_cycle.status}`)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Flags' })).toHaveTextContent(String(overview.flags.total))
+    expect(screen.getByRole('region', { name: 'Last cycle' })).toHaveTextContent(overview.plant.last_cycle.status)
     expect(await screen.findByText('12.5 kW')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Energy' })).toHaveTextContent('80.2 kWh')
+    expect(screen.getByRole('region', { name: 'Energy' })).toHaveTextContent('1,400 kWh')
     expect(await screen.findByText('640 W/m²')).toBeInTheDocument()
     expect(await screen.findByText('low_current')).toBeInTheDocument()
     expect(screen.queryByText('stale_gap')).not.toBeInTheDocument()
-    expect(screen.getByText('Alert high')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Alert timeline' })).getByText('high')).toBeInTheDocument()
+    expect(screen.getByText(/Readings as of/)).toBeInTheDocument()
+  })
+
+  it('keeps an irradiance point and a confirmed alert from a reading weeks ago', async () => {
+    const observedAt = '2026-09-29T05:35:00.000Z'
+    let environmentTo = ''
+    server.use(
+      http.get(`${origin}/api/v1/plants/:plantId/plant-reading`, () =>
+        HttpResponse.json({ ...overview.reading, observed_at: observedAt }),
+      ),
+      http.get(`${origin}/api/v1/plants/:plantId/environment`, ({ request }) => {
+        environmentTo = new URL(request.url).searchParams.get('to') ?? ''
+        return HttpResponse.json({
+          items: [
+            {
+              observed_at: '2026-09-29T05:20:00.000Z',
+              irradiance_w_m2: 810,
+              ambient_temp_c: 29,
+              module_temp_c: 40,
+              wind_speed_ms: 1,
+            },
+          ],
+          total: 1,
+          limit: 1,
+          offset: 0,
+        })
+      }),
+      http.get(`${origin}/api/v1/plants/:plantId/alerts`, ({ request }) => {
+        const status = new URL(request.url).searchParams.get('status')
+        if (status === 'open') {
+          return HttpResponse.json(overview.openAlerts)
+        }
+        if (status === 'acknowledged') {
+          return HttpResponse.json(overview.acknowledgedAlerts)
+        }
+        const inside = overview.timeline[0]
+        const outside = overview.timeline[1]
+        if (inside === undefined || outside === undefined) {
+          throw new Error('timeline fixture is missing alerts')
+        }
+        return HttpResponse.json({
+          items: [
+            { ...inside, confirmed_at: '2026-09-29T04:00:00.000Z', fingerprint: 'replay_low' },
+            { ...outside, confirmed_at: '2026-09-27T04:00:00.000Z', fingerprint: 'too_old' },
+            { ...outside, id: '77777777-7777-4777-8777-777777777777', confirmed_at: '2026-10-22T11:50:00.000Z', fingerprint: 'later_day' },
+          ],
+          total: 3,
+          limit: 200,
+          offset: 0,
+        })
+      }),
+    )
+
+    renderPage(<OverviewPage />)
+
+    expect(await screen.findByText('810 W/m²')).toBeInTheDocument()
+    expect(await screen.findByText('replay_low')).toBeInTheDocument()
+    expect(screen.queryByText('too_old')).not.toBeInTheDocument()
+    expect(screen.queryByText('later_day')).not.toBeInTheDocument()
+    expect(screen.getByText(/Readings as of/)).toHaveTextContent('11:05')
+    expect(environmentTo).toBe(observedAt)
+  })
+
+  it('ends the irradiance hour at now when the plant reading is inside the last hour', async () => {
+    const observedAt = new Date(Date.now() - 30 * 60 * 1000).toISOString()
+    let environmentTo = ''
+    server.use(
+      http.get(`${origin}/api/v1/plants/:plantId/plant-reading`, () =>
+        HttpResponse.json({ ...overview.reading, observed_at: observedAt }),
+      ),
+      http.get(`${origin}/api/v1/plants/:plantId/environment`, ({ request }) => {
+        environmentTo = new URL(request.url).searchParams.get('to') ?? ''
+        return HttpResponse.json(overview.environment)
+      }),
+      http.get(`${origin}/api/v1/plants/:plantId/alerts`, ({ request }) => {
+        const status = new URL(request.url).searchParams.get('status')
+        if (status === 'open') {
+          return HttpResponse.json(overview.openAlerts)
+        }
+        if (status === 'acknowledged') {
+          return HttpResponse.json(overview.acknowledgedAlerts)
+        }
+        const inside = overview.timeline[0]
+        const outside = overview.timeline[1]
+        if (inside === undefined || outside === undefined) {
+          throw new Error('timeline fixture is missing alerts')
+        }
+        return HttpResponse.json({
+          items: [
+            { ...inside, confirmed_at: new Date(Date.now() - 23 * 60 * 60 * 1000).toISOString(), fingerprint: 'within_day' },
+            { ...outside, confirmed_at: new Date(Date.now() - 30 * 60 * 60 * 1000).toISOString(), fingerprint: 'before_day' },
+          ],
+          total: 2,
+          limit: 200,
+          offset: 0,
+        })
+      }),
+    )
+
+    renderPage(<OverviewPage />)
+
+    expect(await screen.findByText('within_day')).toBeInTheDocument()
+    expect(await screen.findByText('640 W/m²')).toBeInTheDocument()
+    expect(screen.queryByText('before_day')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Readings as of/)).not.toBeInTheDocument()
+    expect(environmentTo).not.toBe('')
+    expect(Math.abs(Date.parse(environmentTo) - Date.now())).toBeLessThan(15_000)
+    expect(Date.parse(environmentTo)).not.toBe(Date.parse(observedAt))
   })
 
   it('renders No plant reading when plant power is null', async () => {
@@ -127,7 +226,7 @@ describe('overview and ingestion', () => {
     renderPage(<OverviewPage />)
 
     expect(await screen.findByText('No plant reading')).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Plant power' })).not.toHaveTextContent('kW')
+    expect(screen.getByRole('region', { name: 'Power' })).not.toHaveTextContent('kW')
   })
 
   it('renders No environment when the last hour has no points', async () => {
@@ -147,9 +246,9 @@ describe('overview and ingestion', () => {
         if (status === 'acknowledged') {
           return HttpResponse.json(overview.acknowledgedAlerts)
         }
-        const now = Date.now()
-        const recent = new Date(now - 60 * 60 * 1000).toISOString()
-        const older = new Date(now - 2 * 60 * 60 * 1000).toISOString()
+        const anchor = Date.parse(overview.reading.observed_at ?? '')
+        const recent = new Date(anchor - 60 * 60 * 1000).toISOString()
+        const older = new Date(anchor - 2 * 60 * 60 * 1000).toISOString()
         const first = overview.timeline[0]
         const second = overview.timeline[1]
         if (first === undefined || second === undefined) {
@@ -178,6 +277,8 @@ describe('overview and ingestion', () => {
 
     expect(await screen.findByRole('cell', { name: 'failed' })).toBeInTheDocument()
     expect(screen.getByRole('cell', { name: 'succeeded' })).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Stored 18 of 18' })).toHaveAttribute('aria-valuenow', '100')
+    expect(screen.getByRole('progressbar', { name: 'Stored 0 of 0' })).toHaveAttribute('aria-valuenow', '0')
     expect(screen.getByRole('cell', { name: 'fetch failed: TimeoutError' })).toBeInTheDocument()
     expect(screen.getByText('Unreachable')).toBeInTheDocument()
   })

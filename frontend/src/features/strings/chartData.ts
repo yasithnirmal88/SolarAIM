@@ -1,3 +1,5 @@
+import { windowEnd, windowEndsAtNow } from '../../lib/time.ts'
+
 const HOUR_MS = 60 * 60 * 1000
 
 export const chartPresets = ['6h', '24h', '3d', '7d'] as const
@@ -23,6 +25,8 @@ export interface ChartReading {
   observed_at: string
   current_a: number
   expected_current_a?: number | null
+  voltage_v?: number | null
+  deviation_ratio?: number | null
 }
 
 export interface ChartEnvironment {
@@ -43,6 +47,8 @@ export interface ChartPoint {
   time: string
   currentA: number | null
   expectedA: number | null
+  voltageV: number | null
+  ratio: number | null
   irradiance: number | null
   outcome: string | null
   markerA: number | null
@@ -57,17 +63,24 @@ export function isChartPreset(value: string): value is ChartPreset {
   return (chartPresets as readonly string[]).includes(value)
 }
 
-export function chartRange(preset: ChartPreset, now: Date): { from: string; to: string } {
-  const to = now.getTime()
-  const from = to - presetMs[preset]
+export function chartRange(preset: ChartPreset, now: Date, anchor: Date | null = null): { from: string; to: string } {
+  const span = presetMs[preset]
+  const end = windowEnd(now, anchor, span)
   return {
-    from: new Date(from).toISOString(),
-    to: new Date(to).toISOString(),
+    from: new Date(end.getTime() - span).toISOString(),
+    to: end.toISOString(),
   }
 }
 
-export function chartRangeEndsAtNow(preset: ChartPreset): boolean {
-  return presetEndsAtNow[preset]
+export function chartRangeEndsAtNow(
+  preset: ChartPreset,
+  now: Date = new Date(),
+  anchor: Date | null = null,
+): boolean {
+  if (!presetEndsAtNow[preset]) {
+    return false
+  }
+  return windowEndsAtNow(now, anchor, presetMs[preset])
 }
 
 export function seriesAttribute(values: readonly (number | null)[]): string {
@@ -91,6 +104,8 @@ export function buildChartPoints(
       time,
       currentA: null,
       expectedA: null,
+      voltageV: null,
+      ratio: null,
       irradiance: null,
       outcome: null,
       markerA: null,
@@ -103,6 +118,8 @@ export function buildChartPoints(
     const point = ensure(reading.observed_at)
     point.currentA = reading.current_a
     point.expectedA = reading.expected_current_a ?? null
+    point.voltageV = reading.voltage_v ?? null
+    point.ratio = reading.deviation_ratio ?? null
   }
   for (const sample of environment) {
     const point = ensure(sample.observed_at)

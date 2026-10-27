@@ -16,7 +16,9 @@
     {
       "observed_at": "2026-10-22T06:20:00Z",
       "current_a": 8,
-      "expected_current_a": 8
+      "expected_current_a": 8,
+      "voltage_v": 412,
+      "deviation_ratio": 1
     }
   ],
   "environment": [

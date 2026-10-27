@@ -7,3 +7,7 @@ export function formatPowerKw(value: number): string {
 export function formatIrradiance(value: number): string {
   return `${numberFormat.format(value)} W/m²`
 }
+
+export function formatEnergyKwh(value: number): string {
+  return `${numberFormat.format(value)} kWh`
+}

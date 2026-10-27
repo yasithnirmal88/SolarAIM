@@ -232,6 +232,17 @@ describe('flags and alerts', () => {
     })
   })
 
+  it('sets the severity filter when High is clicked', async () => {
+    renderAt('/alerts')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'High: 1' }))
+
+    expect(screen.getByRole('combobox', { name: 'Severity' })).toHaveValue('high')
+    await waitFor(() => {
+      expect(alertUrls.some((url) => url.includes('severity=high'))).toBe(true)
+    })
+  })
+
   it('shows the alert timeline and links maintenance to the alert', async () => {
     setSession('token', '2026-10-24T00:00:00Z')
     renderAt(`/alerts/${alertId}`)
@@ -242,7 +253,12 @@ describe('flags and alerts', () => {
     expect(screen.getByText(`Confirmed: ${formatInTimeZone(openAlert.confirmed_at, timeZone)}`)).toBeInTheDocument()
     expect(screen.getByText(`Last seen: ${formatInTimeZone(openAlert.last_seen_at, timeZone)}`)).toBeInTheDocument()
     expect(screen.getByText('Recovered: Not recovered')).toBeInTheDocument()
+    expect(
+      screen.getByText('One abnormal cycle is a flag. The next consecutive cycle confirms the alert.'),
+    ).toBeInTheDocument()
     expect(screen.getByRole('cell', { name: 'abnormal' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: '2.5 A' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: '600 W/m²' })).toBeInTheDocument()
     expect(screen.getByLabelText('Alert status')).toHaveTextContent('open')
     expect(screen.getByRole('button', { name: 'Resolve' })).toBeDisabled()
     expect(screen.getByRole('link', { name: 'Create maintenance task' })).toHaveAttribute(

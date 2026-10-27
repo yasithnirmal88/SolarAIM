@@ -1,4 +1,4 @@
-import { Button, Stack, Table, Text, TextInput, Title } from '@mantine/core'
+import { Badge, Button, Progress, Stack, Table, Text, TextInput, Title } from '@mantine/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
@@ -23,6 +23,13 @@ type RebuildBaselinesRequest = components['schemas']['RebuildBaselinesRequest']
 
 function notifyFailure(error: unknown, fallback: string): void {
   showApiError(error, fallback)
+}
+
+function storedPercent(stored: number, received: number): number {
+  if (received <= 0) {
+    return 0
+  }
+  return Math.min(100, Math.max(0, (stored / received) * 100))
 }
 
 function statusColor(status: string): string | undefined {
@@ -193,6 +200,7 @@ function CycleTable({
             <Table.Th>Received</Table.Th>
             <Table.Th>Stored</Table.Th>
             <Table.Th>Rejected</Table.Th>
+            <Table.Th>Stored of received</Table.Th>
             <Table.Th>Error</Table.Th>
           </Table.Tr>
         </Table.Thead>
@@ -200,13 +208,22 @@ function CycleTable({
           {cycles.map((cycle) => (
             <Table.Tr key={cycle.id}>
               <Table.Td>
-                <Text c={statusColor(cycle.status)}>{cycle.status}</Text>
+                <Badge color={statusColor(cycle.status) ?? 'gray'} variant="filled">
+                  {cycle.status}
+                </Badge>
               </Table.Td>
               <Table.Td>{formatInTimeZone(cycle.window_start, timeZone)}</Table.Td>
               <Table.Td>{formatInTimeZone(cycle.window_end, timeZone)}</Table.Td>
               <Table.Td>{cycle.readings_received}</Table.Td>
               <Table.Td>{cycle.readings_stored}</Table.Td>
               <Table.Td>{cycle.readings_rejected}</Table.Td>
+              <Table.Td style={{ minWidth: '6rem' }}>
+                <Progress
+                  value={storedPercent(cycle.readings_stored, cycle.readings_received)}
+                  color={statusColor(cycle.status) ?? 'gray'}
+                  aria-label={`Stored ${cycle.readings_stored} of ${cycle.readings_received}`}
+                />
+              </Table.Td>
               <Table.Td>{cycle.error_summary ?? '—'}</Table.Td>
             </Table.Tr>
           ))}

@@ -1,10 +1,11 @@
-import { Anchor, Badge, Group, NativeSelect, Stack, Table, Text, Title } from '@mantine/core'
+import { Anchor, Badge, Button, Group, NativeSelect, Stack, Table, Text, Title } from '@mantine/core'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
 import { useSelectedPlant } from '../../app/selectedPlant.ts'
 import { apiErrorMessage } from '../../lib/apiError.ts'
 import { formatInTimeZone } from '../../lib/time.ts'
+import { countBySeverity } from '../overview/overviewStats.ts'
 import { alertBadgeText, alertSeverityColor } from '../strings/heatmap.ts'
 import {
   useAlertList,
@@ -42,6 +43,8 @@ export function AlertsPage() {
   const [status, setStatus] = useState<AlertStatusFilter>('all')
   const [severity, setSeverity] = useState<AlertSeverityFilter>('all')
   const alerts = useAlertList(plantId, status, severity)
+  const counted = useAlertList(plantId, status, 'all')
+  const severityCounts = countBySeverity(counted.data?.items ?? [])
   const stringIds = useMemo(() => {
     const ids = new Set<string>()
     for (const alert of alerts.data?.items ?? []) {
@@ -55,6 +58,34 @@ export function AlertsPage() {
     <Stack gap="lg">
       <Title order={1}>Alerts</Title>
       <PlantStatus />
+      {counted.data ? (
+        <Group aria-label="Severity counts" gap="xs">
+          <SeverityCount
+            label="High"
+            value="high"
+            count={severityCounts.high}
+            color="red"
+            selected={severity === 'high'}
+            onSelect={setSeverity}
+          />
+          <SeverityCount
+            label="Medium"
+            value="medium"
+            count={severityCounts.medium}
+            color="orange"
+            selected={severity === 'medium'}
+            onSelect={setSeverity}
+          />
+          <SeverityCount
+            label="Low"
+            value="low"
+            count={severityCounts.low}
+            color="yellow"
+            selected={severity === 'low'}
+            onSelect={setSeverity}
+          />
+        </Group>
+      ) : null}
       <Group align="end">
         <NativeSelect
           label="Status"
@@ -93,6 +124,36 @@ export function AlertsPage() {
         </section>
       )}
     </Stack>
+  )
+}
+
+function SeverityCount({
+  label,
+  value,
+  count,
+  color,
+  selected,
+  onSelect,
+}: {
+  readonly label: string
+  readonly value: AlertSeverityFilter
+  readonly count: number
+  readonly color: string
+  readonly selected: boolean
+  readonly onSelect: (value: AlertSeverityFilter) => void
+}) {
+  return (
+    <Button
+      type="button"
+      size="compact-sm"
+      color={color}
+      variant={selected ? 'filled' : 'outline'}
+      onClick={() => {
+        onSelect(value)
+      }}
+    >
+      {label}: {count}
+    </Button>
   )
 }
 

@@ -1,4 +1,4 @@
-const DAY_MS = 24 * 60 * 60 * 1000
+import { DAY_MS } from '../../lib/time.ts'
 
 export interface SeverityCounts {
   high: number
@@ -52,7 +52,7 @@ export function recentAlerts<T extends { confirmed_at: string }>(
   const cutoff = nowMs - DAY_MS
   const alerts = items.filter((item) => {
     const confirmed = Date.parse(item.confirmed_at)
-    return !Number.isNaN(confirmed) && confirmed >= cutoff
+    return !Number.isNaN(confirmed) && confirmed >= cutoff && confirmed <= nowMs
   })
   let oldest: number | null = null
   for (const item of items) {
@@ -70,4 +70,18 @@ export function recentAlerts<T extends { confirmed_at: string }>(
 
 export function severityPageTruncated(total: number, itemCount: number): boolean {
   return total > itemCount
+}
+
+export function newestConfirmedAt(items: readonly { confirmed_at: string }[]): Date | null {
+  let newest: number | null = null
+  for (const item of items) {
+    const confirmed = Date.parse(item.confirmed_at)
+    if (Number.isNaN(confirmed)) {
+      continue
+    }
+    if (newest === null || confirmed > newest) {
+      newest = confirmed
+    }
+  }
+  return newest === null ? null : new Date(newest)
 }

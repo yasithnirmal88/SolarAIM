@@ -28,6 +28,19 @@ export interface HeatmapStringModel {
   code: string
   monitored: boolean
   deviationRatio: number | null
+  currentA?: number | null
+  expectedCurrentA?: number | null
+  voltageV?: number | null
+  quality?: string | null
+  observedAt?: string | null
+}
+
+export interface HeatmapTally {
+  inRange: number
+  high: number
+  low: number
+  noBaseline: number
+  notMonitored: number
 }
 
 export interface HeatmapGroupModel {
@@ -100,6 +113,37 @@ export function heatmapStyle(
     color: TEXT_COLOUR,
     showBadges: true,
   }
+}
+
+export function heatmapTally(
+  strings: readonly { monitored: boolean; deviationRatio: number | null }[],
+  lowRatio: number,
+  highRatio: number,
+): HeatmapTally {
+  const tally: HeatmapTally = { inRange: 0, high: 0, low: 0, noBaseline: 0, notMonitored: 0 }
+  for (const string of strings) {
+    const tone = heatmapStyle(string.monitored, string.deviationRatio, lowRatio, highRatio).tone
+    if (tone === 'normal') {
+      tally.inRange += 1
+    } else if (tone === 'high') {
+      tally.high += 1
+    } else if (tone === 'low') {
+      tally.low += 1
+    } else if (tone === 'no-baseline') {
+      tally.noBaseline += 1
+    } else {
+      tally.notMonitored += 1
+    }
+  }
+  return tally
+}
+
+export function formatTally(tally: HeatmapTally): string {
+  return `In range ${tally.inRange}, high ${tally.high}, low ${tally.low}, no baseline ${tally.noBaseline}, not monitored ${tally.notMonitored}`
+}
+
+export function formatElectrical(value: number, unit: string): string {
+  return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value)} ${unit}`
 }
 
 export function alertBadgeText(recoveredAt: string | null): string {
