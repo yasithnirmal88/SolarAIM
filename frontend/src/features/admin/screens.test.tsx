@@ -130,7 +130,7 @@ describe('users screen', () => {
       ])
     })
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'master role' }), {
+    fireEvent.change(await screen.findByRole('combobox', { name: 'viewer-1 role' }), {
       target: { value: 'Operator' },
     })
     await waitFor(() => {
@@ -144,6 +144,40 @@ describe('users screen', () => {
     fireEvent.click(within(resetForm).getByRole('button', { name: 'Reset password' }))
     await waitFor(() => {
       expect(resets).toEqual([{ password: 'reset-secret' }])
+    })
+  })
+
+  it('does not let the signed-in administrator deactivate or demote themselves', async () => {
+    // Regression: master switched off its own Active switch (next to Alert emails); every
+    // request then answered 403 and the alerts pages stacked "forbidden" toasts.
+    users = [
+      existing,
+      {
+        id: '00000000-0000-4000-8000-000000000003',
+        username: 'operator-1',
+        email: 'op@example.com',
+        active: true,
+        role: 'Operator',
+        must_change_password: false,
+        receive_alert_emails: false,
+      },
+    ]
+    setSession('token', '2026-10-23T00:00:00Z')
+    renderUsers()
+
+    expect(await screen.findByRole('cell', { name: 'operator-1' })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByRole('switch', { name: 'master active' })).toBeDisabled()
+    })
+    expect(screen.getByRole('combobox', { name: 'master role' })).toBeDisabled()
+    expect(screen.getByRole('switch', { name: 'master alert emails' })).toBeEnabled()
+    expect(screen.getByRole('switch', { name: 'operator-1 active' })).toBeEnabled()
+    expect(screen.getByRole('combobox', { name: 'operator-1 role' })).toBeEnabled()
+    expect(screen.getByText(/cannot deactivate your own account/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('switch', { name: 'master alert emails' }))
+    await waitFor(() => {
+      expect(patches).toEqual([{ receive_alert_emails: true }])
     })
   })
 })

@@ -13,7 +13,7 @@ from app.repositories.base import RepositoryError
 from app.repositories.roles import RoleRepository
 from app.repositories.users import UserRepository
 from app.services.audit.service import AuditService
-from app.services.auth.roles import ROLE_NAMES
+from app.services.auth.roles import ROLE_ADMINISTRATOR, ROLE_NAMES
 from app.services.auth.service import hash_password, validate_password
 
 _USERNAME_MAX = 64
@@ -106,9 +106,12 @@ class UserAdminService:
         if role is None and active is None and receive_alert_emails is None:
             raise ValidationError("no changes were provided")
         changes: dict[str, object] = {}
-        next_role = current_role
+        next_role = current_role if role is None else _role(role)
+        next_active = user.active if active is None else active
+        self._guard_administrator_access(
+            actor_id, user, current_role, next_role, next_active
+        )
         if role is not None:
-            next_role = _role(role)
             if next_role != current_role:
                 self._roles.assign(user.id, next_role)
                 changes["role"] = {"from": current_role, "to": next_role}
@@ -136,6 +139,47 @@ class UserAdminService:
             )
             self._session.commit()
         return _account(user, next_role)
+
+    def _guard_administrator_access(
+        self,
+        actor_id: uuid.UUID,
+        user: User,
+        current_role: str,
+        next_role: str,
+        next_active: bool,
+    ) -> None:
+        """Refuse a change that would lock administrators out.
+
+        The signed-in administrator cannot deactivate their own account or
+        remove their own Administrator role: the token they hold would start
+        failing every request with 403 and nobody could undo it from the UI.
+        For any account, the last active Administrator must stay one.
+        """
+        keeps_admin = next_active and next_role == ROLE_ADMINISTRATOR
+        if keeps_admin:
+            return
+        if user.id == actor_id:
+            if not next_active and user.active:
+                raise ValidationError("you cannot deactivate your own account")
+            if current_role == ROLE_ADMINISTRATOR and next_role != current_role:
+                raise ValidationError(
+                    "you cannot remove the Administrator role from your own account"
+                )
+        if (
+            current_role == ROLE_ADMINISTRATOR
+            and user.active
+            and self._active_administrator_count() <= 1
+        ):
+            raise ValidationError("at least one active Administrator is required")
+
+    def _active_administrator_count(self) -> int:
+        statement = (
+            select(User.id)
+            .join(UserRole, UserRole.user_id == User.id)
+            .join(Role, Role.id == UserRole.role_id)
+            .where(Role.name == ROLE_ADMINISTRATOR, User.active.is_(True))
+        )
+        return len(list(self._session.scalars(statement)))
 
     def reset_password(
         self, actor_id: uuid.UUID, user_id: uuid.UUID, password: str

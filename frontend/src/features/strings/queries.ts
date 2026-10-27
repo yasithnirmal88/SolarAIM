@@ -1,7 +1,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { apiPath, getJson } from '../../api/json.ts'
 import type { components } from '../../api/schema.d.ts'
-import { LIVE_REFETCH_INTERVAL_MS } from '../../lib/liveQuery.ts'
+import { live, liveWindowRefetchInterval } from '../../lib/liveQuery.ts'
 import { parseInstant } from '../../lib/time.ts'
 import { usePlantReading } from '../overview/queries.ts'
 import {
@@ -34,7 +34,6 @@ interface ItemPage<T> {
   total: number
 }
 
-const live = { refetchInterval: LIVE_REFETCH_INTERVAL_MS } as const
 
 async function fetchAll<T>(
   path: string,
@@ -162,7 +161,7 @@ export function useStringChart(stringId: string | null, plantId: string | null, 
     queryKey: ['strings', stringId, 'chart', preset, anchorIso],
     enabled: stringId !== null && plantId !== null && settled,
     // Poll only while the selected range ends at now.
-    refetchInterval: liveWindow ? LIVE_REFETCH_INTERVAL_MS : false,
+    refetchInterval: liveWindowRefetchInterval(liveWindow),
     queryFn: async () => {
       const now = new Date()
       const range = chartRange(preset, now, anchor)

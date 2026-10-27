@@ -18,6 +18,7 @@ import type { components } from '../../api/schema.d.ts'
 import { OfflineWrite } from '../../components/OfflineWrite.tsx'
 import { apiErrorMessage, showApiError } from '../../lib/apiError.ts'
 import { rolePermissions, type RoleName } from '../auth/matrix.ts'
+import { useCurrentUser } from '../auth/useCurrentUser.ts'
 
 type UserRow = components['schemas']['UserResponse']
 type UserCreateRequest = components['schemas']['UserCreateRequest']
@@ -25,12 +26,16 @@ type UserUpdateRequest = components['schemas']['UserUpdateRequest']
 
 const roleNames = Object.keys(rolePermissions) as RoleName[]
 
+/** The API refuses these too: the signed-in token would start failing with 403. */
+const ownAccountHint = 'You cannot deactivate your own account or change your own role.'
+
 function isRoleName(value: string): value is RoleName {
   return roleNames.some((role) => role === value)
 }
 
 export function UsersPage() {
   const queryClient = useQueryClient()
+  const currentUserId = useCurrentUser().data?.id ?? null
   const users = useQuery({
     queryKey: ['users'],
     queryFn: () => api.get<UserRow[]>('/api/v1/users'),
@@ -109,7 +114,7 @@ export function UsersPage() {
       <Title className="aim-page-title" order={1}>Users</Title>
       <Text>
         Each account has one role. A role change applies the next time that person signs in. A
-        token already issued keeps its previous role until it expires.
+        token already issued keeps its previous role until it expires. {ownAccountHint}
       </Text>
       <form className="aim-card" aria-label="Create user" onSubmit={handleCreate}>
         <Stack gap="sm" maw={480}>
@@ -193,6 +198,8 @@ export function UsersPage() {
                         aria-label={`${account.username} role`}
                         value={account.role}
                         data={[...roleNames]}
+                        disabled={account.id === currentUserId}
+                        title={account.id === currentUserId ? ownAccountHint : undefined}
                         onChange={(event) => {
                           const value = event.currentTarget.value
                           if (isRoleName(value) && value !== account.role) {
@@ -207,6 +214,8 @@ export function UsersPage() {
                       <Switch
                         aria-label={`${account.username} active`}
                         checked={account.active}
+                        disabled={account.id === currentUserId}
+                        title={account.id === currentUserId ? ownAccountHint : undefined}
                         onChange={(event) => {
                           updateUser.mutate({
                             id: account.id,

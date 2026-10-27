@@ -247,6 +247,94 @@ def test_admin_user_flows_audit_and_forced_password_change(
     assert me_after.json()["role"] == ROLE_VIEWER
 
 
+def test_admin_cannot_lock_themselves_out(
+    application_session: Session, client: TestClient
+) -> None:
+    """Regression: master switched off their own Active flag on the Users page.
+
+    The token stayed valid, so every later request answered 403 forbidden
+    and the dashboard toasted it on every poll.
+    """
+    password = os.environ["SEED_MASTER_PASSWORD"]
+    admin = _add_user(
+        application_session,
+        username=MASTER_USERNAME,
+        password=password,
+        role=ROLE_ADMINISTRATOR,
+    )
+    headers = _bearer(_login(client, MASTER_USERNAME, password))
+
+    opted_in = client.patch(
+        f"{_USERS}/{admin.id}",
+        json={"receive_alert_emails": True},
+        headers=headers,
+    )
+    assert opted_in.status_code == 200
+    assert opted_in.json()["receive_alert_emails"] is True
+    assert opted_in.json()["active"] is True
+
+    deactivated = client.patch(
+        f"{_USERS}/{admin.id}", json={"active": False}, headers=headers
+    )
+    assert deactivated.status_code == 400
+    assert deactivated.json()["error"]["message"] == (
+        "you cannot deactivate your own account"
+    )
+    demoted = client.patch(
+        f"{_USERS}/{admin.id}", json={"role": ROLE_VIEWER}, headers=headers
+    )
+    assert demoted.status_code == 400
+    assert "Administrator role" in demoted.json()["error"]["message"]
+
+    application_session.expire_all()
+    stored = application_session.get(User, admin.id)
+    assert stored is not None and stored.active is True
+    assert client.get(_PLANTS, headers=headers).status_code == 200
+
+
+def test_last_active_administrator_is_kept(
+    application_session: Session, client: TestClient
+) -> None:
+    password = os.environ["SEED_MASTER_PASSWORD"]
+    _add_user(
+        application_session,
+        username=MASTER_USERNAME,
+        password=password,
+        role=ROLE_ADMINISTRATOR,
+    )
+    other = _add_user(
+        application_session,
+        username="second-admin",
+        password=password,
+        role=ROLE_ADMINISTRATOR,
+    )
+    headers = _bearer(_login(client, MASTER_USERNAME, password))
+
+    demoted = client.patch(
+        f"{_USERS}/{other.id}", json={"role": ROLE_OPERATOR}, headers=headers
+    )
+    assert demoted.status_code == 200
+    assert demoted.json()["role"] == ROLE_OPERATOR
+
+    assign_role(application_session, user_id(MASTER_USERNAME), ROLE_VIEWER)
+    assign_role(application_session, other.id, ROLE_ADMINISTRATOR)
+    application_session.commit()
+    second_headers = _bearer(_login(client, "second-admin", password))
+    master_id = user_id(MASTER_USERNAME)
+    assign_role(application_session, master_id, ROLE_ADMINISTRATOR)
+    assign_role(application_session, other.id, ROLE_OPERATOR)
+    application_session.commit()
+    # second-admin still holds an Administrator token; master is the only
+    # active Administrator in the store, so deactivating master is refused.
+    refused = client.patch(
+        f"{_USERS}/{master_id}", json={"active": False}, headers=second_headers
+    )
+    assert refused.status_code == 400
+    assert refused.json()["error"]["message"] == (
+        "at least one active Administrator is required"
+    )
+
+
 def test_upgrade_assigns_administrator_to_an_existing_user(
     application_alembic_config: Config,
     application_database: None,

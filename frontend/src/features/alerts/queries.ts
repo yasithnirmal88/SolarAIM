@@ -2,7 +2,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import { apiPath, getJson, postJson } from '../../api/json.ts'
 import type { components } from '../../api/schema.d.ts'
 import { showApiError } from '../../lib/apiError.ts'
-import { LIVE_REFETCH_INTERVAL_MS } from '../../lib/liveQuery.ts'
+import { live } from '../../lib/liveQuery.ts'
 import { beginAlertUpdate, restoreAlertCache, writeAlertResult, type AlertItem } from './alertCache.ts'
 
 export type { AlertItem }
@@ -16,7 +16,6 @@ export type StringItem = components['schemas']['StringResponse']
 export type AlertStatusFilter = 'all' | 'open' | 'acknowledged' | 'resolved'
 export type AlertSeverityFilter = 'all' | 'high' | 'medium' | 'low'
 
-const live = { refetchInterval: LIVE_REFETCH_INTERVAL_MS } as const
 const ALERT_LIST_LIMIT = 200
 
 export function useFlagList(plantId: string | null) {
@@ -58,10 +57,10 @@ export function useAlertDetail(alertId: string | null) {
   })
 }
 
-export function useAlertNotifications(alertId: string | null) {
+export function useAlertNotifications(alertId: string | null, alertLoaded = true) {
   return useQuery({
     queryKey: ['alerts', alertId, 'notifications'],
-    enabled: alertId !== null,
+    enabled: alertId !== null && alertLoaded,
     ...live,
     queryFn: () => getJson<NotificationHistory>(`/api/v1/alerts/${alertId}/notifications`),
   })

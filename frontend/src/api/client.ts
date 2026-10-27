@@ -29,6 +29,57 @@ interface ErrorBody {
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT'
 
 let unauthorizedHandler: (() => void) | null = null
+let forbiddenHandler: (() => void) | null = null
+
+const CURRENT_USER_PATH = '/api/v1/auth/me'
+const PASSWORD_CHANGE_REQUIRED = 'password_change_required'
+
+/** Shown once when /auth/me itself is refused: the session can do nothing. */
+export const SESSION_REVOKED_MESSAGE =
+  'Your account is inactive or has no role. Sign in again or ask an administrator.'
+
+/** Called after a 403 on any route other than /auth/me. */
+export function setForbiddenHandler(handler: () => void): () => void {
+  forbiddenHandler = handler
+  return () => {
+    if (forbiddenHandler === handler) {
+      forbiddenHandler = null
+    }
+  }
+}
+
+/**
+ * One toast per distinct 403 message. Mantine keeps a single notification
+ * per id, so polling, retries, and parallel queries cannot stack copies.
+ */
+export function forbiddenToastId(message: string): string {
+  return `api-403:${message}`
+}
+
+function pathOnly(path: string): string {
+  const query = path.indexOf('?')
+  return query === -1 ? path : path.slice(0, query)
+}
+
+function handleForbidden(path: string, error: ApiError): void {
+  if (error.message === PASSWORD_CHANGE_REQUIRED) {
+    return
+  }
+  if (pathOnly(path) === CURRENT_USER_PATH) {
+    notifications.show({
+      id: forbiddenToastId(SESSION_REVOKED_MESSAGE),
+      color: 'red',
+      message: SESSION_REVOKED_MESSAGE,
+    })
+    clearSession()
+    sendToLogin()
+    return
+  }
+  notifications.show({ id: forbiddenToastId(error.message), color: 'red', message: error.message })
+  if (forbiddenHandler !== null) {
+    forbiddenHandler()
+  }
+}
 
 export function setUnauthorizedHandler(handler: () => void): () => void {
   unauthorizedHandler = handler
@@ -126,8 +177,8 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
       clearSession()
       sendToLogin()
     }
-    if (response.status === 403 && error.message !== 'password_change_required') {
-      notifications.show({ color: 'red', message: error.message })
+    if (response.status === 403) {
+      handleForbidden(path, error)
     }
     throw error
   }

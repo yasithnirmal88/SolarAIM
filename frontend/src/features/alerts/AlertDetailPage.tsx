@@ -6,6 +6,7 @@ import { PlantStatus } from '../../app/PlantProvider.tsx'
 import { useSelectedPlant } from '../../app/selectedPlant.ts'
 import { OfflineWrite } from '../../components/OfflineWrite.tsx'
 import { apiErrorMessage } from '../../lib/apiError.ts'
+import { alertLoadErrorMessage } from './alertErrors.ts'
 import { formatInTimeZone } from '../../lib/time.ts'
 import { useCan } from '../auth/permissions.ts'
 import { alertBadgeText, alertSeverityColor } from '../strings/heatmap.ts'
@@ -27,7 +28,7 @@ export function AlertDetailPage() {
   const { plantId, plant } = useSelectedPlant()
   const timeZone = plant?.timezone ?? 'UTC'
   const alertQuery = useAlertDetail(id)
-  const deliveries = useAlertNotifications(id)
+  const deliveries = useAlertNotifications(id, alertQuery.isSuccess)
   const canAcknowledge = useCan('acknowledge_alerts')
   const canResolve = useCan('resolve_alerts')
   const canManageMaintenance = useCan('manage_maintenance')
@@ -55,11 +56,16 @@ export function AlertDetailPage() {
       <Title className="aim-page-title" order={1}>Alert</Title>
       <PlantStatus />
       {id === null ? <Text>Missing alert</Text> : null}
-      {alertQuery.error != null ? (
-        <Text c="red">{apiErrorMessage(alertQuery.error, 'Could not load the alert')}</Text>
+      {alertQuery.error != null && alert === undefined ? (
+        <section className="aim-card" role="alert" aria-label="Alert unavailable">
+          <Text c="red">{alertLoadErrorMessage(alertQuery.error)}</Text>
+          <Anchor component={Link} to="/alerts">
+            Back to alerts
+          </Anchor>
+        </section>
       ) : null}
       {alert === undefined ? (
-        alertQuery.isPending && id !== null ? <Text>Loading alert</Text> : null
+        alertQuery.isPending && alertQuery.error == null && id !== null ? <Text>Loading alert</Text> : null
       ) : (
         <>
           <Stack gap={4}>

@@ -6,10 +6,11 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { clearSession, setSession } from '../../api/session.ts'
+import { clearSession, getAccessToken, setSession } from '../../api/session.ts'
 import { PlantProvider } from '../../app/PlantProvider.tsx'
 import { clearStoredPlantId } from '../../app/plantStorage.ts'
 import { theme } from '../../app/theme.ts'
+import { shouldRetryQuery } from '../../lib/liveQuery.ts'
 import { formatInTimeZone } from '../../lib/time.ts'
 import { signedInAccount } from '../auth/fixtures.ts'
 import { FLAG_EXPLANATION } from '../strings/heatmap.ts'
@@ -158,10 +159,17 @@ const server = setupServer(
   }),
 )
 
-function renderAt(path: string) {
+function renderAt(path: string, appRetry = false) {
+  if (getAccessToken() === null) {
+    // PlantProvider asks for plants only with a session.
+    setSession('token', '2099-01-01T00:00:00Z')
+  }
   const client = new QueryClient({
     defaultOptions: {
-      queries: { retry: false, refetchOnWindowFocus: false },
+      queries: {
+        retry: appRetry ? (failureCount, error) => shouldRetryQuery(failureCount, error, false) : false,
+        refetchOnWindowFocus: false,
+      },
       mutations: { retry: false },
     },
   })
@@ -266,6 +274,49 @@ describe('flags and alerts', () => {
       `/maintenance?alert_id=${alertId}`,
     )
     expect(screen.getByText('No deliveries')).toBeInTheDocument()
+  })
+
+  it('shows an error instead of loading forever when the alert is forbidden', async () => {
+    // Regression: a 403 left "Loading alert" up while retries stacked "forbidden" toasts.
+    const requests: string[] = []
+    server.use(
+      http.get(`${origin}/api/v1/alerts/:alertId`, ({ request }) => {
+        requests.push(request.url)
+        return HttpResponse.json({ error: { code: 'forbidden', message: 'forbidden' } }, { status: 403 })
+      }),
+      http.get(`${origin}/api/v1/alerts/:alertId/notifications`, ({ request }) => {
+        requests.push(request.url)
+        return HttpResponse.json({ error: { code: 'forbidden', message: 'forbidden' } }, { status: 403 })
+      }),
+    )
+    setSession('token', '2026-10-24T00:00:00Z')
+    renderAt(`/alerts/${alertId}`, true)
+
+    const unavailable = await screen.findByRole('alert', { name: 'Alert unavailable' })
+    expect(unavailable).toHaveTextContent('You do not have permission to view this alert.')
+    expect(within(unavailable).getByRole('link', { name: 'Back to alerts' })).toHaveAttribute('href', '/alerts')
+    expect(screen.queryByText('Loading alert')).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getAllByText('forbidden')).toHaveLength(1)
+    })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(requests).toEqual([`${origin}/api/v1/alerts/${alertId}`])
+    expect(screen.getAllByText('forbidden')).toHaveLength(1)
+  })
+
+  it('says when the alert does not exist', async () => {
+    server.use(
+      http.get(`${origin}/api/v1/alerts/:alertId`, () =>
+        HttpResponse.json({ error: { code: 'not_found', message: 'alert not found' } }, { status: 404 }),
+      ),
+    )
+    setSession('token', '2026-10-24T00:00:00Z')
+    renderAt(`/alerts/${alertId}`, true)
+
+    expect(await screen.findByRole('alert', { name: 'Alert unavailable' })).toHaveTextContent(
+      'This alert does not exist.',
+    )
+    expect(screen.queryByText('Loading alert')).not.toBeInTheDocument()
   })
 
   it('shows delivery status for the alert', async () => {

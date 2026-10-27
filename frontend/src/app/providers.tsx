@@ -8,7 +8,9 @@ import { ConnectivityProvider } from './connectivityState.tsx'
 import { InstallPromptProvider } from './InstallButton.tsx'
 import { PlantProvider } from './PlantProvider.tsx'
 import { theme } from './theme.ts'
+import { setForbiddenHandler } from '../api/client.ts'
 import { isOffline } from '../lib/connectivity.ts'
+import { shouldRetryQuery } from '../lib/liveQuery.ts'
 import { shouldPersistQuery } from '../lib/persistenceBudget.ts'
 import { setQueryClientCleaner } from '../lib/queryClientCleaner.ts'
 import {
@@ -26,7 +28,7 @@ const queryClient = new QueryClient({
       gcTime: QUERY_MAX_AGE_MS,
       networkMode: 'offlineFirst',
       refetchOnReconnect: true,
-      retry: (failureCount) => !isOffline() && failureCount < 3,
+      retry: (failureCount, error) => shouldRetryQuery(failureCount, error, isOffline()),
     },
     mutations: {
       networkMode: 'always',
@@ -59,6 +61,20 @@ function SessionPersistence({ children }: { readonly children: ReactNode }) {
       setQueryClientCleaner(() => undefined)
     }
   }, [])
+
+  // A 403 can mean the account itself changed (deactivated, or a token with
+  // no usable role). Re-read /auth/me once; the API client ends the session
+  // when that answers 403 too.
+  useEffect(
+    () =>
+      setForbiddenHandler(() => {
+        if (queryClient.isFetching({ queryKey: ['auth', 'me'] }) > 0) {
+          return
+        }
+        void queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
+      }),
+    [],
+  )
 
   useEffect(() => {
     if (subject === null) {

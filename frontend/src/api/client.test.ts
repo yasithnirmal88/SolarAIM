@@ -1,7 +1,14 @@
 import { notifications } from '@mantine/notifications'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { noteBrowserOffline, resetConnectivityState } from '../lib/connectivity.ts'
-import { api, ApiError, setUnauthorizedHandler } from './client.ts'
+import {
+  api,
+  ApiError,
+  forbiddenToastId,
+  SESSION_REVOKED_MESSAGE,
+  setForbiddenHandler,
+  setUnauthorizedHandler,
+} from './client.ts'
 import { clearSession, getAccessToken, setSession } from './session.ts'
 
 const fetchMock = vi.fn<typeof fetch>()
@@ -113,7 +120,63 @@ describe('api client', () => {
     expect(error).toMatchObject({ status: 403, message: 'forbidden' })
     expect(getAccessToken()).toBe('abc')
     expect(unauthorizedCalls).toBe(0)
-    expect(show).toHaveBeenCalledWith({ color: 'red', message: 'forbidden' })
+    expect(show).toHaveBeenCalledWith({ id: forbiddenToastId('forbidden'), color: 'red', message: 'forbidden' })
+    show.mockRestore()
+  })
+
+  it('keeps one 403 toast for repeated failures', async () => {
+    // Regression: alerts list and alert detail stacked 3-5 "forbidden" toasts.
+    setSession('abc', '2026-10-23T00:00:00Z')
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(jsonResponse(403, { error: { code: 'forbidden', message: 'forbidden' } })),
+    )
+    const show = vi.spyOn(notifications, 'show').mockImplementation(() => 'toast')
+
+    await Promise.all(
+      ['/api/v1/alerts/a', '/api/v1/alerts/a/notifications', '/api/v1/plants/p/alerts'].map((path) =>
+        api.get(path).catch(() => undefined),
+      ),
+    )
+
+    const ids = new Set(show.mock.calls.map(([options]) => options.id))
+    expect(ids).toEqual(new Set([forbiddenToastId('forbidden')]))
+    show.mockRestore()
+  })
+
+  it('asks the app to re-check the account after a 403', async () => {
+    setSession('abc', '2026-10-23T00:00:00Z')
+    const show = vi.spyOn(notifications, 'show').mockImplementation(() => 'toast')
+    let forbiddenCalls = 0
+    const release = setForbiddenHandler(() => {
+      forbiddenCalls += 1
+    })
+    fetchMock.mockResolvedValue(jsonResponse(403, { error: { code: 'forbidden', message: 'forbidden' } }))
+
+    await api.get('/api/v1/plants').catch(() => undefined)
+
+    expect(forbiddenCalls).toBe(1)
+    expect(getAccessToken()).toBe('abc')
+    release()
+    show.mockRestore()
+  })
+
+  it('ends the session when /auth/me answers 403', async () => {
+    // A deactivated account keeps a valid token; every route then answers 403.
+    setSession('abc', '2026-10-23T00:00:00Z')
+    const show = vi.spyOn(notifications, 'show').mockImplementation(() => 'toast')
+    fetchMock.mockResolvedValue(jsonResponse(403, { error: { code: 'forbidden', message: 'forbidden' } }))
+
+    const error: unknown = await api.get('/api/v1/auth/me').catch((caught: unknown) => caught)
+
+    expect(error).toMatchObject({ status: 403 })
+    expect(getAccessToken()).toBeNull()
+    expect(unauthorizedCalls).toBe(1)
+    expect(show).toHaveBeenCalledTimes(1)
+    expect(show).toHaveBeenCalledWith({
+      id: forbiddenToastId(SESSION_REVOKED_MESSAGE),
+      color: 'red',
+      message: SESSION_REVOKED_MESSAGE,
+    })
     show.mockRestore()
   })
 
