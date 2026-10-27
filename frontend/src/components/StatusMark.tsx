@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 
 /**
- * ISA-101 style status marker. Each alarm priority keeps one shape everywhere:
- * High = red square "1", Medium = yellow triangle "2", Low = magenta diamond "3",
- * Flag/diagnostic = blue circle "i". Normal and finished states are a small grey mark.
- * The text label is always rendered next to the shape.
+ * Status marker. Every alarm priority uses the same numbered square; only the colour changes:
+ * High = red "1", Medium = amber "2" (dark numeral for contrast), Low = blue "3".
+ * Flag/diagnostic = slate circle "i". Normal and finished states are a small grey mark.
+ * The text label is always rendered next to the shape, so colour is never the only cue.
  */
 export type MarkKind = 'p1' | 'p2' | 'p3' | 'diag' | 'ok' | 'off'
 
@@ -16,35 +16,24 @@ const colours = {
   muted: 'var(--aim-ink-3)',
 } as const
 
+const priority: Partial<Record<MarkKind, { readonly numeral: string; readonly ink: string }>> = {
+  p1: { numeral: '1', ink: 'var(--aim-p1-ink)' },
+  p2: { numeral: '2', ink: 'var(--aim-p2-ink)' },
+  p3: { numeral: '3', ink: 'var(--aim-p3-ink)' },
+}
+
 export function MarkShape({ kind, size = 13 }: { readonly kind: MarkKind; readonly size?: number }) {
   const s = size
   const h = s / 2
   const fs = s * 0.72
   let body: ReactNode
-  if (kind === 'p1') {
+  const numbered = priority[kind]
+  if (numbered !== undefined) {
     body = (
       <>
-        <rect width={s} height={s} fill={colours.p1} />
-        <text x={h} y={h + fs * 0.36} fontSize={fs} fontWeight={700} fill="#fff" textAnchor="middle">
-          1
-        </text>
-      </>
-    )
-  } else if (kind === 'p2') {
-    body = (
-      <>
-        <polygon points={`${h},0 ${s},${s} 0,${s}`} fill={colours.p2} />
-        <text x={h} y={s - 1.5} fontSize={fs * 0.9} fontWeight={700} fill="#1b1f24" textAnchor="middle">
-          2
-        </text>
-      </>
-    )
-  } else if (kind === 'p3') {
-    body = (
-      <>
-        <polygon points={`${h},0 ${s},${h} ${h},${s} 0,${h}`} fill={colours.p3} />
-        <text x={h} y={h + fs * 0.33} fontSize={fs * 0.85} fontWeight={700} fill="#fff" textAnchor="middle">
-          3
+        <rect width={s} height={s} rx={Math.max(1.5, s * 0.16)} fill={colours[kind as 'p1' | 'p2' | 'p3']} />
+        <text x={h} y={h + fs * 0.36} fontSize={fs} fontWeight={700} fill={numbered.ink} textAnchor="middle">
+          {numbered.numeral}
         </text>
       </>
     )

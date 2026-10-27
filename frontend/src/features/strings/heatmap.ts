@@ -160,10 +160,10 @@ export function alertSeverityColor(severity: string): string {
     return 'red'
   }
   if (severity === 'medium') {
-    return 'orange'
+    return 'yellow'
   }
   if (severity === 'low') {
-    return 'yellow'
+    return 'blue'
   }
   return 'gray'
 }

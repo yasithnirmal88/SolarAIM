@@ -14,10 +14,13 @@
   --aim-accent: #2f5d8a;
   --aim-accent-bg: #e3eaf2;
   --aim-hover: #f1f3f5;
-  --aim-p1: #d0101e;
-  --aim-p2: #f2b300;
-  --aim-p3: #b03a93;
-  --aim-diag: #1f66c9;
+  --aim-p1: #d92d20;
+  --aim-p2: #f59e0b;
+  --aim-p3: #2e90fa;
+  --aim-p1-ink: #ffffff;
+  --aim-p2-ink: #1b1f24;
+  --aim-p3-ink: #ffffff;
+  --aim-diag: #5b6b82;
   --aim-dev-low: #d06a12;
   --aim-dev-high: #2b78b5;
   --aim-dev-ok: #c3c9d0;
