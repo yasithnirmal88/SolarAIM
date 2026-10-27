@@ -4,6 +4,7 @@ import { AlertMark, StatusMark, cycleMark, sentence } from '../../components/Sta
 import { type ReactNode, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, XAxis, YAxis } from 'recharts'
+import { useChartPalette } from '../../app/chartPalette.ts'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
 import { useSelectedPlant } from '../../app/selectedPlant.ts'
 import { apiErrorMessage } from '../../lib/apiError.ts'
@@ -382,6 +383,7 @@ function Kpi({
 }
 
 function Sparkline({ points }: { readonly points: ReturnType<typeof powerTrendPoints> }) {
+  const palette = useChartPalette()
   const values = points.filter((point) => point.power_kw !== null)
   if (values.length < 2) {
     return null
@@ -389,7 +391,7 @@ function Sparkline({ points }: { readonly points: ReturnType<typeof powerTrendPo
   return (
     <div className="aim-kpi-spark" aria-hidden>
       <LineChart width={64} height={22} data={values} margin={{ top: 2, right: 0, bottom: 2, left: 0 }}>
-        <Line type="linear" dataKey="power_kw" stroke="#123e6b" strokeWidth={1} dot={false} isAnimationActive={false} />
+        <Line type="linear" dataKey="power_kw" stroke={palette.line} strokeWidth={1} dot={false} isAnimationActive={false} />
       </LineChart>
     </div>
   )
@@ -525,7 +527,6 @@ function formatTemp(value: number | null): string {
   return `${formatNumber(value)} °C`
 }
 
-const yieldBarFill = '#6e8aa6'
 
 type YieldPeriod = 'day' | 'month' | 'year'
 
@@ -554,6 +555,8 @@ function YieldChart({
   readonly period: YieldPeriod
   readonly onPeriod: (period: YieldPeriod) => void
 }) {
+  const palette = useChartPalette()
+  const yieldBarFill = palette.bar
   return (
     <section className="aim-card" aria-label="Yield today">
       <div className="aim-card-head">
@@ -585,9 +588,9 @@ function YieldChart({
             <div className="aim-chart">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={[...view.bars]} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-                  <CartesianGrid stroke="#e4e6e9" vertical={false} />
-                  <XAxis dataKey="label" tick={{ fontSize: 11 }} interval={view.axisInterval} />
-                  <YAxis tick={{ fontSize: 11 }} width={56} />
+                  <CartesianGrid stroke={palette.grid} vertical={false} />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: palette.axis }} stroke={palette.grid} tickLine={false} interval={view.axisInterval} />
+                  <YAxis tick={{ fontSize: 11, fill: palette.axis }} stroke={palette.grid} tickLine={false} width={56} />
                   <Bar dataKey="yield_kwh" fill={yieldBarFill} isAnimationActive={false} name="Yield" />
                 </BarChart>
               </ResponsiveContainer>
@@ -618,13 +621,14 @@ function EnergyTrendChart({
   readonly pending: boolean
   readonly error: unknown
 }) {
+  const palette = useChartPalette()
   return (
     <section className="aim-card" aria-label="Energy trend">
       <div className="aim-card-head">
         <h2 className="aim-card-title">Power today</h2>
       </div>
       <p className="aim-chart-key">
-        <span className="aim-chart-swatch" style={{ background: '#123e6b' }} />
+        <span className="aim-chart-swatch" style={{ background: palette.line }} />
         Active power (kW)
       </p>
       {error != null ? <Text c="red">{plantHistoryErrorMessage(error, 'Could not load power history')}</Text> : null}
@@ -633,21 +637,21 @@ function EnergyTrendChart({
         <div className="aim-chart">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-              <CartesianGrid stroke="#e4e6e9" vertical={false} />
+              <CartesianGrid stroke={palette.grid} vertical={false} />
               <XAxis
                 dataKey="minute"
                 type="number"
                 domain={[0, DAY_MINUTES]}
                 ticks={DAY_TICKS}
                 tickFormatter={formatMinuteTick}
-                tick={{ fontSize: 11 }}
+                tick={{ fontSize: 11, fill: palette.axis }} stroke={palette.grid} tickLine={false}
               />
-              <YAxis tick={{ fontSize: 11 }} width={48} />
+              <YAxis tick={{ fontSize: 11, fill: palette.axis }} stroke={palette.grid} tickLine={false} width={48} />
               <Area
                 type="monotone"
                 dataKey="power_kw"
-                stroke="#123e6b"
-                fill="#dfe6ee"
+                stroke={palette.line}
+                fill={palette.areaTop}
                 strokeWidth={1.5}
                 isAnimationActive={false}
                 name="Active power"

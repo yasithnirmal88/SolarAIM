@@ -5,8 +5,8 @@ interface IconProps {
 export function SolarLogo({ size = 28 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <circle cx="16" cy="16" r="6.5" fill="#3b82f6" />
-      <g fill="none" stroke="#7db2ff" strokeLinecap="round" strokeWidth="2">
+      <circle cx="16" cy="16" r="6.5" fill="#2bb5bf" />
+      <g fill="none" stroke="#7fd3d9" strokeLinecap="round" strokeWidth="2">
         <path d="M16 3.5v3.2M16 25.3V28.5M3.5 16h3.2M25.3 16h3.2" />
         <path d="M7.2 7.2l2.2 2.2M22.6 22.6l2.2 2.2M24.8 7.2l-2.2 2.2M9.4 22.6l-2.2 2.2" />
       </g>

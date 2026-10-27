@@ -19,27 +19,27 @@ import {
   type MantineColorsTuple,
 } from '@mantine/core'
 
-/** Ten shades around the accent #2F5D8A (index 6), used as Mantine's primary colour. */
-const steel: MantineColorsTuple = [
-  '#eef3f8',
-  '#dbe5ef',
-  '#b6cadf',
-  '#8eadcc',
-  '#6a92b9',
-  '#4f7aa5',
-  '#2f5d8a',
-  '#274e75',
-  '#1f3f5f',
-  '#17304a',
+/** Ten shades around the deep solar teal #0E7C86 (index 6), the brand accent and Mantine primary colour. */
+const solar: MantineColorsTuple = [
+  '#e7f4f5',
+  '#c9e7ea',
+  '#9fd4d9',
+  '#6fbec5',
+  '#43a7b0',
+  '#22929c',
+  '#0e7c86',
+  '#0a5f67',
+  '#084b52',
+  '#06383d',
 ]
 
 const sans = '"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif'
 const mono = '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace'
 
 export const theme = createTheme({
-  primaryColor: 'steel',
+  primaryColor: 'solar',
   primaryShade: 6,
-  colors: { steel },
+  colors: { solar },
   fontFamily: sans,
   fontFamilyMonospace: mono,
   fontSizes: { xs: '11px', sm: '12px', md: '13px', lg: '14px', xl: '16px' },
@@ -54,15 +54,15 @@ export const theme = createTheme({
       h4: { fontSize: '13px', lineHeight: '18px' },
     },
   },
-  radius: { xs: '1px', sm: '2px', md: '3px', lg: '4px', xl: '4px' },
-  defaultRadius: 'sm',
+  radius: { xs: '2px', sm: '4px', md: '6px', lg: '6px', xl: '8px' },
+  defaultRadius: 'md',
   spacing: { xs: '4px', sm: '8px', md: '12px', lg: '16px', xl: '24px' },
   shadows: {
-    xs: 'none',
-    sm: 'none',
-    md: '0 2px 8px rgba(0, 0, 0, 0.16)',
-    lg: '0 2px 8px rgba(0, 0, 0, 0.16)',
-    xl: '0 2px 8px rgba(0, 0, 0, 0.16)',
+    xs: '0 1px 2px rgba(16, 24, 40, 0.06)',
+    sm: '0 1px 2px rgba(16, 24, 40, 0.06)',
+    md: '0 8px 24px rgba(16, 24, 40, 0.14), 0 2px 4px rgba(16, 24, 40, 0.06)',
+    lg: '0 8px 24px rgba(16, 24, 40, 0.14), 0 2px 4px rgba(16, 24, 40, 0.06)',
+    xl: '0 8px 24px rgba(16, 24, 40, 0.14), 0 2px 4px rgba(16, 24, 40, 0.06)',
   },
   cursorType: 'pointer',
   components: {
@@ -76,9 +76,9 @@ export const theme = createTheme({
     Switch: Switch.extend({ defaultProps: { size: 'xs', radius: 'xs' } }),
     Button: Button.extend({ defaultProps: { size: 'xs' } }),
     ActionIcon: ActionIcon.extend({ defaultProps: { size: 'sm', variant: 'subtle', color: 'gray' } }),
-    SegmentedControl: SegmentedControl.extend({ defaultProps: { size: 'xs', radius: 'xs' } }),
+    SegmentedControl: SegmentedControl.extend({ defaultProps: { size: 'xs', radius: 'sm' } }),
     Progress: Progress.extend({ defaultProps: { size: 'sm', radius: 'xs', color: 'gray' } }),
-    Tooltip: Tooltip.extend({ defaultProps: { radius: 'xs', color: 'dark' } }),
+    Tooltip: Tooltip.extend({ defaultProps: { radius: 'sm', color: 'dark' } }),
     Drawer: Drawer.extend({ defaultProps: { position: 'right', size: 400, radius: 0, shadow: 'md' } }),
     Badge: Badge.extend({ defaultProps: { radius: 'xs', variant: 'outline', color: 'gray' } }),
     Table: Table.extend({

@@ -1,4 +1,5 @@
 import { Group, Table, Text } from '@mantine/core'
+import { useChartPalette } from '../../app/chartPalette.ts'
 import { type ReactElement } from 'react'
 import {
   CartesianGrid,
@@ -36,10 +37,11 @@ interface DotProps {
   payload?: ChartPoint
 }
 
-const currentStroke = '#1c7ed6'
-const irradianceStroke = '#f08c00'
 
 export function StringChart({ readings, environment, evaluations, timeZone }: StringChartProps) {
+  const palette = useChartPalette()
+  const currentStroke = palette.line
+  const irradianceStroke = palette.secondary
   const points = buildChartPoints(readings, environment, evaluations)
   const baseline = baselineFrom(evaluations)
   const latest = points[points.length - 1]
@@ -76,7 +78,7 @@ export function StringChart({ readings, environment, evaluations, timeZone }: St
         <div style={{ width: '100%', height: 320 }}>
           <ResponsiveContainer width="100%" height={320} initialDimension={{ width: 640, height: 320 }}>
             <ComposedChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid stroke="#e9ecef" />
+              <CartesianGrid stroke={palette.grid} />
               <XAxis
                 dataKey="time"
                 tickFormatter={(value: string) => shortTime(value, timeZone)}

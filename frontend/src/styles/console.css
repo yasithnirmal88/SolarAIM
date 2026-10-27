@@ -1,19 +1,30 @@
 /* Grey HMI tokens (ISA-101 style): neutrals everywhere, colour only for abnormal states. */
 :root {
-  --aim-bg: #e4e6e9;
+  --aim-bg: #f3f5f8;
   --aim-surface: #ffffff;
-  --aim-surface-2: #f4f5f7;
-  --aim-header: #262b31;
-  --aim-header-ink: #e8eaed;
-  --aim-border: #c6cbd1;
-  --aim-border-subtle: #dde0e4;
-  --aim-ink: #1b1f24;
-  --aim-ink-2: #4a525c;
-  --aim-ink-3: #6e7681;
-  --aim-live: #123e6b;
-  --aim-accent: #2f5d8a;
-  --aim-accent-bg: #e3eaf2;
-  --aim-hover: #f1f3f5;
+  --aim-surface-2: #f8f9fb;
+  --aim-header: #0f1b2d;
+  --aim-header-ink: #e6ebf2;
+  --aim-header-hover: rgba(255, 255, 255, 0.07);
+  --aim-border: #dde2e9;
+  --aim-border-subtle: #eceff3;
+  --aim-border-strong: #c9d0da;
+  --aim-ink: #172033;
+  --aim-ink-2: #4b5567;
+  --aim-ink-3: #6b7587;
+  --aim-live: #0f1b2d;
+  --aim-accent: #0e7c86;
+  --aim-accent-hover: #0a5f67;
+  --aim-accent-bright: #2bb5bf;
+  --aim-accent-bg: #e7f4f5;
+  --aim-accent-ink: #ffffff;
+  --aim-hover: #f2f5f8;
+  --aim-radius: 6px;
+  --aim-radius-sm: 4px;
+  --aim-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --aim-shadow-hover: 0 1px 3px rgba(16, 24, 40, 0.1);
+  --aim-focus: 0 0 0 2px var(--aim-surface), 0 0 0 4px rgba(14, 124, 134, 0.55);
+  --aim-ease: 140ms cubic-bezier(0.2, 0, 0, 1);
   --aim-p1: #d92d20;
   --aim-p2: #f59e0b;
   --aim-p3: #2e90fa;
@@ -26,7 +37,7 @@
   --aim-dev-ok: #c3c9d0;
   --aim-dev-nobase: #e9ebee;
   --aim-error: #b0101b;
-  --aim-overlay-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+  --aim-overlay-shadow: 0 8px 24px rgba(16, 24, 40, 0.14), 0 2px 4px rgba(16, 24, 40, 0.06);
   --aim-font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --aim-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --aim-pad: 12px;
@@ -35,6 +46,7 @@
   --mantine-color-dimmed: var(--aim-ink-3);
   --mantine-color-error: var(--aim-error);
   --mantine-color-anchor: var(--aim-accent);
+  --mantine-color-default-border: var(--aim-border-strong);
   color: var(--aim-ink);
   font-family: var(--aim-font);
   font-size: 13px;
@@ -127,13 +139,13 @@ a {
 
 .aim-nav-link:hover {
   color: #fff;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--aim-header-hover);
 }
 
 .aim-nav-link.is-active {
   color: #fff;
   font-weight: 600;
-  border-bottom-color: #fff;
+  border-bottom-color: var(--aim-accent-bright);
 }
 
 .aim-nav-link svg,
@@ -150,7 +162,7 @@ a {
 .aim-brand:focus-visible,
 .aim-popover a:focus-visible,
 .aim-popover button:focus-visible {
-  outline: 2px solid #8eadcc;
+  outline: 2px solid var(--aim-accent-bright);
   outline-offset: -2px;
 }
 
@@ -196,7 +208,7 @@ a {
 .aim-icon-btn:hover,
 .aim-lang:hover,
 .aim-user:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--aim-header-hover);
 }
 
 .aim-user-name {
@@ -213,16 +225,27 @@ a {
   z-index: 50;
   min-width: 200px;
   padding: 4px 0;
+  margin-top: 4px;
   border: 1px solid var(--aim-border);
-  border-radius: 2px;
+  border-radius: var(--aim-radius);
   background: var(--aim-surface);
   color: var(--aim-ink);
   box-shadow: var(--aim-overlay-shadow);
+  overflow: hidden;
 }
 
 .aim-nav-menu .aim-popover {
   left: 0;
   right: auto;
+}
+
+.aim-nav-link,
+.aim-icon-btn,
+.aim-lang,
+.aim-user,
+.aim-popover a,
+.aim-popover button {
+  transition: background-color var(--aim-ease), color var(--aim-ease), border-color var(--aim-ease);
 }
 
 .aim-popover a,
@@ -269,8 +292,8 @@ a {
   margin: 0 12px 6px;
   height: 26px;
   padding: 0 8px;
-  border: 1px solid var(--aim-border);
-  border-radius: 2px;
+  border: 1px solid var(--aim-border-strong);
+  border-radius: var(--aim-radius-sm);
   font: inherit;
   box-sizing: border-box;
 }
@@ -286,7 +309,7 @@ a {
   height: 28px;
   padding: 0 12px;
   border-bottom: 1px solid var(--aim-border);
-  background: var(--aim-surface-2);
+  background: var(--aim-surface);
   font-size: 12px;
   color: var(--aim-ink-2);
   white-space: nowrap;
@@ -363,8 +386,9 @@ h1.aim-page-title {
 .aim-panel {
   background: var(--aim-surface);
   border: 1px solid var(--aim-border);
-  border-radius: 0;
-  box-shadow: none;
+  border-radius: var(--aim-radius);
+  box-shadow: var(--aim-shadow);
+  transition: box-shadow var(--aim-ease), border-color var(--aim-ease);
   padding: 8px 12px 12px;
   min-width: 0;
 }
@@ -443,8 +467,9 @@ h1.aim-page-title {
 /* segmented tabs */
 .aim-tabs {
   display: inline-flex;
-  border: 1px solid var(--aim-border);
-  border-radius: 2px;
+  overflow: hidden;
+  border: 1px solid var(--aim-border-strong);
+  border-radius: var(--aim-radius-sm);
   background: var(--aim-surface);
 }
 
@@ -459,6 +484,12 @@ h1.aim-page-title {
   font: inherit;
   font-size: 12px;
   cursor: pointer;
+  transition: background-color var(--aim-ease), color var(--aim-ease);
+}
+
+.aim-tab:hover {
+  background: var(--aim-hover);
+  color: var(--aim-ink);
 }
 
 .aim-tab:last-child {
@@ -466,9 +497,8 @@ h1.aim-page-title {
 }
 
 .aim-tab.is-active {
-  background: var(--aim-accent-bg);
-  color: var(--aim-ink);
-  box-shadow: inset 0 0 0 1px var(--aim-accent);
+  background: var(--aim-accent);
+  color: var(--aim-accent-ink);
   font-weight: 500;
 }
 
@@ -507,8 +537,11 @@ h1.aim-page-title {
 .aim-kpis {
   display: grid;
   grid-template-columns: 1fr 1.1fr 1.35fr 1fr 1fr 0.75fr 0.95fr 1.75fr;
+  overflow: hidden;
   background: var(--aim-surface);
   border: 1px solid var(--aim-border);
+  border-radius: var(--aim-radius);
+  box-shadow: var(--aim-shadow);
 }
 
 .aim-kpi {
@@ -527,8 +560,17 @@ h1.aim-page-title {
   border-left: 0;
 }
 
+a.aim-kpi {
+  transition: background-color var(--aim-ease);
+}
+
 a.aim-kpi:hover {
   background: var(--aim-hover);
+}
+
+a.aim-kpi:focus-visible {
+  outline: 2px solid var(--aim-accent);
+  outline-offset: -2px;
 }
 
 .aim-kpi-label {
@@ -649,12 +691,13 @@ a.aim-kpi:hover {
   height: 24px;
   padding: 0 8px;
   border: 1px solid transparent;
-  border-radius: 2px;
+  border-radius: var(--aim-radius-sm);
   background: transparent;
   color: var(--aim-ink);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
+  transition: background-color var(--aim-ease), border-color var(--aim-ease);
 }
 
 .aim-marker-count:hover {
@@ -678,9 +721,9 @@ a.aim-kpi:hover {
 }
 
 .mantine-Table-th {
-  height: 28px;
+  height: 30px;
   padding: 0 8px !important;
-  color: var(--aim-ink-2);
+  color: var(--aim-ink-3);
   font-size: 12px;
   font-weight: 500 !important;
   white-space: nowrap;
@@ -698,6 +741,10 @@ a.aim-kpi:hover {
 
 .mantine-Table-tr {
   --table-highlight-on-hover-color: var(--aim-hover);
+}
+
+.mantine-Table-tr > td {
+  transition: background-color var(--aim-ease);
 }
 
 .aim-table-wrap {
@@ -797,7 +844,25 @@ a.aim-id:hover {
 }
 
 .mantine-Input-input {
-  border-color: var(--aim-border);
+  border-color: var(--aim-border-strong);
+  transition: border-color var(--aim-ease), box-shadow var(--aim-ease);
+}
+
+.mantine-Input-input:focus,
+.mantine-Input-input:focus-within {
+  border-color: var(--aim-accent);
+  box-shadow: 0 0 0 3px rgba(14, 124, 134, 0.16);
+}
+
+.mantine-Button-root {
+  transition: background-color var(--aim-ease), border-color var(--aim-ease), color var(--aim-ease);
+}
+
+.mantine-Button-root:focus-visible,
+.mantine-ActionIcon-root:focus-visible,
+.mantine-Checkbox-input:focus-visible {
+  outline: 2px solid var(--aim-accent);
+  outline-offset: 2px;
 }
 
 .mantine-Button-root {
@@ -806,14 +871,15 @@ a.aim-id:hover {
 
 .mantine-Notification-root {
   border: 1px solid var(--aim-border);
-  border-radius: 2px;
+  border-radius: var(--aim-radius);
+  box-shadow: var(--aim-overlay-shadow);
 }
 
 .mantine-Drawer-header {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 12px;
   border-bottom: 1px solid var(--aim-border);
-  background: var(--aim-surface-2);
+  background: var(--aim-surface);
 }
 
 .mantine-Drawer-title {
@@ -920,7 +986,7 @@ a.aim-id:hover {
   position: relative;
   display: block;
   height: 18px;
-  border-radius: 1px;
+  border-radius: 2px;
   box-sizing: border-box;
   text-decoration: none;
   cursor: pointer;
@@ -951,8 +1017,17 @@ a.aim-id:hover {
   opacity: 0.28;
 }
 
+.aim-cell {
+  transition: opacity var(--aim-ease), transform var(--aim-ease);
+}
+
+.aim-cell:hover {
+  transform: scale(1.12);
+  z-index: 1;
+}
+
 .aim-cell.is-selected {
-  outline: 2px solid var(--aim-ink);
+  outline: 2px solid var(--aim-accent);
   outline-offset: 1px;
 }
 
@@ -1049,8 +1124,10 @@ a.aim-id:hover {
 .aim-ratio-bar {
   position: relative;
   display: inline-block;
+  overflow: visible;
   width: 50px;
-  height: 10px;
+  height: 8px;
+  border-radius: 2px;
   vertical-align: middle;
   background: var(--aim-surface-2);
   border: 1px solid var(--aim-border-subtle);
@@ -1086,8 +1163,11 @@ a.aim-id:hover {
   display: flex;
   flex-direction: column;
   padding: 4px 0;
+  overflow: hidden;
   background: var(--aim-surface);
   border: 1px solid var(--aim-border);
+  border-radius: var(--aim-radius);
+  box-shadow: var(--aim-shadow);
 }
 
 .aim-subnav a {
@@ -1098,6 +1178,10 @@ a.aim-id:hover {
   color: var(--aim-ink);
   font-size: 13px;
   text-decoration: none;
+}
+
+.aim-subnav a {
+  transition: background-color var(--aim-ease);
 }
 
 .aim-subnav a:hover {
@@ -1122,10 +1206,11 @@ a.aim-id:hover {
 .aim-login-card {
   width: min(360px, 100%);
   padding: 16px 16px 12px;
+  overflow: hidden;
   border: 1px solid var(--aim-border);
-  border-radius: 0;
+  border-radius: var(--aim-radius);
   background: var(--aim-surface);
-  box-shadow: none;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 4px 12px rgba(16, 24, 40, 0.05);
   box-sizing: border-box;
 }
 
@@ -1217,5 +1302,16 @@ a.aim-id:hover {
   }
   .aim-kpis .aim-kpi:nth-child(n + 3) {
     border-top: 1px solid var(--aim-border-subtle);
+  }
+}
+
+/* Quick state transitions; none at all when the operator asks for reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+    animation-iteration-count: 1 !important;
   }
 }
