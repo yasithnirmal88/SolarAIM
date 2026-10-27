@@ -8,7 +8,7 @@ The process serves a versioned JSON API under `/api/v1`. Interactive documents a
 | `http://127.0.0.1:8000/redoc` | ReDoc |
 | `http://127.0.0.1:8000/openapi.json` | The live OpenAPI document |
 
-The committed copy of that document is [`docs/openapi.json`](openapi.json), written from `app.openapi()` on 2026-10-27 with `APP_ENV=development`. It has 43 paths. The `info` block is the FastAPI default (`title` `FastAPI`, `version` `0.1.0`). Tags match the route modules: auth, assets, readings, cycles, baselines, alerts, maintenance, configuration, operations, users, and health.
+The committed copy of that document is [`docs/openapi.json`](openapi.json), written from `app.openapi()` on 2026-10-27 with `APP_ENV=development`. It has 44 paths. The `info` block is the FastAPI default (`title` `FastAPI`, `version` `0.1.0`). Tags match the route modules: auth, assets, readings, cycles, baselines, alerts, maintenance, configuration, operations, users, and health.
 
 Start the server from `backend/` with `uv run uvicorn app.main:app --reload`. The default listen address is `http://127.0.0.1:8000`.
 
