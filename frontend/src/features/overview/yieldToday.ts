@@ -1,3 +1,5 @@
+import { ApiError } from '../../api/client.ts'
+import { apiErrorMessage } from '../../lib/apiError.ts'
 import { formatClockInTimeZone, isSamePlantLocalDay, localHourInZone } from '../../lib/time.ts'
 
 export interface PlantYieldReading {
@@ -96,4 +98,20 @@ export function powerTrendPoints(
     label: formatClockInTimeZone(point.instant, timeZone),
     power_kw: point.power,
   }))
+}
+
+/** The route is absent (framework 404, not a domain "plant does not exist"). */
+export function isMissingRoute(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404 && error.message === 'Not Found'
+}
+
+export const PLANT_READINGS_ROUTE_MISSING =
+  'Yield history is not served by this API. Restart the backend from the current code (it needs GET /api/v1/plants/{plant_id}/plant-readings).'
+
+/** Message for the yield and energy charts when plant-readings fails. */
+export function plantHistoryErrorMessage(error: unknown, fallback: string): string {
+  if (isMissingRoute(error)) {
+    return PLANT_READINGS_ROUTE_MISSING
+  }
+  return apiErrorMessage(error, fallback)
 }

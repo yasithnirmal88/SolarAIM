@@ -40,7 +40,7 @@ import {
   type PlantDetail,
   type PlantReading,
 } from './queries.ts'
-import { hasYieldChartData, hourlyYieldBars, powerTrendPoints } from './yieldToday.ts'
+import { hasYieldChartData, hourlyYieldBars, plantHistoryErrorMessage, powerTrendPoints } from './yieldToday.ts'
 
 function cycleColor(status: string): string {
   if (status === 'succeeded') {
@@ -232,7 +232,11 @@ export function OverviewPage() {
         </section>
       </div>
       <div className="aim-split">
-        <EnergyTrendChart points={powerPoints} pending={plantReadingsToday.isPending && plantId !== null} />
+        <EnergyTrendChart
+          points={powerPoints}
+          pending={plantReadingsToday.isPending && plantId !== null}
+          error={plantReadingsToday.error}
+        />
         <section className="aim-card" aria-label="Alert timeline">
           <h2 className="aim-card-title">Alerts</h2>
           <p className="aim-card-note">Last 24 hours</p>
@@ -627,7 +631,7 @@ function YieldTodayChart({
         <span className="aim-chart-swatch" style={{ background: yieldBarFill }} />
         Yield
       </p>
-      {error != null ? <Text c="red">{apiErrorMessage(error, 'Could not load yield history')}</Text> : null}
+      {error != null ? <Text c="red">{plantHistoryErrorMessage(error, 'Could not load yield history')}</Text> : null}
       {pending ? <Text>Loading yield history</Text> : null}
       {!pending && error == null ? (
         hasYieldChartData(bars) ? (
@@ -652,9 +656,11 @@ function YieldTodayChart({
 function EnergyTrendChart({
   points,
   pending,
+  error,
 }: {
   readonly points: ReturnType<typeof powerTrendPoints>
   readonly pending: boolean
+  readonly error: unknown
 }) {
   return (
     <section className="aim-card" aria-label="Energy trend">
@@ -663,8 +669,9 @@ function EnergyTrendChart({
         <span className="aim-chart-swatch" style={{ background: '#1f9d55' }} />
         Active power (kW)
       </p>
-      {pending ? <Text>Loading yield history</Text> : null}
-      {!pending && points.length > 0 ? (
+      {error != null ? <Text c="red">{plantHistoryErrorMessage(error, 'Could not load power history')}</Text> : null}
+      {pending ? <Text>Loading power history</Text> : null}
+      {!pending && error == null && points.length > 0 ? (
         <div className="aim-chart">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
@@ -684,7 +691,7 @@ function EnergyTrendChart({
           </ResponsiveContainer>
         </div>
       ) : null}
-      {!pending && points.length === 0 ? <Text>No power readings for this day</Text> : null}
+      {!pending && error == null && points.length === 0 ? <Text>No power readings for this day</Text> : null}
     </section>
   )
 }

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { apiPath, getJson } from '../../api/json.ts'
 import type { components } from '../../api/schema.d.ts'
-import { LIVE_REFETCH_INTERVAL_MS } from '../../lib/liveQuery.ts'
+import { LIVE_REFETCH_INTERVAL_MS, isClientError, live, liveWindowRefetchInterval } from '../../lib/liveQuery.ts'
 import {
   DAY_MS,
   HOUR_MS,
@@ -27,7 +27,6 @@ export type SourceHealth = components['schemas']['SourceHealthResponse']
 export type RunCycleResponse = components['schemas']['RunCycleResponse']
 export type RebuildBaselinesResponse = components['schemas']['RebuildBaselinesResponse']
 
-const live = { refetchInterval: LIVE_REFETCH_INTERVAL_MS } as const
 
 export function plantQueryPrefix(plantId: string): readonly [string, string] {
   return ['plants', plantId]
@@ -60,7 +59,7 @@ export function usePlantReadingsToday(plantId: string | null, timeZone: string) 
   return useQuery({
     queryKey: ['plants', plantId, 'plant-readings', 'day', anchorIso, timeZone],
     enabled: plantId !== null && readingSettled && timeZone.length > 0,
-    refetchInterval: liveWindow ? LIVE_REFETCH_INTERVAL_MS : false,
+    refetchInterval: liveWindowRefetchInterval(liveWindow),
     queryFn: () => {
       const now = new Date()
       const dayAnchor = plantReadingsDayAnchor(now, anchorIso)
@@ -81,7 +80,7 @@ export function useRecentEnvironment(plantId: string | null) {
   return useQuery({
     queryKey: ['plants', plantId, 'environment', 'recent', anchorIso],
     enabled: plantId !== null && readingSettled,
-    refetchInterval: liveWindow ? LIVE_REFETCH_INTERVAL_MS : false,
+    refetchInterval: liveWindowRefetchInterval(liveWindow),
     queryFn: () => {
       const range = lastHourRange(new Date(), anchor)
       return getJson<EnvironmentPage>(
@@ -108,6 +107,9 @@ export function useAlertTimeline(plantId: string | null) {
     queryKey: ['plants', plantId, 'alerts', { limit: 200, anchor: anchorIso }],
     enabled: plantId !== null && readingSettled,
     refetchInterval: (query) => {
+      if (isClientError(query.state.error)) {
+        return false
+      }
       const now = new Date()
       const plantAnchor = parseInstant(anchorIso)
       if (plantAnchor !== null) {

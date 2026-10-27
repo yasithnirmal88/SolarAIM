@@ -7,7 +7,7 @@ import { setupServer } from 'msw/node'
 import { type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { clearSession, setSession } from '../../api/session.ts'
+import { clearSession, getAccessToken, setSession } from '../../api/session.ts'
 import { PlantProvider } from '../../app/PlantProvider.tsx'
 import { PlantSelector } from '../../app/PlantSelector.tsx'
 import { clearStoredPlantId } from '../../app/plantStorage.ts'
@@ -16,6 +16,7 @@ import ingestion from './fixtures/ingestion.json' with { type: 'json' }
 import overview from './fixtures/overview.json' with { type: 'json' }
 import { IngestionPage } from './IngestionPage.tsx'
 import { OverviewPage } from './OverviewPage.tsx'
+import { PLANT_READINGS_ROUTE_MISSING } from './yieldToday.ts'
 
 configure({ asyncUtilTimeout: 5_000 })
 
@@ -68,6 +69,10 @@ const server = setupServer(
 )
 
 function renderPage(ui: ReactNode) {
+  if (getAccessToken() === null) {
+    // PlantProvider asks for plants only with a session.
+    setSession('token', '2099-01-01T00:00:00Z')
+  }
   const client = new QueryClient({
     defaultOptions: {
       queries: { retry: false, refetchOnWindowFocus: false },
@@ -145,6 +150,25 @@ describe('overview and ingestion', () => {
       expect(from).toMatch(/2026-10-22T00:00:00/)
       expect(to).toMatch(/2026-10-23T00:00:00/)
     })
+  })
+
+  it('explains a missing plant-readings route instead of printing Not Found', async () => {
+    // Regression: an API started before plant-readings existed answered the framework 404
+    // and the Yield today card showed the bare text "Not Found".
+    server.use(
+      http.get(`${origin}/api/v1/plants/:plantId/plant-readings`, () =>
+        HttpResponse.json({ error: { code: 'not_found', message: 'Not Found' } }, { status: 404 }),
+      ),
+    )
+
+    renderPage(<OverviewPage />)
+
+    const yieldCard = await screen.findByRole('region', { name: 'Yield today' })
+    await waitFor(() => {
+      expect(yieldCard).toHaveTextContent(PLANT_READINGS_ROUTE_MISSING)
+    })
+    expect(yieldCard).not.toHaveTextContent(/^Not Found$/)
+    expect(screen.getByRole('region', { name: 'Energy trend' })).toHaveTextContent(PLANT_READINGS_ROUTE_MISSING)
   })
 
   it('keeps an irradiance point and a confirmed alert from a reading weeks ago', async () => {
