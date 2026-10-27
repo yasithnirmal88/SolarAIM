@@ -1,10 +1,10 @@
 export const DEFAULT_LOW_CURRENT_RATIO = 0.6
 export const DEFAULT_HIGH_CURRENT_RATIO = 1.4
 
-export const UNMONITORED_COLOUR = '#ced4da'
-export const NO_BASELINE_COLOUR = '#d0ebff'
-export const NORMAL_COLOUR = '#69db7c'
-export const HIGH_COLOUR = '#f59f00'
+export const UNMONITORED_COLOUR = '#d5d8de'
+export const NO_BASELINE_COLOUR = '#c5ced6'
+export const NORMAL_COLOUR = '#b7e4c7'
+export const HIGH_COLOUR = '#f0a3a3'
 
 const TEXT_COLOUR = '#1a1b1e'
 
@@ -91,7 +91,7 @@ export function heatmapStyle(
     const paint = lowPaint(deviationRatio, lowRatio)
     return {
       tone: 'low',
-      label: 'Low current',
+      label: 'Low',
       background: paint.background,
       color: paint.color,
       showBadges: true,
@@ -100,7 +100,7 @@ export function heatmapStyle(
   if (deviationRatio > highRatio) {
     return {
       tone: 'high',
-      label: 'High current',
+      label: 'High',
       background: HIGH_COLOUR,
       color: TEXT_COLOUR,
       showBadges: true,
@@ -108,7 +108,7 @@ export function heatmapStyle(
   }
   return {
     tone: 'normal',
-    label: 'Within range',
+    label: 'In range',
     background: NORMAL_COLOUR,
     color: TEXT_COLOUR,
     showBadges: true,
@@ -186,7 +186,7 @@ function lowPaint(ratio: number, lowRatio: number): { background: string; color:
   const depth = Math.min(1, Math.max(0, (lowRatio - ratio) / span))
   const lightness = Math.round(78 - depth * 38)
   return {
-    background: `hsl(0 74% ${lightness}%)`,
+    background: `hsl(36 92% ${lightness}%)`,
     color: lightness < 55 ? '#ffffff' : TEXT_COLOUR,
   }
 }

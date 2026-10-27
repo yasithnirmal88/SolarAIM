@@ -1,4 +1,4 @@
-import { isSamePlantLocalDay, localHourInZone } from '../../lib/time.ts'
+import { formatClockInTimeZone, isSamePlantLocalDay, localHourInZone } from '../../lib/time.ts'
 
 export interface PlantYieldReading {
   readonly observed_at: string
@@ -68,4 +68,32 @@ export function hourlyYieldBars(
 
 export function hasYieldChartData(bars: readonly HourlyYieldBar[]): boolean {
   return bars.some((bar) => bar.yield_kwh > 0)
+}
+
+export interface PowerTrendPoint {
+  readonly label: string
+  readonly power_kw: number
+}
+
+export function powerTrendPoints(
+  items: readonly { observed_at: string; active_power_kw: number | null }[],
+  dayAnchor: Date,
+  timeZone: string,
+): PowerTrendPoint[] {
+  const points: { instant: Date; power: number }[] = []
+  for (const item of items) {
+    if (item.active_power_kw === null) {
+      continue
+    }
+    const instant = new Date(item.observed_at)
+    if (Number.isNaN(instant.getTime()) || !isSamePlantLocalDay(instant, dayAnchor, timeZone)) {
+      continue
+    }
+    points.push({ instant, power: item.active_power_kw })
+  }
+  points.sort((left, right) => left.instant.getTime() - right.instant.getTime())
+  return points.map((point) => ({
+    label: formatClockInTimeZone(point.instant, timeZone),
+    power_kw: point.power,
+  }))
 }

@@ -35,8 +35,8 @@ export function ChangePasswordPage() {
   }
 
   return (
-    <Stack gap="md" maw={420}>
-      <Title order={1}>Change password</Title>
+    <Stack className="aim-card" gap="md" maw={420}>
+      <Title className="aim-page-title" order={1}>Change password</Title>
       <Text>
         This account has a temporary password. Choose a new one before using SolarAIM. A wrong
         current password does not sign you out.

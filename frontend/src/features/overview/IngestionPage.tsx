@@ -100,10 +100,10 @@ export function IngestionPage() {
   }
 
   return (
-    <Stack gap="lg">
-      <Title order={1}>Ingestion health</Title>
+    <Stack className="aim-page-stack" gap="lg">
+      <Title className="aim-page-title" order={1}>Ingestion health</Title>
       <PlantStatus />
-      <section aria-label="Source health">
+      <section className="aim-card" aria-label="Source health">
         <Title order={2}>Source health</Title>
         {sourceHealth.error != null ? (
           <Text c="red">{apiErrorMessage(sourceHealth.error, 'Could not load source health')}</Text>
@@ -121,7 +121,7 @@ export function IngestionPage() {
           <Text>Loading source health</Text>
         ) : null}
       </section>
-      <section aria-label="Recent cycles">
+      <section className="aim-card" aria-label="Recent cycles">
         <Title order={2}>Recent cycles</Title>
         {cycles.error != null ? (
           <Text c="red">{apiErrorMessage(cycles.error, 'Could not load cycles')}</Text>
@@ -137,7 +137,7 @@ export function IngestionPage() {
         ) : null}
       </section>
       {canRun ? (
-        <section aria-label="Operations">
+        <section className="aim-card" aria-label="Operations">
           <Title order={2}>Operations</Title>
           <form aria-label="Run cycle" onSubmit={handleRun}>
             <Stack gap="sm" maw={420}>
@@ -235,7 +235,7 @@ function CycleTable({
 
 function RunReport({ result, timeZone }: { readonly result: RunCycleResponse; readonly timeZone: string }) {
   return (
-    <section aria-label="Last run" aria-live="polite">
+    <section className="aim-card" aria-label="Last run" aria-live="polite">
       <Title order={3}>Last run</Title>
       <Text>Status: {result.status}</Text>
       <Text>Received: {result.readings_received}</Text>
@@ -259,7 +259,7 @@ function RunReport({ result, timeZone }: { readonly result: RunCycleResponse; re
 
 function RebuildReport({ result }: { readonly result: RebuildBaselinesResponse }) {
   return (
-    <section aria-label="Rebuild result">
+    <section className="aim-card" aria-label="Rebuild result">
       <Title order={3}>Rebuild result</Title>
       {result.reports.length === 0 ? (
         <Text>No baseline reports</Text>

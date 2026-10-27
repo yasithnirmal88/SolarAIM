@@ -69,7 +69,8 @@ export function InstallButton() {
 
   return (
     <Button
-      variant="light"
+      className="aim-install"
+      variant="white"
       onClick={() => {
         const pending = promptEvent
         clearPrompt()

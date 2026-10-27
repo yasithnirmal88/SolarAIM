@@ -83,8 +83,8 @@ export function StringDetailPage() {
       : tasksQuery.data.filter((task) => task.asset_id === id)
 
   return (
-    <Stack gap="lg">
-      <Title order={1}>{stringQuery.data?.name ?? 'String'}</Title>
+    <Stack className="aim-page-stack" gap="lg">
+      <Title className="aim-page-title" order={1}>{stringQuery.data?.name ?? 'String'}</Title>
       <PlantStatus />
       {id === null ? <Text>Missing string</Text> : null}
       {stringQuery.error != null ? (
@@ -116,7 +116,7 @@ export function StringDetailPage() {
           )}
         </Stack>
       ) : null}
-      <section aria-label="History">
+      <section className="aim-card" aria-label="History">
         <Title order={2}>Current and expected</Title>
         <SegmentedControl
           aria-label="Chart range"
@@ -146,7 +146,7 @@ export function StringDetailPage() {
           />
         ) : null}
       </section>
-      <section aria-label="Open alerts">
+      <section className="aim-card" aria-label="Open alerts">
         <Title order={2}>Open alerts</Title>
         {alertsQuery.error != null ? (
           <Text c="red">{apiErrorMessage(alertsQuery.error, 'Could not load alerts')}</Text>
@@ -156,7 +156,7 @@ export function StringDetailPage() {
           <AlertTable alerts={stringAlerts} timeZone={timeZone} />
         ) : null}
       </section>
-      <section aria-label="Maintenance">
+      <section className="aim-card" aria-label="Maintenance">
         <Title order={2}>Maintenance</Title>
         {tasksQuery.error != null ? (
           <Text c="red">{apiErrorMessage(tasksQuery.error, 'Could not load maintenance')}</Text>

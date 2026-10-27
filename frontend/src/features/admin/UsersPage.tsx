@@ -105,13 +105,13 @@ export function UsersPage() {
   const rows = users.data ?? []
 
   return (
-    <Stack gap="lg">
-      <Title order={1}>Users</Title>
+    <Stack className="aim-page-stack" gap="lg">
+      <Title className="aim-page-title" order={1}>Users</Title>
       <Text>
         Each account has one role. A role change applies the next time that person signs in. A
         token already issued keeps its previous role until it expires.
       </Text>
-      <form aria-label="Create user" onSubmit={handleCreate}>
+      <form className="aim-card" aria-label="Create user" onSubmit={handleCreate}>
         <Stack gap="sm" maw={480}>
           <Title order={2}>Create user</Title>
           <TextInput
@@ -162,7 +162,7 @@ export function UsersPage() {
           </OfflineWrite>
         </Stack>
       </form>
-      <section aria-label="Accounts">
+      <section className="aim-card" aria-label="Accounts">
         {users.error != null ? (
           <Text c="red">{apiErrorMessage(users.error, 'Could not load users')}</Text>
         ) : null}

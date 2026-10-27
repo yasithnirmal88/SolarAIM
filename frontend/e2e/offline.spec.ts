@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs'
 
 import { expect, test, type APIRequestContext, type APIResponse, type Page } from '@playwright/test'
+import { openAccount, openSystem } from './consoleNav.ts'
 
 const API_ORIGIN = apiOrigin()
 const evidenceDir = '../docs/evidence/phase-11'
@@ -68,11 +69,13 @@ test('a warm session opens offline with cached pages and no writes', async ({ pa
   await createTask.click({ force: true })
   await page.screenshot({ path: `${evidenceDir}/offline-maintenance.png`, fullPage: true })
 
+  await openSystem(page)
   await page.getByRole('link', { name: 'Settings' }).click()
   const save = page.getByRole('button', { name: 'Save' }).first()
   await expect(save).toBeDisabled()
   await expect(save.locator('xpath=..')).toHaveAttribute('title', 'Unavailable while offline')
 
+  await openSystem(page)
   await page.getByRole('link', { name: 'Ingestion' }).click()
   await expect(page.getByRole('button', { name: 'Run cycle' })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Rebuild baselines' })).toBeDisabled()
@@ -93,6 +96,7 @@ test('logout drops cached data and offline shows the login page', async ({ page,
   await warmSession(page, request)
   await expect.poll(() => indexedDbKeys(page).then(queryKeys)).not.toEqual([])
 
+  await openAccount(page)
   await page.getByRole('button', { name: 'Log out' }).click()
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
   await expect.poll(async () => {

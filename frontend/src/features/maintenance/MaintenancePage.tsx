@@ -55,8 +55,8 @@ export function MaintenancePage() {
   const canManage = useCan('manage_maintenance')
 
   return (
-    <Stack gap="lg">
-      <Title order={1}>Maintenance</Title>
+    <Stack className="aim-page-stack" gap="lg">
+      <Title className="aim-page-title" order={1}>Maintenance</Title>
       <PlantStatus />
       <NativeSelect
         label="Status"
@@ -69,7 +69,7 @@ export function MaintenancePage() {
           }
         }}
       />
-      <section aria-label="Maintenance tasks">
+      <section className="aim-card" aria-label="Maintenance tasks">
         {tasks.error != null ? (
           <Text c="red">{apiErrorMessage(tasks.error, 'Could not load maintenance')}</Text>
         ) : null}
@@ -262,7 +262,7 @@ function CreateTaskForm({
   const missingAsset = !fromAlert && assetId.trim() === ''
 
   return (
-    <section aria-label="Create maintenance task">
+    <section className="aim-card" aria-label="Create maintenance task">
       <Title order={2}>{fromAlert ? 'Create from alert' : 'Create from asset'}</Title>
       {fromAlert ? (
         <Text mb="sm">

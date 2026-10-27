@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hourlyYieldBars, hasYieldChartData } from './yieldToday.ts'
+import { hourlyYieldBars, hasYieldChartData, powerTrendPoints } from './yieldToday.ts'
 
 const TZ = 'Asia/Colombo'
 
@@ -26,5 +26,21 @@ describe('hourlyYieldBars', () => {
     const bars = hourlyYieldBars([], new Date('2026-10-22T12:05:00.000Z'), TZ)
     expect(bars).toHaveLength(24)
     expect(hasYieldChartData(bars)).toBe(false)
+  })
+
+  it('plots active power for the same local day', () => {
+    const points = powerTrendPoints(
+      [
+        { observed_at: '2026-10-21T12:00:00.000Z', active_power_kw: 9 },
+        { observed_at: '2026-10-22T02:30:00.000Z', active_power_kw: 8 },
+        { observed_at: '2026-10-22T03:30:00.000Z', active_power_kw: null },
+        { observed_at: '2026-10-22T12:05:00.000Z', active_power_kw: 12.5 },
+      ],
+      new Date('2026-10-22T12:05:00.000Z'),
+      TZ,
+    )
+    expect(points.map((point) => point.power_kw)).toEqual([8, 12.5])
+    expect(points[0]?.label).toBe('08:00')
+    expect(points[1]?.label).toBe('17:35')
   })
 })

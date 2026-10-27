@@ -1,4 +1,4 @@
-import { Anchor, Badge, Button, Group, NativeSelect, Stack, Table, Text, Title } from '@mantine/core'
+import { Anchor, Badge, Group, NativeSelect, Stack, Table, Text, Title } from '@mantine/core'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
@@ -55,8 +55,8 @@ export function AlertsPage() {
   const codes = useStringCodes(stringIds)
 
   return (
-    <Stack gap="lg">
-      <Title order={1}>Alerts</Title>
+    <Stack className="aim-page-stack" gap="lg">
+      <Title className="aim-page-title" order={1}>Alerts</Title>
       <PlantStatus />
       {counted.data ? (
         <Group aria-label="Severity counts" gap="xs">
@@ -116,7 +116,7 @@ export function AlertsPage() {
       {alerts.data === undefined ? (
         alerts.isPending && plantId !== null ? <Text>Loading alerts</Text> : null
       ) : (
-        <section aria-label="Alert list">
+        <section className="aim-card" aria-label="Alert list">
           {alerts.data.total > alerts.data.items.length ? (
             <Text mb="sm">The alert list is truncated.</Text>
           ) : null}
@@ -125,6 +125,19 @@ export function AlertsPage() {
       )}
     </Stack>
   )
+}
+
+function dotColor(color: string): string {
+  if (color === 'red') {
+    return 'var(--aim-severity-high)'
+  }
+  if (color === 'orange') {
+    return 'var(--aim-severity-medium)'
+  }
+  if (color === 'yellow') {
+    return 'var(--aim-severity-low)'
+  }
+  return 'var(--aim-severity-info)'
 }
 
 function SeverityCount({
@@ -143,17 +156,17 @@ function SeverityCount({
   readonly onSelect: (value: AlertSeverityFilter) => void
 }) {
   return (
-    <Button
+    <button
       type="button"
-      size="compact-sm"
-      color={color}
-      variant={selected ? 'filled' : 'outline'}
+      className={selected ? `aim-sev-count is-selected aim-sev-${value}` : `aim-sev-count aim-sev-${value}`}
+      aria-pressed={selected}
       onClick={() => {
         onSelect(value)
       }}
     >
+      <span className="aim-dot" style={{ background: dotColor(color) }} />
       {label}: {count}
-    </Button>
+    </button>
   )
 }
 

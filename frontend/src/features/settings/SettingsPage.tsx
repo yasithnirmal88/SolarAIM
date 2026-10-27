@@ -29,8 +29,8 @@ export function SettingsPage() {
   const categories = useConfigurationCategories()
 
   return (
-    <Stack gap="lg">
-      <Title order={1}>Settings</Title>
+    <Stack className="aim-page-stack" gap="lg">
+      <Title className="aim-page-title" order={1}>Settings</Title>
       {categories.map(({ category, query }) =>
         query === undefined ? null : (
           <CategorySection key={category} category={category} query={query} editable={editable} />
@@ -50,7 +50,7 @@ function CategorySection({
   readonly editable: boolean
 }) {
   return (
-    <section aria-label={categoryTitle(category)}>
+    <section className="aim-card" aria-label={categoryTitle(category)}>
       <Title order={2}>{categoryTitle(category)}</Title>
       {query.error != null ? (
         <Text c="red">{apiErrorMessage(query.error, `Could not load ${category} settings`)}</Text>

@@ -31,8 +31,8 @@ export function FlagsPage() {
   const codes = useStringCodes(stringIds)
 
   return (
-    <Stack gap="lg">
-      <Title order={1}>Flags</Title>
+    <Stack className="aim-page-stack" gap="lg">
+      <Title className="aim-page-title" order={1}>Flags</Title>
       <PlantStatus />
       <Text>{FLAG_EXPLANATION}</Text>
       {flags.error != null ? (
@@ -41,7 +41,7 @@ export function FlagsPage() {
       {flags.data === undefined ? (
         flags.isPending && plantId !== null ? <Text>Loading flags</Text> : null
       ) : (
-        <section aria-label="Flag list">
+        <section className="aim-card" aria-label="Flag list">
           {flags.data.total > flags.data.items.length ? (
             <Text mb="sm">The flag list is truncated.</Text>
           ) : null}

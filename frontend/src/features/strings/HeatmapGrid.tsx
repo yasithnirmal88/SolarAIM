@@ -1,4 +1,4 @@
-import { Anchor, Badge, Group, Stack, Text, Title, Tooltip } from '@mantine/core'
+import { Anchor, Badge, Group, Stack, Text, Tooltip } from '@mantine/core'
 import { Link } from 'react-router'
 import { formatInTimeZone } from '../../lib/time.ts'
 import {
@@ -28,55 +28,34 @@ interface HeatmapGridProps {
   readonly lowRatio: number
   readonly highRatio: number
   readonly timeZone?: string
+  readonly inspectedId?: string | null
   readonly onInspect?: (string: HeatmapStringModel) => void
 }
 
 const legendItems = [
   { label: 'Not monitored', colour: UNMONITORED_COLOUR },
   { label: 'No baseline', colour: NO_BASELINE_COLOUR },
-  { label: 'Within range', colour: NORMAL_COLOUR },
-  {
-    label: 'Low (deepens as the ratio falls)',
-    colour: 'linear-gradient(90deg, hsl(0 74% 78%), hsl(0 74% 40%))',
-  },
+  { label: 'In range', colour: NORMAL_COLOUR },
+  { label: 'Low', colour: 'hsl(36 92% 68%)', title: 'Colour deepens as the ratio falls' },
   { label: 'High', colour: HIGH_COLOUR },
 ] as const
 
 export function HeatmapLegend() {
   return (
-    <Group aria-label="Heatmap legend" gap="xs" wrap="wrap">
+    <div className="aim-chip-row" aria-label="Heatmap legend">
       {legendItems.map((item) => (
-        <Group
+        <span
           key={item.label}
-          gap={6}
-          wrap="nowrap"
-          px="sm"
-          py={4}
-          style={{ background: '#fff', border: '1px solid #e9ecef', borderRadius: 999 }}
+          className="aim-chip"
+          title={'title' in item ? item.title : undefined}
+          style={{ background: item.colour }}
         >
-          <span
-            aria-hidden
-            style={{
-              width: 10,
-              height: 10,
-              borderRadius: 999,
-              background: item.colour,
-              display: 'inline-block',
-              flex: '0 0 auto',
-            }}
-          />
-          <Text size="sm">{item.label}</Text>
-        </Group>
+          {item.label}
+        </span>
       ))}
-    </Group>
+    </div>
   )
 }
-
-const gridStyle = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fill, minmax(9rem, 1fr))',
-  gap: '0.5rem',
-} as const
 
 export function HeatmapGrid({
   groups,
@@ -85,22 +64,23 @@ export function HeatmapGrid({
   lowRatio,
   highRatio,
   timeZone = 'UTC',
+  inspectedId = null,
   onInspect,
 }: HeatmapGridProps) {
   return (
-    <Stack gap="lg">
+    <div className="aim-inverter-board">
       {groups.map((group) => (
         <section key={group.id} aria-label={`${group.name} ${group.code}`}>
-          <Title order={2}>{group.name}</Title>
-          <Text size="sm">{group.code}</Text>
+          <h2 className="aim-card-title">{group.code}</h2>
+          {group.name !== group.code ? <p className="aim-card-note">{group.name}</p> : null}
           {group.strings.length === 0 ? (
             <Text>No strings</Text>
           ) : (
             <>
-              <Text size="sm" mb="sm">
+              <Text size="sm" c="dimmed" mb="sm">
                 {formatTally(heatmapTally(group.strings, lowRatio, highRatio))}
               </Text>
-              <div style={gridStyle}>
+              <div className="aim-string-grid">
                 {group.strings.map((string) => (
                   <StringCell
                     key={string.id}
@@ -110,6 +90,7 @@ export function HeatmapGrid({
                     lowRatio={lowRatio}
                     highRatio={highRatio}
                     timeZone={timeZone}
+                    selected={inspectedId === string.id}
                     onInspect={onInspect}
                   />
                 ))}
@@ -118,7 +99,7 @@ export function HeatmapGrid({
           )}
         </section>
       ))}
-    </Stack>
+    </div>
   )
 }
 
@@ -129,6 +110,7 @@ function StringCell({
   lowRatio,
   highRatio,
   timeZone,
+  selected,
   onInspect,
 }: {
   readonly string: HeatmapStringModel
@@ -137,6 +119,7 @@ function StringCell({
   readonly lowRatio: number
   readonly highRatio: number
   readonly timeZone: string
+  readonly selected: boolean
   readonly onInspect?: (string: HeatmapStringModel) => void
 }) {
   const style = heatmapStyle(string.monitored, string.deviationRatio, lowRatio, highRatio)
@@ -159,27 +142,18 @@ function StringCell({
       data-colour={style.background}
       onMouseEnter={() => onInspect?.(string)}
       onFocus={() => onInspect?.(string)}
+      className={selected ? 'aim-string-cell is-selected' : 'aim-string-cell'}
       style={{
         background: style.background,
         color: style.color,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'flex-start',
-        gap: 4,
-        minHeight: '5.5rem',
-        padding: '0.5rem',
-        borderRadius: 8,
-        textDecoration: 'none',
-        border: style.tone === 'no-baseline' ? '1px dashed #4dabf7' : '1px solid transparent',
+        border: style.tone === 'no-baseline' ? '1px dashed #64748b' : '1px solid transparent',
       }}
     >
-      <Text fw={600} size="sm" c="inherit">
-        {string.code}
-      </Text>
+      <span className="aim-string-code">{string.code}</span>
       {lines.map((line) => (
-        <Text key={line} size="xs" c="inherit">
+        <span key={line} className="aim-string-meta">
           {line}
-        </Text>
+        </span>
       ))}
       {style.showBadges ? (
         <Group gap={4}>
@@ -216,7 +190,7 @@ function StringCell({
 
 function cellLines(string: HeatmapStringModel, tone: HeatmapTone, label: string): string[] {
   if (tone === 'unmonitored' || tone === 'no-baseline' || string.deviationRatio === null) {
-    return [label]
+    return ['N/A', label]
   }
   const lines: string[] = []
   if (string.currentA != null) {

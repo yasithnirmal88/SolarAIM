@@ -1,7 +1,8 @@
-import { Button, Center, Paper, PasswordInput, Stack, TextInput, Title } from '@mantine/core'
+import { Button, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router'
+import { SolarLogo } from '../../app/icons.tsx'
 import { ApiError, api } from '../../api/client.ts'
 import { getAccessToken, setSession } from '../../api/session.ts'
 import type { components } from '../../api/schema.d.ts'
@@ -40,11 +41,20 @@ export function LoginPage() {
   }
 
   return (
-    <Center h="100vh">
-      <Paper withBorder p="xl" w={360}>
+    <div className="aim-login">
+      <div className="aim-login-card">
         <form onSubmit={(event) => void handleSubmit(event)}>
           <Stack gap="md">
-            <Title order={1}>Sign in</Title>
+            <div className="aim-login-brand">
+              <SolarLogo size={32} />
+              SolarAIM
+            </div>
+            <div>
+              <Title order={1}>Sign in</Title>
+              <Text c="dimmed" size="sm">
+                Plant monitoring console
+              </Text>
+            </div>
             <TextInput
               label="Username"
               name="username"
@@ -70,7 +80,7 @@ export function LoginPage() {
             </Button>
           </Stack>
         </form>
-      </Paper>
-    </Center>
+      </div>
+    </div>
   )
 }

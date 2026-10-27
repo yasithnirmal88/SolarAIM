@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { openAccount, openSystem } from './consoleNav.ts'
 
 const API_ORIGIN = apiOrigin()
 const evidenceDir = '../docs/evidence/phase-10'
@@ -21,16 +22,21 @@ test('a viewer sees no action buttons', async ({ page, request }) => {
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
   await page.screenshot({ path: `${evidenceDir}/viewer-overview.png`, fullPage: true })
 
+  await openSystem(page)
   await expect(page.getByRole('link', { name: 'Users' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Asset mappings' })).toHaveCount(0)
+  await openAccount(page)
   await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible()
+  await page.keyboard.press('Escape')
 
+  await openSystem(page)
   await page.getByRole('link', { name: 'Settings' }).click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Send test notification' })).toHaveCount(0)
   await page.screenshot({ path: `${evidenceDir}/viewer-settings.png`, fullPage: true })
 
+  await openSystem(page)
   await page.getByRole('link', { name: 'Ingestion' }).click()
   await expect(page.getByRole('heading', { name: 'Ingestion health' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Run cycle' })).toHaveCount(0)
@@ -69,11 +75,14 @@ test('an operator can open maintenance and cannot open user administration', asy
   await changePassword(page, password, `${password}n`)
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
   await page.screenshot({ path: `${evidenceDir}/operator-overview.png`, fullPage: true })
+  await openSystem(page)
   await expect(page.getByRole('link', { name: 'Users' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Asset mappings' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
 
   await page.getByRole('link', { name: 'Maintenance' }).click()
   await expect(page.getByRole('button', { name: 'Create task' })).toBeVisible()
+  await openSystem(page)
   await page.getByRole('link', { name: 'Settings' }).click()
   await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0)
 })
@@ -85,6 +94,7 @@ test('an administrator sees the users screen', async ({ page }) => {
   await signIn(page, 'master', masterPassword())
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
   await page.screenshot({ path: `${evidenceDir}/administrator-overview.png`, fullPage: true })
+  await openSystem(page)
   await page.getByRole('link', { name: 'Users' }).click()
   await expect(page.getByRole('heading', { name: 'Users' })).toBeVisible()
   await expect(page.getByRole('cell', { name: 'master', exact: true })).toBeVisible()

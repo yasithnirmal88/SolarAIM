@@ -1,16 +1,19 @@
-import { Anchor, AppShell, Button, Group, Text, Title } from '@mantine/core'
-import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
+import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client.ts'
 import { clearSession } from '../api/session.ts'
 import { flushCacheQueue } from '../lib/queryPersistence.ts'
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage.tsx'
 import { hasPermission } from '../features/auth/permissions.ts'
 import { useCurrentUser } from '../features/auth/useCurrentUser.ts'
+import { ChevronIcon, GlobeIcon, HelpIcon, SearchIcon, SolarLogo, UserIcon } from './icons.tsx'
 import { InstallButton } from './InstallButton.tsx'
 import { OfflineBanner } from './OfflineBanner.tsx'
-import { isNavItemActive, navItems } from './navItems.ts'
+import { isNavItemActive, primaryNavItems, systemNavItems, type NavItem } from './navItems.ts'
 import { PlantSelector } from './PlantSelector.tsx'
+
+type MenuId = 'system' | 'account' | 'search' | 'language' | 'help'
 
 export function AppLayout() {
   const { pathname } = useLocation()
@@ -19,9 +22,54 @@ export function AppLayout() {
   const currentUser = useCurrentUser()
   const username = currentUser.data?.username
   const mustChangePassword = currentUser.data?.must_change_password === true
-  const visibleNav = navItems.filter(
-    (item) => item.permission === undefined || hasPermission(currentUser.data, item.permission),
-  )
+  const [menuState, setMenuState] = useState<{ menu: MenuId | null; path: string }>({
+    menu: null,
+    path: pathname,
+  })
+  const menu = menuState.path === pathname ? menuState.menu : null
+  function setMenu(next: MenuId | null) {
+    setMenuState({ menu: next, path: pathname })
+  }
+  function canSee(item: NavItem): boolean {
+    return item.permission === undefined || hasPermission(currentUser.data, item.permission)
+  }
+  const visiblePrimary = primaryNavItems.filter(canSee)
+  const visibleSystem = systemNavItems.filter(canSee)
+  const systemActive = visibleSystem.some((item) => isNavItemActive(pathname, item))
+
+  useEffect(() => {
+    if (menu === null) {
+      return
+    }
+    function closeMenu() {
+      setMenuState({ menu: null, path: pathname })
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        closeMenu()
+      }
+    }
+    function onPointer(event: MouseEvent) {
+      const target = event.target
+      if (!(target instanceof Element)) {
+        return
+      }
+      if (target.closest('.aim-menu') !== null) {
+        return
+      }
+      closeMenu()
+    }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('mousedown', onPointer)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('mousedown', onPointer)
+    }
+  }, [menu, pathname])
+
+  function toggle(next: MenuId) {
+    setMenu(menu === next ? null : next)
+  }
 
   async function handleLogout(): Promise<void> {
     try {
@@ -36,57 +84,158 @@ export function AppLayout() {
   }
 
   return (
-    <AppShell header={{ height: 64 }} padding="md">
-      <AppShell.Header style={{ background: '#0b0d10', borderBottom: 'none' }}>
-        <Group h="100%" px="md" justify="space-between" wrap="nowrap" gap="md">
-          <Group gap="lg" wrap="nowrap" style={{ minWidth: 0, overflowX: 'auto' }}>
-            <Title order={4} c="white" style={{ flex: '0 0 auto' }}>
-              SolarAIM
-            </Title>
-            {mustChangePassword ? null : (
-              <Group gap="md" wrap="nowrap">
-                {visibleNav.map((item) => {
-                  const active = isNavItemActive(pathname, item)
-                  return (
-                    <Anchor
-                      key={item.to}
-                      component={Link}
-                      to={item.to}
-                      underline="never"
-                      c={active ? 'white' : 'gray.5'}
-                      fw={active ? 700 : 500}
-                      size="sm"
-                      style={{
-                        flex: '0 0 auto',
-                        borderBottom: active ? '2px solid #4dabf7' : '2px solid transparent',
-                        paddingBottom: 2,
-                      }}
-                    >
-                      {item.label}
-                    </Anchor>
-                  )
-                })}
-              </Group>
-            )}
-          </Group>
-          <Group gap="sm" wrap="nowrap" style={{ flex: '0 0 auto' }}>
-            <PlantSelector />
-            <InstallButton />
-            {username ? (
-              <Text size="sm" c="white">
-                {username}
-              </Text>
+    <div className="aim-shell">
+      <header className="aim-header">
+        {mustChangePassword ? (
+          <span className="aim-brand">
+            <SolarLogo />
+            SolarAIM
+          </span>
+        ) : (
+          <Link to="/" className="aim-brand">
+            <SolarLogo />
+            SolarAIM
+          </Link>
+        )}
+        {mustChangePassword ? <span className="aim-nav" /> : (
+          <nav className="aim-nav" aria-label="Primary">
+            {visiblePrimary.map((item) => {
+              const active = isNavItemActive(pathname, item)
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className={active ? 'aim-nav-link is-active' : 'aim-nav-link'}
+                  aria-current={active ? 'page' : undefined}
+                >
+                  {item.label}
+                </Link>
+              )
+            })}
+            <div className="aim-menu aim-nav-menu">
+              <button
+                type="button"
+                className={systemActive ? 'aim-nav-link is-active' : 'aim-nav-link'}
+                aria-expanded={menu === 'system'}
+                aria-haspopup="true"
+                aria-current={systemActive ? 'page' : undefined}
+                onClick={() => {
+                  toggle('system')
+                }}
+              >
+                System
+                <ChevronIcon />
+              </button>
+              {menu === 'system' ? (
+                <div className="aim-popover">
+                  {visibleSystem.map((item) => {
+                    const active = isNavItemActive(pathname, item)
+                    return (
+                      <Link key={item.to} to={item.to} aria-current={active ? 'page' : undefined}>
+                        {item.label}
+                      </Link>
+                    )
+                  })}
+                </div>
+              ) : null}
+            </div>
+          </nav>
+        )}
+        <div className="aim-tools">
+          <PlantSelector />
+          <InstallButton />
+          <div className="aim-menu">
+            <button
+              type="button"
+              className="aim-icon-btn"
+              aria-label="Search"
+              aria-expanded={menu === 'search'}
+              title="Search is not available"
+              onClick={() => {
+                toggle('search')
+              }}
+            >
+              <SearchIcon />
+            </button>
+            {menu === 'search' ? (
+              <div className="aim-popover" role="dialog" aria-label="Search">
+                <p className="aim-popover-note">Search is not available.</p>
+                <input type="search" disabled placeholder="Search is not available" aria-label="Search terms" />
+              </div>
             ) : null}
-            <Button variant="subtle" c="white" onClick={() => void handleLogout()}>
-              Log out
-            </Button>
-          </Group>
-        </Group>
-      </AppShell.Header>
-      <AppShell.Main style={{ background: '#f4f6f8' }}>
+          </div>
+          <div className="aim-menu">
+            <button
+              type="button"
+              className="aim-lang"
+              aria-label="Language"
+              aria-expanded={menu === 'language'}
+              title="Language selection is not available"
+              onClick={() => {
+                toggle('language')
+              }}
+            >
+              <GlobeIcon />
+              English
+              <ChevronIcon />
+            </button>
+            {menu === 'language' ? (
+              <div className="aim-popover" role="dialog" aria-label="Language">
+                <p className="aim-popover-note">English is the only language.</p>
+              </div>
+            ) : null}
+          </div>
+          <div className="aim-menu">
+            <button
+              type="button"
+              className="aim-user"
+              aria-label={username ? `Account menu for ${username}` : 'Account menu'}
+              aria-expanded={menu === 'account'}
+              aria-haspopup="true"
+              onClick={() => {
+                toggle('account')
+              }}
+            >
+              <UserIcon />
+              {username ? <span className="aim-user-name">{username}</span> : <span>Account</span>}
+              <ChevronIcon />
+            </button>
+            {menu === 'account' ? (
+              <div className="aim-popover">
+                <button type="button" onClick={() => void handleLogout()}>
+                  Log out
+                </button>
+              </div>
+            ) : null}
+          </div>
+          <div className="aim-menu">
+            <button
+              type="button"
+              className="aim-icon-btn"
+              aria-label="Help"
+              aria-expanded={menu === 'help'}
+              onClick={() => {
+                toggle('help')
+              }}
+            >
+              <HelpIcon />
+            </button>
+            {menu === 'help' ? (
+              <div className="aim-popover" role="dialog" aria-label="Help">
+                <p>
+                  This console shows plant power, the string heatmap, alerts, flags, and maintenance
+                  for the selected plant. System opens settings, ingestion, and the administration
+                  pages your role can use.
+                </p>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </header>
+      <main className="aim-main">
         <OfflineBanner />
         {mustChangePassword ? <ChangePasswordPage /> : <Outlet />}
-      </AppShell.Main>
-    </AppShell>
+      </main>
+    </div>
   )
 }

@@ -57,8 +57,8 @@ export function AssetMappingsPage() {
   const canRun = useCan('run_operations')
 
   return (
-    <Stack gap="lg">
-      <Title order={1}>Asset mappings</Title>
+    <Stack className="aim-page-stack" gap="lg">
+      <Title className="aim-page-title" order={1}>Asset mappings</Title>
       {mappings.error != null ? (
         <Text c="red">{apiErrorMessage(mappings.error, 'Could not load asset mappings')}</Text>
       ) : null}
@@ -66,11 +66,11 @@ export function AssetMappingsPage() {
         mappings.isPending ? <Text>Loading asset mappings</Text> : null
       ) : (
         <>
-          <section aria-label="Confirmed mappings">
+          <section className="aim-card" aria-label="Confirmed mappings">
             <Title order={2}>Confirmed</Title>
             <ConfirmedTable rows={mappings.data.confirmed} />
           </section>
-          <section aria-label="Proposed mappings">
+          <section className="aim-card" aria-label="Proposed mappings">
             <Title order={2}>Proposed</Title>
             <ProposedTable rows={mappings.data.proposed} canConfirm={canRun} />
           </section>

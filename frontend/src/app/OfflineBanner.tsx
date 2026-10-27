@@ -18,7 +18,7 @@ export function OfflineBanner() {
     return null
   }
   return (
-    <Alert color="orange" role="status" mb="md">
+    <Alert className="aim-offline" color="orange" role="status" mb="md">
       {offlineBannerText(lastFetchAt, plant?.timezone ?? 'UTC')}
     </Alert>
   )

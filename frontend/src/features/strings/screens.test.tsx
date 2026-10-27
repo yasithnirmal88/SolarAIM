@@ -51,7 +51,7 @@ function renderChart(ui: ReactNode) {
 }
 
 function lightness(colour: string | null): number {
-  const match = /^hsl\(0 74% (\d+)%\)$/.exec(colour ?? '')
+  const match = /^hsl\(36 92% (\d+)%\)$/.exec(colour ?? '')
   if (match?.[1] === undefined) {
     throw new Error(`expected a low red, got ${colour ?? 'nothing'}`)
   }
@@ -69,10 +69,10 @@ describe('heatmap and string chart', () => {
       highRatio: 1.4,
     })
 
-    const low = screen.getByRole('link', { name: 'PV-LOW, Low current' })
-    const deeper = screen.getByRole('link', { name: 'PV-DEEP, Low current' })
+    const low = screen.getByRole('link', { name: 'PV-LOW, Low' })
+    const deeper = screen.getByRole('link', { name: 'PV-DEEP, Low' })
     expect(low).toHaveAttribute('data-tone', 'low')
-    expect(low.getAttribute('data-colour')).toMatch(/^hsl\(0 74% \d+%\)$/)
+    expect(low.getAttribute('data-colour')).toMatch(/^hsl\(36 92% \d+%\)$/)
     expect(lightness(deeper.getAttribute('data-colour'))).toBeLessThan(lightness(low.getAttribute('data-colour')))
   })
 
@@ -83,7 +83,7 @@ describe('heatmap and string chart', () => {
       highRatio: 1.4,
     })
 
-    expect(screen.getByRole('link', { name: 'PV-MID, Within range' })).toHaveAttribute('data-tone', 'normal')
+    expect(screen.getByRole('link', { name: 'PV-MID, In range' })).toHaveAttribute('data-tone', 'normal')
   })
 
   it('colours the threshold edges and the high band', () => {
@@ -97,15 +97,15 @@ describe('heatmap and string chart', () => {
       highRatio: 1.4,
     })
 
-    expect(screen.getByRole('link', { name: 'PV-LOW-EDGE, Within range' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'PV-LOW-EDGE, In range' })).toHaveAttribute(
       'data-colour',
       NORMAL_COLOUR,
     )
-    expect(screen.getByRole('link', { name: 'PV-HIGH-EDGE, Within range' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'PV-HIGH-EDGE, In range' })).toHaveAttribute(
       'data-colour',
       NORMAL_COLOUR,
     )
-    const high = screen.getByRole('link', { name: 'PV-HIGH, High current' })
+    const high = screen.getByRole('link', { name: 'PV-HIGH, High' })
     expect(high).toHaveAttribute('data-tone', 'high')
     expect(high).toHaveAttribute('data-colour', HIGH_COLOUR)
   })
@@ -161,7 +161,7 @@ describe('heatmap and string chart', () => {
       ],
     })
 
-    const cell = screen.getByRole('link', { name: 'PV-BOTH, Within range' })
+    const cell = screen.getByRole('link', { name: 'PV-BOTH, In range' })
     expect(within(cell).getByText('Flag')).toBeInTheDocument()
     expect(within(cell).getByText('Alert')).toBeInTheDocument()
   })
@@ -192,9 +192,9 @@ describe('heatmap and string chart', () => {
     })
 
     expect(
-      within(screen.getByRole('link', { name: 'PV-RECOVERED, Within range' })).getByText('Alert Recovered'),
+      within(screen.getByRole('link', { name: 'PV-RECOVERED, In range' })).getByText('Alert Recovered'),
     ).toBeInTheDocument()
-    const resolved = screen.getByRole('link', { name: 'PV-RESOLVED, Within range' })
+    const resolved = screen.getByRole('link', { name: 'PV-RESOLVED, In range' })
     expect(within(resolved).getByText('Flag')).toBeInTheDocument()
     expect(within(resolved).queryByText(/Alert/)).not.toBeInTheDocument()
   })
@@ -251,7 +251,7 @@ describe('heatmap and string chart', () => {
       flags: [{ stringId: 's-amps', fingerprint: 'low_current' }],
     })
 
-    const cell = screen.getByRole('link', { name: 'PV-AMPS, Low current' })
+    const cell = screen.getByRole('link', { name: 'PV-AMPS, Low' })
     expect(cell).toHaveTextContent('4.2 A')
     expect(cell).toHaveTextContent('0.50')
     expect(screen.getByText('In range 0, high 0, low 1, no baseline 0, not monitored 0')).toBeInTheDocument()
@@ -275,7 +275,7 @@ describe('heatmap and string chart', () => {
       ],
     })
 
-    const cell = screen.getByRole('link', { name: 'PV-NOV, Within range' })
+    const cell = screen.getByRole('link', { name: 'PV-NOV, In range' })
     expect(cell).toHaveTextContent('3 A')
     expect(cell).toHaveTextContent('1.00')
   })
@@ -289,8 +289,8 @@ describe('heatmap and string chart', () => {
 
     expect(screen.getByText('Not monitored')).toBeInTheDocument()
     expect(screen.getByText('No baseline')).toBeInTheDocument()
-    expect(screen.getByText('Within range')).toBeInTheDocument()
-    expect(screen.getByText('Low (deepens as the ratio falls)')).toBeInTheDocument()
+    expect(screen.getByText('In range')).toBeInTheDocument()
+    expect(screen.getByText('Low')).toBeInTheDocument()
     expect(screen.getByText('High')).toBeInTheDocument()
   })
 

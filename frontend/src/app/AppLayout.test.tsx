@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearSession, setSession } from '../api/session.ts'
 import { signedInAccount } from '../features/auth/fixtures.ts'
@@ -6,17 +6,8 @@ import { clearStoredPlantId } from './plantStorage.ts'
 import { AppProviders } from './providers.tsx'
 import { AppRouter } from './router.tsx'
 
-const navLabels = [
-  'Overview',
-  'Heatmap',
-  'Flags',
-  'Alerts',
-  'Maintenance',
-  'Settings',
-  'Ingestion',
-  'Asset mappings',
-  'Users',
-] as const
+const primaryLabels = ['Overview', 'Heatmap', 'Alerts', 'Flags', 'Maintenance'] as const
+const systemLabels = ['Settings', 'Ingestion', 'Asset mappings', 'Users'] as const
 
 const currentUser = signedInAccount('Administrator', 'master')
 
@@ -70,11 +61,16 @@ describe('app shell', () => {
 
     renderApp()
 
-    for (const label of navLabels) {
+    for (const label of primaryLabels) {
       expect(await screen.findByRole('link', { name: label })).toBeInTheDocument()
     }
-    expect(await screen.findByRole('button', { name: 'Log out' })).toBeInTheDocument()
     expect(await screen.findByText('master')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^System$/ }))
+    for (const label of systemLabels) {
+      expect(screen.getByRole('link', { name: label })).toBeInTheDocument()
+    }
+    fireEvent.click(screen.getByRole('button', { name: /Account menu/ }))
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument()
   })
 
   it('sends a stored token from the login page to the overview', async () => {

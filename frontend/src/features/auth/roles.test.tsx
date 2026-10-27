@@ -1,7 +1,7 @@
 import { MantineProvider } from '@mantine/core'
 import { Notifications } from '@mantine/notifications'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { type ReactNode } from 'react'
@@ -172,7 +172,9 @@ describe('role visibility', () => {
     setSession('token', '2026-10-23T00:00:00Z')
     renderShell()
 
-    expect(await screen.findByRole('link', { name: 'Users' })).toBeInTheDocument()
+    expect(await screen.findByText('master')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^System$/ }))
+    expect(screen.getByRole('link', { name: 'Users' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Asset mappings' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument()
   })
@@ -182,7 +184,9 @@ describe('role visibility', () => {
     setSession('token', '2026-10-23T00:00:00Z')
     renderShell()
 
-    expect(await screen.findByRole('link', { name: 'Settings' })).toBeInTheDocument()
+    expect(await screen.findByText('master')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^System$/ }))
+    expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Asset mappings' })).not.toBeInTheDocument()
   })
@@ -192,7 +196,9 @@ describe('role visibility', () => {
     setSession('token', '2026-10-23T00:00:00Z')
     renderShell()
 
-    expect(await screen.findByRole('link', { name: 'Ingestion' })).toBeInTheDocument()
+    expect(await screen.findByText('master')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^System$/ }))
+    expect(screen.getByRole('link', { name: 'Ingestion' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Asset mappings' })).not.toBeInTheDocument()
   })
@@ -268,6 +274,7 @@ describe('role visibility', () => {
     expect(await screen.findByRole('heading', { name: 'Change password' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Overview' })).not.toBeInTheDocument()
     expect(screen.queryByText('password_change_required')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Account menu/ }))
     expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument()
   })
 })

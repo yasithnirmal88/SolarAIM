@@ -1,4 +1,4 @@
-import { Box, Group, Paper, Stack, Text, Title } from '@mantine/core'
+import { Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
 import { useSelectedPlant } from '../../app/selectedPlant.ts'
@@ -102,46 +102,36 @@ export function HeatmapPage() {
       : heatmapStyle(inspected.monitored, inspected.deviationRatio, thresholds.low, thresholds.high)
 
   return (
-    <Stack gap="lg">
-      <Box
-        px="lg"
-        py="md"
-        style={{
-          background: '#0b2148',
-          borderRadius: 12,
-          display: 'flex',
-          justifyContent: 'space-between',
-          gap: 16,
-          flexWrap: 'wrap',
-          alignItems: 'center',
-        }}
-      >
-        <Stack gap={4}>
-          <Text size="xs" c="blue.2" tt="uppercase">
-            Heatmap
-          </Text>
-          <Title order={1} c="white">
-            {plant?.name ?? 'Plant'}
-          </Title>
-        </Stack>
-        <Paper p="sm" radius="md" aria-label="Weather">
-          <Text size="sm" fw={700}>
-            {environment.data === undefined ? 'Loading weather' : skyLabel(irradiance)}
-          </Text>
-          <Text size="sm">
-            {latestPoint?.ambient_temp_c == null ? '—' : `${formatNumber(latestPoint.ambient_temp_c)} °C`}
-            {' · '}
-            {irradiance === null ? '—' : formatIrradiance(irradiance)}
-            {' · '}
-            wind {latestPoint?.wind_speed_ms == null ? '—' : `${formatNumber(latestPoint.wind_speed_ms)} m/s`}
-          </Text>
-        </Paper>
-      </Box>
+    <Stack className="aim-page-stack" gap="md">
+      <header className="aim-banner aim-bleed">
+        <div className="aim-banner-head">
+          <div>
+            <h1 className="aim-kicker">Heatmap</h1>
+            <p className="aim-banner-title">{plant?.name ?? 'Plant'}</p>
+          </div>
+          <div className="aim-weather" aria-label="Weather">
+            <p className="aim-weather-sky">
+              {environment.data === undefined ? 'Loading weather' : skyLabel(irradiance)}
+            </p>
+            <p className="aim-weather-wind-label">wind</p>
+            <p className="aim-weather-temp">
+              {latestPoint?.ambient_temp_c == null ? '—' : `${formatNumber(latestPoint.ambient_temp_c)} °C`}
+            </p>
+            <p className="aim-weather-wind-value">
+              {latestPoint?.wind_speed_ms == null ? '—' : formatNumber(latestPoint.wind_speed_ms)}
+            </p>
+            <p className="aim-weather-sun">{irradiance === null ? '—' : formatIrradiance(irradiance)}</p>
+            <p className="aim-weather-wind-unit">m/s</p>
+          </div>
+        </div>
+      </header>
       <PlantStatus />
-      <Text size="sm">
-        Low below {thresholds.low.toFixed(2)}, high above {thresholds.high.toFixed(2)}.
-      </Text>
-      <HeatmapLegend />
+      <div className="aim-legend-row">
+        <HeatmapLegend />
+        <p className="aim-threshold">
+          Low below {thresholds.low.toFixed(2)}, high above {thresholds.high.toFixed(2)}
+        </p>
+      </div>
       {thresholds.error != null ? (
         <Text c="red">
           {apiErrorMessage(thresholds.error, 'Could not load detection thresholds. Showing 0.60 and 1.40.')}
@@ -165,71 +155,82 @@ export function HeatmapPage() {
       {loading ? <Text>Loading heatmap</Text> : null}
       {!loading && invertersQuery.isSuccess && inverters.length === 0 ? <Text>No inverters</Text> : null}
       {gridReady ? (
-        <Group align="flex-start" wrap="wrap" gap="md">
-          <Box style={{ flex: '1 1 36rem', minWidth: 0 }}>
-            <Paper withBorder p="md" radius="md" bg="white">
-              <HeatmapGrid
-                groups={groups}
-                flags={(flags.data ?? []).map((flag) => ({
-                  stringId: flag.string_id,
-                  fingerprint: flag.fingerprint,
-                }))}
-                alerts={alerts.alerts.map((alert) => ({
-                  id: alert.id,
-                  stringId: alert.string_id,
-                  status: alert.status,
-                  severity: alert.severity,
-                  recoveredAt: alert.recovered_at,
-                }))}
-                lowRatio={thresholds.low}
-                highRatio={thresholds.high}
-                timeZone={timeZone}
-                onInspect={setInspected}
-              />
-            </Paper>
-          </Box>
-          <Paper component="aside" aria-label="Latest reading" withBorder p="md" radius="md" bg="white" w={280}>
-            <Stack gap="xs">
-              <Title order={3}>Latest reading</Title>
-              {inspected === null || inspectedStyle === null ? (
-                <Text size="sm">Hover a string to read it here. Open the string for its chart.</Text>
-              ) : (
-                <>
-                  <ReadingLine label="Selected string" value={inspected.code} />
-                  <ReadingLine
-                    label="Current"
-                    value={inspected.currentA == null ? '—' : formatElectrical(inspected.currentA, 'A')}
-                  />
-                  <ReadingLine
-                    label="Expected current"
-                    value={inspected.expectedCurrentA == null ? '—' : formatElectrical(inspected.expectedCurrentA, 'A')}
-                  />
-                  <ReadingLine
-                    label="Voltage"
-                    value={inspected.voltageV == null ? '—' : formatElectrical(inspected.voltageV, 'V')}
-                  />
-                  <ReadingLine label="Irradiance" value={irradiance === null ? '—' : formatIrradiance(irradiance)} />
-                  <ReadingLine label="Outcome" value={inspectedStyle.label} />
-                </>
-              )}
-            </Stack>
-          </Paper>
-        </Group>
+        <div className="aim-heatmap-body">
+          <div className="aim-card">
+            <HeatmapGrid
+              groups={groups}
+              flags={(flags.data ?? []).map((flag) => ({
+                stringId: flag.string_id,
+                fingerprint: flag.fingerprint,
+              }))}
+              alerts={alerts.alerts.map((alert) => ({
+                id: alert.id,
+                stringId: alert.string_id,
+                status: alert.status,
+                severity: alert.severity,
+                recoveredAt: alert.recovered_at,
+              }))}
+              lowRatio={thresholds.low}
+              highRatio={thresholds.high}
+              timeZone={timeZone}
+              inspectedId={inspected?.id ?? null}
+              onInspect={setInspected}
+            />
+          </div>
+          <aside className="aim-card aim-reading" aria-label="Latest reading">
+            <h2 className="aim-card-title">Latest reading</h2>
+            {inspected === null || inspectedStyle === null ? (
+              <p className="aim-card-note">Hover a string to read it here. Open the string for its chart.</p>
+            ) : (
+              <>
+                <ReadingLine label="Selected string" value={inspected.code} />
+                <ReadingLine
+                  label="Current"
+                  value={inspected.currentA == null ? '—' : formatElectrical(inspected.currentA, 'A')}
+                />
+                <ReadingLine
+                  label="Expected current"
+                  value={inspected.expectedCurrentA == null ? '—' : formatElectrical(inspected.expectedCurrentA, 'A')}
+                />
+                <ReadingLine
+                  label="Voltage"
+                  value={inspected.voltageV == null ? '—' : formatElectrical(inspected.voltageV, 'V')}
+                />
+                <ReadingLine label="Irradiance" value={irradiance === null ? '—' : formatIrradiance(irradiance)} />
+                <ReadingLine label="Outcome" value={inspectedStyle.label} tone={inspectedStyle.tone} />
+              </>
+            )}
+          </aside>
+        </div>
       ) : null}
     </Stack>
   )
 }
 
-function ReadingLine({ label, value }: { readonly label: string; readonly value: string }) {
+function ReadingLine({
+  label,
+  value,
+  tone,
+}: {
+  readonly label: string
+  readonly value: string
+  readonly tone?: string
+}) {
+  const toneClass =
+    tone === 'low'
+      ? 'aim-outcome-low'
+      : tone === 'high'
+        ? 'aim-outcome-high'
+        : tone === 'normal'
+          ? 'aim-outcome-normal'
+          : tone === undefined
+            ? ''
+            : 'aim-outcome-muted'
   return (
-    <Group justify="space-between" wrap="nowrap" gap="sm">
-      <Text size="sm" c="dimmed">
-        {label}
-      </Text>
-      <Text size="sm" fw={600}>
-        {value}
-      </Text>
-    </Group>
+    <div className="aim-reading-line">
+      <span>{label}</span>
+      <strong className={toneClass}>{value}</strong>
+    </div>
   )
 }
 

@@ -51,8 +51,8 @@ export function AlertDetailPage() {
   }
 
   return (
-    <Stack gap="lg">
-      <Title order={1}>Alert</Title>
+    <Stack className="aim-page-stack" gap="lg">
+      <Title className="aim-page-title" order={1}>Alert</Title>
       <PlantStatus />
       {id === null ? <Text>Missing alert</Text> : null}
       {alertQuery.error != null ? (
@@ -86,12 +86,12 @@ export function AlertDetailPage() {
               <Text>Resolution note: {alert.resolution_note}</Text>
             ) : null}
           </Stack>
-          <section aria-label="Evaluation timeline">
+          <section className="aim-card" aria-label="Evaluation timeline">
             <Title order={2}>Evaluation timeline</Title>
             <Text>One abnormal cycle is a flag. The next consecutive cycle confirms the alert.</Text>
             <TimelineTable items={alert.timeline ?? []} timeZone={timeZone} />
           </section>
-          <section aria-label="Delivery status">
+          <section className="aim-card" aria-label="Delivery status">
             <Title order={2}>Delivery status</Title>
             {deliveries.error != null ? (
               <Text c="red">{apiErrorMessage(deliveries.error, 'Could not load deliveries')}</Text>
@@ -99,7 +99,7 @@ export function AlertDetailPage() {
             {deliveries.isPending ? <Text>Loading deliveries</Text> : null}
             {deliveries.data ? <DeliveryTable items={deliveries.data.items} /> : null}
           </section>
-          <section aria-label="Alert actions">
+          <section className="aim-card" aria-label="Alert actions">
             <Stack gap="sm">
               {canAcknowledge && alert.status === 'open' ? (
                 <OfflineWrite>
