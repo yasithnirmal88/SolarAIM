@@ -1,4 +1,4 @@
-import { Anchor, Badge, Stack, Table, Text, Title, Tooltip } from '@mantine/core'
+import { Anchor, Badge, Stack, Table, Text, Tooltip } from '@mantine/core'
 import { useMemo } from 'react'
 import { Link } from 'react-router'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
@@ -7,6 +7,7 @@ import { apiErrorMessage } from '../../lib/apiError.ts'
 import { formatInTimeZone } from '../../lib/time.ts'
 import { FLAG_BADGE_LABEL, FLAG_EXPLANATION } from '../strings/heatmap.ts'
 import { useFlagList, useStringCodes, type FlagItem } from './queries.ts'
+import { PageTitle } from '../../components/PageTitle.tsx'
 
 function formatCycleWindow(start: string | null, end: string | null, timeZone: string): string {
   const startText = start === null ? null : formatInTimeZone(start, timeZone)
@@ -32,7 +33,7 @@ export function FlagsPage() {
 
   return (
     <Stack className="aim-page-stack" gap="lg">
-      <Title className="aim-page-title" order={1}>Flags</Title>
+      <PageTitle>Flags</PageTitle>
       <PlantStatus />
       <Text>{FLAG_EXPLANATION}</Text>
       {flags.error != null ? (

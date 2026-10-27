@@ -1,4 +1,4 @@
-import { Alert } from '@mantine/core'
+import { MarkShape } from '../components/StatusMark.tsx'
 import { useSelectedPlant } from './selectedPlant.ts'
 import { useIsOffline, useLastFetchAt } from './connectivityState.tsx'
 import { formatClockInTimeZone } from '../lib/time.ts'
@@ -18,8 +18,9 @@ export function OfflineBanner() {
     return null
   }
   return (
-    <Alert className="aim-offline" color="orange" role="status" mb="md">
-      {offlineBannerText(lastFetchAt, plant?.timezone ?? 'UTC')}
-    </Alert>
+    <div className="aim-offline">
+      <MarkShape kind="diag" size={12} />
+      <span role="status">{offlineBannerText(lastFetchAt, plant?.timezone ?? 'UTC')}</span>
+    </div>
   )
 }

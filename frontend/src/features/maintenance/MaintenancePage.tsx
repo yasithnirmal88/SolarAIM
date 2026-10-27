@@ -16,6 +16,7 @@ import {
   type MaintenanceStatusFilter,
   type MaintenanceTask,
 } from './queries.ts'
+import { PageTitle } from '../../components/PageTitle.tsx'
 
 const statusOptions: readonly { value: MaintenanceStatusFilter; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -56,7 +57,7 @@ export function MaintenancePage() {
 
   return (
     <Stack className="aim-page-stack" gap="lg">
-      <Title className="aim-page-title" order={1}>Maintenance</Title>
+      <PageTitle>Maintenance</PageTitle>
       <PlantStatus />
       <NativeSelect
         label="Status"

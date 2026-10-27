@@ -17,6 +17,7 @@ import {
   type RebuildBaselinesResponse,
   type RunCycleResponse,
 } from './queries.ts'
+import { PageTitle } from '../../components/PageTitle.tsx'
 
 type RunCycleRequest = components['schemas']['RunCycleRequest']
 type RebuildBaselinesRequest = components['schemas']['RebuildBaselinesRequest']
@@ -101,7 +102,7 @@ export function IngestionPage() {
 
   return (
     <Stack className="aim-page-stack" gap="lg">
-      <Title className="aim-page-title" order={1}>Ingestion health</Title>
+      <PageTitle>Ingestion health</PageTitle>
       <PlantStatus />
       <section className="aim-card" aria-label="Source health">
         <Title order={2}>Source health</Title>

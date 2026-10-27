@@ -25,6 +25,7 @@ import {
   type StringItem,
 } from './queries.ts'
 import { StringChart } from './StringChart.tsx'
+import { PageTitle } from '../../components/PageTitle.tsx'
 
 function notifyFailure(error: unknown, fallback: string): void {
   showApiError(error, fallback)
@@ -84,7 +85,7 @@ export function StringDetailPage() {
 
   return (
     <Stack className="aim-page-stack" gap="lg">
-      <Title className="aim-page-title" order={1}>{stringQuery.data?.name ?? 'String'}</Title>
+      <PageTitle>{stringQuery.data?.name ?? 'String'}</PageTitle>
       <PlantStatus />
       {id === null ? <Text>Missing string</Text> : null}
       {stringQuery.error != null ? (

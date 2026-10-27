@@ -10,6 +10,7 @@ import {
   type AssetMappingProposal,
   type AssetMappingResponse,
 } from './queries.ts'
+import { PageTitle } from '../../components/PageTitle.tsx'
 
 function proposalKey(proposal: AssetMappingProposal): string {
   return `${proposal.asset_type}:${proposal.asset_id}:${proposal.source_key}:${proposal.source_asset_id}`
@@ -58,7 +59,7 @@ export function AssetMappingsPage() {
 
   return (
     <Stack className="aim-page-stack" gap="lg">
-      <Title className="aim-page-title" order={1}>Asset mappings</Title>
+      <PageTitle>Asset mappings</PageTitle>
       {mappings.error != null ? (
         <Text c="red">{apiErrorMessage(mappings.error, 'Could not load asset mappings')}</Text>
       ) : null}

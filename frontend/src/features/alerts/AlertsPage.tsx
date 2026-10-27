@@ -1,4 +1,4 @@
-import { Anchor, Badge, Group, NativeSelect, Stack, Table, Text, Title } from '@mantine/core'
+import { Anchor, Badge, Group, NativeSelect, Stack, Table, Text } from '@mantine/core'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
@@ -14,6 +14,7 @@ import {
   type AlertSeverityFilter,
   type AlertStatusFilter,
 } from './queries.ts'
+import { PageTitle } from '../../components/PageTitle.tsx'
 
 const statusOptions: readonly { value: AlertStatusFilter; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -56,7 +57,7 @@ export function AlertsPage() {
 
   return (
     <Stack className="aim-page-stack" gap="lg">
-      <Title className="aim-page-title" order={1}>Alerts</Title>
+      <PageTitle>Alerts</PageTitle>
       <PlantStatus />
       {counted.data ? (
         <Group aria-label="Severity counts" gap="xs">

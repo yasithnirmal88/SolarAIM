@@ -19,6 +19,7 @@ import { OfflineWrite } from '../../components/OfflineWrite.tsx'
 import { apiErrorMessage, showApiError } from '../../lib/apiError.ts'
 import { rolePermissions, type RoleName } from '../auth/matrix.ts'
 import { useCurrentUser } from '../auth/useCurrentUser.ts'
+import { PageTitle } from '../../components/PageTitle.tsx'
 
 type UserRow = components['schemas']['UserResponse']
 type UserCreateRequest = components['schemas']['UserCreateRequest']
@@ -111,7 +112,7 @@ export function UsersPage() {
 
   return (
     <Stack className="aim-page-stack" gap="lg">
-      <Title className="aim-page-title" order={1}>Users</Title>
+      <PageTitle>Users</PageTitle>
       <Text>
         Each account has one role. A role change applies the next time that person signs in. A
         token already issued keeps its previous role until it expires. {ownAccountHint}

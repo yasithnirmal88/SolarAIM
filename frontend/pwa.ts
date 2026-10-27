@@ -118,6 +118,8 @@ export const pwaOptions = {
     ],
   },
   workbox: {
+    // Plex is bundled as woff2; precache it so the console keeps its type offline.
+    globPatterns: ['**/*.{js,wasm,css,html,woff2}'],
     navigateFallbackDenylist: [/^\/api\/v1/],
     importScripts: ['sw-cache-control.js'],
     runtimeCaching: [

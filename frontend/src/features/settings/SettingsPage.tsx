@@ -15,6 +15,7 @@ import {
   type ConfigurationItem,
 } from './queries.ts'
 import { formatSettingValue, isJsonSetting, parseSettingValue } from './values.ts'
+import { PageTitle } from '../../components/PageTitle.tsx'
 
 type ConfigurationUpdate = components['schemas']['ConfigurationItem']
 type TestNotificationResponse = components['schemas']['TestNotificationResponse']
@@ -30,7 +31,7 @@ export function SettingsPage() {
 
   return (
     <Stack className="aim-page-stack" gap="lg">
-      <Title className="aim-page-title" order={1}>Settings</Title>
+      <PageTitle>Settings</PageTitle>
       {categories.map(({ category, query }) =>
         query === undefined ? null : (
           <CategorySection key={category} category={category} query={query} editable={editable} />

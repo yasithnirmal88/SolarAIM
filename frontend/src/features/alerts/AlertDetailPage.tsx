@@ -18,6 +18,7 @@ import {
   useStringCodes,
   type NotificationHistory,
 } from './queries.ts'
+import { PageTitle } from '../../components/PageTitle.tsx'
 
 type EvaluationItem = components['schemas']['EvaluationResponse']
 type DeliveryItem = NotificationHistory['items'][number]
@@ -53,7 +54,7 @@ export function AlertDetailPage() {
 
   return (
     <Stack className="aim-page-stack" gap="lg">
-      <Title className="aim-page-title" order={1}>Alert</Title>
+      <PageTitle>Alert</PageTitle>
       <PlantStatus />
       {id === null ? <Text>Missing alert</Text> : null}
       {alertQuery.error != null && alert === undefined ? (

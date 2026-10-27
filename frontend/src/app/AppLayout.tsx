@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { PageTitleSlotContext } from '../components/PageTitle.tsx'
+import { ContextStatus } from './ContextStatus.tsx'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client.ts'
@@ -22,6 +24,7 @@ export function AppLayout() {
   const currentUser = useCurrentUser()
   const username = currentUser.data?.username
   const mustChangePassword = currentUser.data?.must_change_password === true
+  const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null)
   const [menuState, setMenuState] = useState<{ menu: MenuId | null; path: string }>({
     menu: null,
     path: pathname,
@@ -176,7 +179,7 @@ export function AppLayout() {
               }}
             >
               <GlobeIcon />
-              English
+              <span className="aim-lang-label">English</span>
               <ChevronIcon />
             </button>
             {menu === 'language' ? (
@@ -232,10 +235,16 @@ export function AppLayout() {
           </div>
         </div>
       </header>
-      <main className="aim-main">
-        <OfflineBanner />
-        {mustChangePassword ? <ChangePasswordPage /> : <Outlet />}
-      </main>
+      <div className="aim-context">
+        <div className="aim-context-title" ref={setTitleSlot} />
+        {mustChangePassword ? null : <ContextStatus />}
+      </div>
+      <PageTitleSlotContext.Provider value={titleSlot}>
+        <main className="aim-main">
+          <OfflineBanner />
+          {mustChangePassword ? <ChangePasswordPage /> : <Outlet />}
+        </main>
+      </PageTitleSlotContext.Provider>
     </div>
   )
 }
