@@ -1,8 +1,7 @@
-import { Button, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core'
+import { Button, PasswordInput, Stack, TextInput } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router'
-import { SolarLogo } from '../../app/icons.tsx'
 import { ApiError, api } from '../../api/client.ts'
 import { getAccessToken, setSession } from '../../api/session.ts'
 import type { components } from '../../api/schema.d.ts'
@@ -44,17 +43,12 @@ export function LoginPage() {
     <div className="aim-login">
       <div className="aim-login-card">
         <form onSubmit={(event) => void handleSubmit(event)}>
-          <Stack gap="md">
-            <div className="aim-login-brand">
-              <SolarLogo size={32} />
-              SolarAIM
-            </div>
+          <Stack gap={10}>
             <div>
-              <Title order={1}>Sign in</Title>
-              <Text c="dimmed" size="sm">
-                Plant monitoring console
-              </Text>
+              <div className="aim-login-brand">SolarAIM</div>
+              <p className="aim-login-sub">Plant monitoring console</p>
             </div>
+            <h1>Sign in</h1>
             <TextInput
               label="Username"
               name="username"
@@ -75,11 +69,12 @@ export function LoginPage() {
                 setPassword(event.currentTarget.value)
               }}
             />
-            <Button type="submit" loading={submitting}>
+            <Button type="submit" loading={submitting} fullWidth>
               Sign in
             </Button>
           </Stack>
         </form>
+        <p className="aim-login-foot">SolarAIM console · version {String(import.meta.env.VITE_APP_VERSION ?? 'dev')}</p>
       </div>
     </div>
   )
