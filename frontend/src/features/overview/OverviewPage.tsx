@@ -465,7 +465,7 @@ function Kpi({
     <>
       <p className="aim-kpi-label">{label}</p>
       {value.startsWith('Loading') ? (
-        <p className="aim-kpi-value" role="status" aria-busy="true">
+        <p className="aim-kpi-value" aria-busy="true">
           <span className="aim-sr-only">{value}</span>
           <SkeletonBar width="70%" height={16} />
         </p>

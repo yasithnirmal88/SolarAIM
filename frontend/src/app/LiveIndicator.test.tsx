@@ -86,7 +86,7 @@ describe('LiveIndicator', () => {
       await client.invalidateQueries()
     })
     expect(await screen.findByText('Live · updated 2 s ago')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveAttribute('data-state', 'live')
+    expect(screen.getByLabelText(/^Data freshness/)).toHaveAttribute('data-state', 'live')
   })
 
   it('turns stale after twice the ingestion interval', async () => {
@@ -97,7 +97,7 @@ describe('LiveIndicator', () => {
       await Promise.resolve()
     })
     expect(screen.getByText('Stale · last data 20 min ago')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveAttribute('data-state', 'stale')
+    expect(screen.getByLabelText(/^Data freshness/)).toHaveAttribute('data-state', 'stale')
   })
 
   it('shows the offline state when the browser is offline', async () => {

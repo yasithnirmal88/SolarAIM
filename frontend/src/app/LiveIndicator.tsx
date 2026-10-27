@@ -32,7 +32,7 @@ export function LiveIndicator({
       : `Last successful ingestion cycle finished ${formatInTimeZone(lastSuccessAt, timeZone)}. ` +
         `Stale after ${formatAge(staleAfterMs(intervalMinutes))} without a new cycle.`
   return (
-    <span className="aim-live" data-state={state.kind} title={offline ? undefined : title} role="status" aria-live="off">
+    <span className="aim-live" data-state={state.kind} title={offline ? undefined : title} aria-label={`Data freshness: ${livenessLabel(state)}`}>
       <span className="aim-live-dot" aria-hidden="true" />
       {livenessLabel(state)}
     </span>

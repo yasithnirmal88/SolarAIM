@@ -43,7 +43,7 @@ test('a warm session opens offline with cached pages and no writes', async ({ pa
   await expect(page.getByRole('status')).toHaveText(OFFLINE_BANNER)
   await page.screenshot({ path: `${evidenceDir}/offline-overview.png`, fullPage: true })
 
-  await page.getByRole('link', { name: 'Heatmap' }).click()
+  await page.getByRole('link', { name: 'Heatmap', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Heatmap' })).toBeVisible()
   await expect(page.locator('a[href^="/strings/"]').first()).toBeVisible()
   await page.screenshot({ path: `${evidenceDir}/offline-heatmap.png`, fullPage: true })
@@ -135,7 +135,7 @@ async function warmSession(page: Page, request: APIRequestContext): Promise<void
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
-  await page.getByRole('link', { name: 'Heatmap' }).click()
+  await page.getByRole('link', { name: 'Heatmap', exact: true }).click()
   await expect(page.locator('a[href^="/strings/"]').first()).toBeVisible()
   await page.getByRole('link', { name: 'Flags' }).click()
   await expect(page.getByRole('heading', { name: 'Flags' })).toBeVisible()

@@ -14,7 +14,7 @@ export function SkeletonBar({ width = '100%', height = 10 }: { readonly width?: 
 export function LinesSkeleton({ label, lines = 3 }: { readonly label: string; readonly lines?: number }) {
   const widths = ['92%', '76%', '84%', '64%', '88%', '70%']
   return (
-    <div className="aim-skeleton-lines" role="status" aria-busy="true">
+    <div className="aim-skeleton-lines" aria-busy="true">
       <Label label={label} />
       {Array.from({ length: lines }, (_, index) => (
         <SkeletonBar key={index} width={widths[index % widths.length]} />
@@ -26,7 +26,7 @@ export function LinesSkeleton({ label, lines = 3 }: { readonly label: string; re
 export function ChartSkeleton({ label, height = 220 }: { readonly label: string; readonly height?: number }) {
   const bars = [18, 26, 40, 58, 72, 86, 80, 64, 46, 30, 20, 12]
   return (
-    <div className="aim-skeleton-chart" style={{ height }} role="status" aria-busy="true">
+    <div className="aim-skeleton-chart" style={{ height }} aria-busy="true">
       <Label label={label} />
       {bars.map((bar, index) => (
         <span key={index} className="aim-skeleton" style={{ height: `${String(bar)}%` }} aria-hidden="true" />
@@ -45,7 +45,7 @@ export function TableSkeleton({
   readonly columns?: number
 }) {
   return (
-    <div className="aim-skeleton-table" role="status" aria-busy="true">
+    <div className="aim-skeleton-table" aria-busy="true">
       <Label label={label} />
       {Array.from({ length: rows }, (_, row) => (
         <div key={row} className="aim-skeleton-row" style={{ gridTemplateColumns: `repeat(${String(columns)}, minmax(0, 1fr))` }}>
