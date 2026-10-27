@@ -117,15 +117,16 @@ export function useDetectionThresholds() {
     queryKey: ['configuration', 'detection'],
     queryFn: () => getJson<ConfigurationCategory>('/api/v1/configuration/detection'),
   })
+  const items = Array.isArray(query.data?.items) ? query.data.items : undefined
   return {
     low:
-      query.data === undefined
+      items === undefined
         ? DEFAULT_LOW_CURRENT_RATIO
-        : configNumber(query.data.items, 'low_current_ratio', DEFAULT_LOW_CURRENT_RATIO),
+        : configNumber(items, 'low_current_ratio', DEFAULT_LOW_CURRENT_RATIO),
     high:
-      query.data === undefined
+      items === undefined
         ? DEFAULT_HIGH_CURRENT_RATIO
-        : configNumber(query.data.items, 'high_current_ratio', DEFAULT_HIGH_CURRENT_RATIO),
+        : configNumber(items, 'high_current_ratio', DEFAULT_HIGH_CURRENT_RATIO),
     error: query.error,
   }
 }

@@ -1,9 +1,14 @@
-import { Stack, Text, Title } from '@mantine/core'
+import { Box, Group, Paper, Stack, Text, Title } from '@mantine/core'
+import { useState } from 'react'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
 import { useSelectedPlant } from '../../app/selectedPlant.ts'
 import { apiErrorMessage } from '../../lib/apiError.ts'
+import { formatIrradiance } from '../../lib/format.ts'
+import { skyLabel } from '../overview/conditions.ts'
+import { latestIrradiance } from '../overview/overviewStats.ts'
+import { useRecentEnvironment } from '../overview/queries.ts'
 import { HeatmapGrid, HeatmapLegend } from './HeatmapGrid.tsx'
-import type { HeatmapGroupModel } from './heatmap.ts'
+import { formatElectrical, heatmapStyle, type HeatmapGroupModel, type HeatmapStringModel } from './heatmap.ts'
 import {
   useAlertBadges,
   useDetectionThresholds,
@@ -43,6 +48,8 @@ export function HeatmapPage() {
   const flags = useFlags(plantId)
   const alerts = useAlertBadges(plantId)
   const thresholds = useDetectionThresholds()
+  const environment = useRecentEnvironment(plantId)
+  const [inspected, setInspected] = useState<HeatmapStringModel | null>(null)
 
   const stringsLoading = stringQueries.some((query) => query.isLoading)
   const stringError = stringQueries.find((query) => query.error)?.error
@@ -87,9 +94,49 @@ export function HeatmapPage() {
 
   const gridReady = !loading && latest.data !== undefined && groups.length > 0
 
+  const irradiance = environment.data === undefined ? null : latestIrradiance(environment.data.items)
+  const latestPoint = latestEnvironmentPoint(environment.data?.items)
+  const inspectedStyle =
+    inspected === null
+      ? null
+      : heatmapStyle(inspected.monitored, inspected.deviationRatio, thresholds.low, thresholds.high)
+
   return (
     <Stack gap="lg">
-      <Title order={1}>Heatmap</Title>
+      <Box
+        px="lg"
+        py="md"
+        style={{
+          background: '#0b2148',
+          borderRadius: 12,
+          display: 'flex',
+          justifyContent: 'space-between',
+          gap: 16,
+          flexWrap: 'wrap',
+          alignItems: 'center',
+        }}
+      >
+        <Stack gap={4}>
+          <Text size="xs" c="blue.2" tt="uppercase">
+            Heatmap
+          </Text>
+          <Title order={1} c="white">
+            {plant?.name ?? 'Plant'}
+          </Title>
+        </Stack>
+        <Paper p="sm" radius="md" aria-label="Weather">
+          <Text size="sm" fw={700}>
+            {environment.data === undefined ? 'Loading weather' : skyLabel(irradiance)}
+          </Text>
+          <Text size="sm">
+            {latestPoint?.ambient_temp_c == null ? '—' : `${formatNumber(latestPoint.ambient_temp_c)} °C`}
+            {' · '}
+            {irradiance === null ? '—' : formatIrradiance(irradiance)}
+            {' · '}
+            wind {latestPoint?.wind_speed_ms == null ? '—' : `${formatNumber(latestPoint.wind_speed_ms)} m/s`}
+          </Text>
+        </Paper>
+      </Box>
       <PlantStatus />
       <Text size="sm">
         Low below {thresholds.low.toFixed(2)}, high above {thresholds.high.toFixed(2)}.
@@ -118,24 +165,92 @@ export function HeatmapPage() {
       {loading ? <Text>Loading heatmap</Text> : null}
       {!loading && invertersQuery.isSuccess && inverters.length === 0 ? <Text>No inverters</Text> : null}
       {gridReady ? (
-        <HeatmapGrid
-          groups={groups}
-          flags={(flags.data ?? []).map((flag) => ({
-            stringId: flag.string_id,
-            fingerprint: flag.fingerprint,
-          }))}
-          alerts={alerts.alerts.map((alert) => ({
-            id: alert.id,
-            stringId: alert.string_id,
-            status: alert.status,
-            severity: alert.severity,
-            recoveredAt: alert.recovered_at,
-          }))}
-          lowRatio={thresholds.low}
-          highRatio={thresholds.high}
-          timeZone={timeZone}
-        />
+        <Group align="flex-start" wrap="wrap" gap="md">
+          <Box style={{ flex: '1 1 36rem', minWidth: 0 }}>
+            <Paper withBorder p="md" radius="md" bg="white">
+              <HeatmapGrid
+                groups={groups}
+                flags={(flags.data ?? []).map((flag) => ({
+                  stringId: flag.string_id,
+                  fingerprint: flag.fingerprint,
+                }))}
+                alerts={alerts.alerts.map((alert) => ({
+                  id: alert.id,
+                  stringId: alert.string_id,
+                  status: alert.status,
+                  severity: alert.severity,
+                  recoveredAt: alert.recovered_at,
+                }))}
+                lowRatio={thresholds.low}
+                highRatio={thresholds.high}
+                timeZone={timeZone}
+                onInspect={setInspected}
+              />
+            </Paper>
+          </Box>
+          <Paper component="aside" aria-label="Latest reading" withBorder p="md" radius="md" bg="white" w={280}>
+            <Stack gap="xs">
+              <Title order={3}>Latest reading</Title>
+              {inspected === null || inspectedStyle === null ? (
+                <Text size="sm">Hover a string to read it here. Open the string for its chart.</Text>
+              ) : (
+                <>
+                  <ReadingLine label="Selected string" value={inspected.code} />
+                  <ReadingLine
+                    label="Current"
+                    value={inspected.currentA == null ? '—' : formatElectrical(inspected.currentA, 'A')}
+                  />
+                  <ReadingLine
+                    label="Expected current"
+                    value={inspected.expectedCurrentA == null ? '—' : formatElectrical(inspected.expectedCurrentA, 'A')}
+                  />
+                  <ReadingLine
+                    label="Voltage"
+                    value={inspected.voltageV == null ? '—' : formatElectrical(inspected.voltageV, 'V')}
+                  />
+                  <ReadingLine label="Irradiance" value={irradiance === null ? '—' : formatIrradiance(irradiance)} />
+                  <ReadingLine label="Outcome" value={inspectedStyle.label} />
+                </>
+              )}
+            </Stack>
+          </Paper>
+        </Group>
       ) : null}
     </Stack>
   )
+}
+
+function ReadingLine({ label, value }: { readonly label: string; readonly value: string }) {
+  return (
+    <Group justify="space-between" wrap="nowrap" gap="sm">
+      <Text size="sm" c="dimmed">
+        {label}
+      </Text>
+      <Text size="sm" fw={600}>
+        {value}
+      </Text>
+    </Group>
+  )
+}
+
+function formatNumber(value: number): string {
+  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(value)
+}
+
+function latestEnvironmentPoint(
+  items: readonly { observed_at: string; ambient_temp_c: number | null; wind_speed_ms: number | null }[] | undefined,
+) {
+  if (items === undefined || items.length === 0) {
+    return null
+  }
+  let latest = items[0]
+  if (latest === undefined) {
+    return null
+  }
+  for (const item of items) {
+    if (Date.parse(item.observed_at) > Date.parse(latest.observed_at)) {
+      latest = item
+    }
+  }
+  return latest
 }

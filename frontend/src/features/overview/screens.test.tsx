@@ -56,6 +56,13 @@ const server = setupServer(
   http.get(`${origin}/api/v1/plants/:plantId/alerts`, ({ request }) => alertsResponse(request)),
   http.get(`${origin}/api/v1/plants/:plantId/cycles`, () => HttpResponse.json(ingestion.cycles)),
   http.get(`${origin}/api/v1/plants/:plantId`, () => HttpResponse.json(overview.plant)),
+  http.get(`${origin}/api/v1/plants/:plantId/inverters`, () => HttpResponse.json([])),
+  http.get(`${origin}/api/v1/plants/:plantId/latest`, () =>
+    HttpResponse.json({ items: [], total: 0, limit: 0, offset: 0 }),
+  ),
+  http.get(`${origin}/api/v1/configuration/detection`, () =>
+    HttpResponse.json({ category: 'detection', items: [] }),
+  ),
   http.get(`${origin}/api/v1/operations/source-health`, () => HttpResponse.json(ingestion.sourceHealth)),
   http.get(`${origin}/api/v1/auth/me`, () => HttpResponse.json(ingestion.user)),
 )

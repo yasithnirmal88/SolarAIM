@@ -28,6 +28,7 @@ interface HeatmapGridProps {
   readonly lowRatio: number
   readonly highRatio: number
   readonly timeZone?: string
+  readonly onInspect?: (string: HeatmapStringModel) => void
 }
 
 const legendItems = [
@@ -43,15 +44,22 @@ const legendItems = [
 
 export function HeatmapLegend() {
   return (
-    <Group aria-label="Heatmap legend" gap="md" wrap="wrap">
+    <Group aria-label="Heatmap legend" gap="xs" wrap="wrap">
       {legendItems.map((item) => (
-        <Group key={item.label} gap={6} wrap="nowrap">
+        <Group
+          key={item.label}
+          gap={6}
+          wrap="nowrap"
+          px="sm"
+          py={4}
+          style={{ background: '#fff', border: '1px solid #e9ecef', borderRadius: 999 }}
+        >
           <span
             aria-hidden
             style={{
-              width: 16,
-              height: 16,
-              borderRadius: 3,
+              width: 10,
+              height: 10,
+              borderRadius: 999,
               background: item.colour,
               display: 'inline-block',
               flex: '0 0 auto',
@@ -77,6 +85,7 @@ export function HeatmapGrid({
   lowRatio,
   highRatio,
   timeZone = 'UTC',
+  onInspect,
 }: HeatmapGridProps) {
   return (
     <Stack gap="lg">
@@ -101,6 +110,7 @@ export function HeatmapGrid({
                     lowRatio={lowRatio}
                     highRatio={highRatio}
                     timeZone={timeZone}
+                    onInspect={onInspect}
                   />
                 ))}
               </div>
@@ -119,6 +129,7 @@ function StringCell({
   lowRatio,
   highRatio,
   timeZone,
+  onInspect,
 }: {
   readonly string: HeatmapStringModel
   readonly flags: readonly HeatmapFlagModel[]
@@ -126,6 +137,7 @@ function StringCell({
   readonly lowRatio: number
   readonly highRatio: number
   readonly timeZone: string
+  readonly onInspect?: (string: HeatmapStringModel) => void
 }) {
   const style = heatmapStyle(string.monitored, string.deviationRatio, lowRatio, highRatio)
   const stringFlags = flags.filter((flag) => flag.stringId === string.id)
@@ -145,6 +157,8 @@ function StringCell({
       aria-label={`${string.code}, ${style.label}`}
       data-tone={style.tone}
       data-colour={style.background}
+      onMouseEnter={() => onInspect?.(string)}
+      onFocus={() => onInspect?.(string)}
       style={{
         background: style.background,
         color: style.color,
