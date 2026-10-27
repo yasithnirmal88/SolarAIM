@@ -62,6 +62,7 @@ test('a warm session opens offline with cached pages and no writes', async ({ pa
   await expect(page.getByRole('heading', { name: 'Maintenance' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Maintenance tasks' })).toBeVisible()
   await expect(page.getByText('Loading maintenance')).toHaveCount(0)
+  await page.getByRole('button', { name: 'New task' }).click()
   await page.getByLabel('Title').fill('Offline task')
   await page.getByLabel('Asset id').fill('string-1')
   const createTask = page.getByRole('button', { name: 'Create task' })

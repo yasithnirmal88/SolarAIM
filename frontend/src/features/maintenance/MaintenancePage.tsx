@@ -1,4 +1,5 @@
-import { Anchor, Button, Group, NativeSelect, Stack, Table, Text, TextInput, Title } from '@mantine/core'
+import { Button, Drawer, Group, NativeSelect, SegmentedControl, Stack, Table, Text, TextInput, Textarea } from '@mantine/core'
+import { StatusMark } from '../../components/StatusMark.tsx'
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
@@ -49,6 +50,9 @@ export function MaintenancePage() {
   const [params] = useSearchParams()
   const alertIdParam = params.get('alert_id')
   const alertId = alertIdParam === null || alertIdParam.trim() === '' ? null : alertIdParam.trim()
+  const assetIdParam = params.get('asset_id')?.trim() ?? ''
+  const assetTypeParam = params.get('asset_type') ?? ''
+  const [drawerOpen, setDrawerOpen] = useState(alertId !== null || assetIdParam !== '')
   const { plantId, plant } = useSelectedPlant()
   const timeZone = plant?.timezone ?? 'UTC'
   const [status, setStatus] = useState<MaintenanceStatusFilter>('all')
@@ -59,18 +63,26 @@ export function MaintenancePage() {
     <Stack className="aim-page-stack" gap={8}>
       <PageTitle>Maintenance</PageTitle>
       <PlantStatus />
-      <NativeSelect
-        label="Status"
-        value={status}
-        data={[...statusOptions]}
-        onChange={(event) => {
-          const value = event.currentTarget.value
-          if (isStatusFilter(value)) {
-            setStatus(value)
-          }
-        }}
-      />
-      <section className="aim-card" aria-label="Maintenance tasks">
+      <div className="aim-toolbar">
+        <NativeSelect
+          label="Status"
+          value={status}
+          data={[...statusOptions]}
+          w={160}
+          onChange={(event) => {
+            const value = event.currentTarget.value
+            if (isStatusFilter(value)) {
+              setStatus(value)
+            }
+          }}
+        />
+        {canManage ? (
+          <Button className="aim-toolbar-end" onClick={() => setDrawerOpen(true)}>
+            New task
+          </Button>
+        ) : null}
+      </div>
+      <section className="aim-card aim-panel-flush" aria-label="Maintenance tasks">
         {tasks.error != null ? (
           <Text c="red">{apiErrorMessage(tasks.error, 'Could not load maintenance')}</Text>
         ) : null}
@@ -86,7 +98,22 @@ export function MaintenancePage() {
           />
         )}
       </section>
-      <CreateTaskForm alertId={alertId} plantId={plantId} canManage={canManage} />
+      {canManage ? (
+        <Drawer
+          opened={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          title={alertId !== null ? 'Create from alert' : 'Create from asset'}
+        >
+          <CreateTaskForm
+            alertId={alertId}
+            plantId={plantId}
+            canManage={canManage}
+            initialAssetId={assetIdParam}
+            initialAssetType={isAssetType(assetTypeParam) ? assetTypeParam : 'string'}
+            onClose={() => setDrawerOpen(false)}
+          />
+        </Drawer>
+      ) : null}
     </Stack>
   )
 }
@@ -105,11 +132,11 @@ function TaskTable({
   readonly canManage: boolean
 }) {
   if (tasks.length === 0) {
-    return <Text>No maintenance tasks</Text>
+    return <Text m={8}>No maintenance tasks</Text>
   }
   return (
-    <Stack gap="sm">
-      {truncated ? <Text>The maintenance list is truncated.</Text> : null}
+    <div className="aim-table-wrap">
+      {truncated ? <Text m={8}>The maintenance list is truncated.</Text> : null}
       <Table>
         <Table.Thead>
           <Table.Tr>
@@ -126,7 +153,11 @@ function TaskTable({
           {tasks.map((task) => (
             <Table.Tr key={task.id}>
               <Table.Td>{task.title}</Table.Td>
-              <Table.Td>{statusLabel(task.status)}</Table.Td>
+              <Table.Td>
+                <StatusMark kind={task.status === 'completed' ? 'ok' : task.status === 'in_progress' ? 'ok' : 'off'}>
+                  {statusLabel(task.status)}
+                </StatusMark>
+              </Table.Td>
               <Table.Td>
                 <AssetCell task={task} />
               </Table.Td>
@@ -134,12 +165,12 @@ function TaskTable({
                 {task.alert_id === null ? (
                   '—'
                 ) : (
-                  <Anchor component={Link} to={`/alerts/${task.alert_id}`}>
-                    {task.alert_id}
-                  </Anchor>
+                  <Link className="aim-id" to={`/alerts/${task.alert_id}`} title={task.alert_id}>
+                    {task.alert_id.slice(0, 8)}
+                  </Link>
                 )}
               </Table.Td>
-              <Table.Td>{formatInTimeZone(task.created_at, timeZone)}</Table.Td>
+              <Table.Td className="aim-mono">{formatInTimeZone(task.created_at, timeZone)}</Table.Td>
               <Table.Td>{task.completion_note ?? '—'}</Table.Td>
               {canManage ? (
                 <Table.Td>
@@ -154,20 +185,24 @@ function TaskTable({
           ))}
         </Table.Tbody>
       </Table>
-    </Stack>
+    </div>
   )
 }
 
 function AssetCell({ task }: { readonly task: MaintenanceTask }) {
-  const label = `${task.asset_type} ${task.asset_id}`
+  const label = `${task.asset_type} ${task.asset_id.slice(0, 8)}`
   if (task.asset_type === 'string') {
     return (
-      <Anchor component={Link} to={`/strings/${task.asset_id}`}>
+      <Link className="aim-id" to={`/strings/${task.asset_id}`} title={task.asset_id}>
         {label}
-      </Anchor>
+      </Link>
     )
   }
-  return label
+  return (
+    <span className="aim-id" title={task.asset_id}>
+      {label}
+    </span>
+  )
 }
 
 function TaskActions({ task, plantId }: { readonly task: MaintenanceTask; readonly plantId: string | null }) {
@@ -185,32 +220,32 @@ function TaskActions({ task, plantId }: { readonly task: MaintenanceTask; readon
   }
 
   return (
-    <Stack gap="xs">
+    <Group gap={4} wrap="nowrap" py={2}>
       {task.status === 'open' ? (
         <OfflineWrite>
-          <Button type="button" loading={start.isPending} onClick={() => start.mutate(task.id)}>
+          <Button type="button" variant="default" loading={start.isPending} onClick={() => start.mutate(task.id)}>
             Start
           </Button>
         </OfflineWrite>
       ) : null}
-      <form aria-label={`Complete ${task.title}`} onSubmit={submitComplete}>
-        <Stack gap="xs">
-          <TextInput
-            label="Completion note"
-            value={note}
-            onChange={(event) => {
-              setNote(event.currentTarget.value)
-            }}
-            required
-          />
-          <OfflineWrite>
-            <Button type="submit" loading={complete.isPending}>
-              Complete
-            </Button>
-          </OfflineWrite>
-        </Stack>
+      <form aria-label={`Complete ${task.title}`} onSubmit={submitComplete} style={{ display: 'flex', gap: 4 }}>
+        <TextInput
+          aria-label="Completion note"
+          placeholder="Completion note"
+          value={note}
+          onChange={(event) => {
+            setNote(event.currentTarget.value)
+          }}
+          required
+          w={160}
+        />
+        <OfflineWrite>
+          <Button type="submit" variant="default" loading={complete.isPending}>
+            Complete
+          </Button>
+        </OfflineWrite>
       </form>
-    </Stack>
+    </Group>
   )
 }
 
@@ -218,25 +253,36 @@ function CreateTaskForm({
   alertId,
   plantId,
   canManage,
+  initialAssetId = '',
+  initialAssetType = 'string',
+  onClose,
 }: {
   readonly alertId: string | null
   readonly plantId: string | null
   readonly canManage: boolean
+  readonly initialAssetId?: string
+  readonly initialAssetType?: AssetType
+  readonly onClose?: () => void
 }) {
   const create = useCreateMaintenance(plantId)
-  const [assetType, setAssetType] = useState<AssetType>('string')
-  const [assetId, setAssetId] = useState('')
+  const [assetType, setAssetType] = useState<AssetType>(initialAssetType)
+  const [assetId, setAssetId] = useState(initialAssetId)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [assignee, setAssignee] = useState('')
+  const [submitted, setSubmitted] = useState(false)
   const fromAlert = alertId !== null
 
   if (!canManage) {
     return null
   }
 
+  const missingAsset = !fromAlert && assetId.trim() === ''
+  const missingTitle = title.trim() === ''
+
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
+    setSubmitted(true)
     const body = maintenanceCreateBody({
       alertId,
       assetType,
@@ -245,7 +291,7 @@ function CreateTaskForm({
       description,
       assignee,
     })
-    if (body === null) {
+    if (body === null || missingAsset || missingTitle) {
       return
     }
     create.mutate(body, {
@@ -253,6 +299,7 @@ function CreateTaskForm({
         setTitle('')
         setDescription('')
         setAssignee('')
+        setSubmitted(false)
         if (!fromAlert) {
           setAssetId('')
         }
@@ -260,55 +307,63 @@ function CreateTaskForm({
     })
   }
 
-  const missingAsset = !fromAlert && assetId.trim() === ''
-
   return (
-    <section className="aim-card" aria-label="Create maintenance task">
-      <Title order={2}>{fromAlert ? 'Create from alert' : 'Create from asset'}</Title>
-      {fromAlert ? (
-        <Text mb="sm">
-          Alert{' '}
-          <Anchor component={Link} to={`/alerts/${alertId}`}>
-            {alertId}
-          </Anchor>
-        </Text>
-      ) : null}
-      <form onSubmit={handleSubmit}>
-        <Stack gap="sm" maw={480}>
-          {fromAlert ? null : (
-            <Group align="end">
-              <NativeSelect
-                label="Asset type"
-                value={assetType}
-                data={[...assetTypeOptions]}
-                onChange={(event) => {
-                  const value = event.currentTarget.value
-                  if (isAssetType(value)) {
-                    setAssetType(value)
-                  }
-                }}
-              />
+    <section aria-label="Create maintenance task">
+      <form onSubmit={handleSubmit} noValidate>
+        <Stack gap={8}>
+          <p className="aim-form-section">Asset</p>
+          {fromAlert ? (
+            <div className="aim-kv">
+              <span>Alert</span>
+              <Link className="aim-id" to={`/alerts/${alertId}`}>
+                {alertId}
+              </Link>
+            </div>
+          ) : (
+            <>
+              <div>
+                <Text component="label" className="mantine-InputWrapper-label" id="asset-type-label" display="block" mb={2}>
+                  Asset type
+                </Text>
+                <SegmentedControl
+                  aria-labelledby="asset-type-label"
+                  fullWidth
+                  value={assetType}
+                  data={[...assetTypeOptions]}
+                  onChange={(value) => {
+                    if (isAssetType(value)) {
+                      setAssetType(value)
+                    }
+                  }}
+                />
+              </div>
               <TextInput
                 label="Asset id"
+                description="Pre-filled when you come from the heatmap or an alert"
                 value={assetId}
                 onChange={(event) => {
                   setAssetId(event.currentTarget.value)
                 }}
+                error={submitted && missingAsset ? 'Enter the asset id' : undefined}
                 required
-                style={{ flex: 1 }}
+                classNames={{ input: 'aim-mono' }}
               />
-            </Group>
+            </>
           )}
+          <p className="aim-form-section">Task</p>
           <TextInput
             label="Title"
             value={title}
             onChange={(event) => {
               setTitle(event.currentTarget.value)
             }}
+            error={submitted && missingTitle ? 'Enter a title' : undefined}
             required
           />
-          <TextInput
+          <Textarea
             label="Description"
+            autosize
+            minRows={3}
             value={description}
             onChange={(event) => {
               setDescription(event.currentTarget.value)
@@ -321,11 +376,18 @@ function CreateTaskForm({
               setAssignee(event.currentTarget.value)
             }}
           />
-          <OfflineWrite>
-            <Button type="submit" loading={create.isPending} disabled={title.trim() === '' || missingAsset}>
-              Create task
-            </Button>
-          </OfflineWrite>
+          <div className="aim-form-actions">
+            {onClose === undefined ? null : (
+              <Button type="button" variant="default" onClick={onClose}>
+                Cancel
+              </Button>
+            )}
+            <OfflineWrite>
+              <Button type="submit" loading={create.isPending} disabled={missingTitle || missingAsset}>
+                Create task
+              </Button>
+            </OfflineWrite>
+          </div>
         </Stack>
       </form>
     </section>

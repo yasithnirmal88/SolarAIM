@@ -99,7 +99,7 @@ function renderMaintenance(path = '/maintenance') {
     return (
       <QueryClientProvider client={client}>
         <PlantProvider>
-          <MantineProvider theme={theme}>
+          <MantineProvider theme={theme} env="test">
             <Notifications />
             <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>
           </MantineProvider>
@@ -153,6 +153,7 @@ describe('maintenance', () => {
     setSession('token', '2026-10-23T00:00:00Z')
     renderMaintenance()
 
+    fireEvent.click(await screen.findByRole('button', { name: 'New task' }))
     fireEvent.change(await screen.findByRole('textbox', { name: 'Asset id' }), {
       target: { value: stringId },
     })

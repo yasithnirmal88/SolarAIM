@@ -229,7 +229,7 @@ describe('role visibility', () => {
     unmount()
 
     const maintenance = renderPage(<MaintenancePage />)
-    expect(await screen.findByRole('button', { name: 'Create task' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'New task' })).toBeInTheDocument()
     maintenance.unmount()
 
     renderPage(<IngestionPage />)
@@ -256,6 +256,7 @@ describe('role visibility', () => {
 
     const maintenance = renderPage(<MaintenancePage />)
     expect(await screen.findByRole('heading', { name: 'Maintenance' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New task' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Create task' })).not.toBeInTheDocument()
     maintenance.unmount()
 

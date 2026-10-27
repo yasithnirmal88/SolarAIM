@@ -44,6 +44,7 @@ test('a viewer sees no action buttons', async ({ page, request }) => {
 
   await page.getByRole('link', { name: 'Maintenance' }).click()
   await expect(page.getByRole('heading', { name: 'Maintenance' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'New task' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Create task' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Start' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Complete' })).toHaveCount(0)
@@ -81,7 +82,7 @@ test('an operator can open maintenance and cannot open user administration', asy
   await page.keyboard.press('Escape')
 
   await page.getByRole('link', { name: 'Maintenance' }).click()
-  await expect(page.getByRole('button', { name: 'Create task' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'New task' })).toBeVisible()
   await openSystem(page)
   await page.getByRole('link', { name: 'Settings' }).click()
   await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0)
