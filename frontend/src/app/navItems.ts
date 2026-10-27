@@ -13,6 +13,7 @@ export const primaryNavItems: readonly NavItem[] = [
   { to: '/alerts', label: 'Alerts' },
   { to: '/flags', label: 'Flags' },
   { to: '/maintenance', label: 'Maintenance' },
+  { to: '/reports', label: 'Reports' },
 ]
 
 export const systemNavItems: readonly NavItem[] = [

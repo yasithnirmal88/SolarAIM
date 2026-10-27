@@ -98,3 +98,66 @@ source), or mark those strings unmonitored if they are not wired.
 - Layout change: the existing grid already fitted; the only fix was the column
   header, which showed every other number. It now numbers every column when
   there are 32 or fewer (every other above that).
+
+## Task 5: daily PR, energy lost per low string, LKR
+
+Where: Overview → "Performance, last 7 days" card, and the new **Reports** page
+(`/reports?week=YYYY-MM-DD`, primary nav) with a week picker, a daily table, a
+per-string table and **Download CSV** / **Download PDF**.
+
+API (view permission, plant-local days `[from, to)`, at most 31):
+
+- `GET /api/v1/plants/{id}/performance?from=&to=` → JSON per day.
+- `GET /api/v1/plants/{id}/performance/report.csv` → one `plant` row per day and
+  one `string` row per string that lost energy that day.
+- `GET /api/v1/plants/{id}/performance/report.pdf` → a plain A4 summary. It is
+  written by a ~60-line PDF writer in `app/services/reports/export.py` (Courier
+  text, Flate streams), so no new dependency was added.
+
+Settings → **Economics** (new category, stored in `system_configuration`, both
+unset by default, empty field = unset):
+
+- `tariff_lkr_per_kwh`: positive number, LKR per kWh.
+- `dc_capacity_kwp`: positive number, plant DC capacity. The data model has no
+  capacity anywhere, so PR cannot be computed without it.
+
+### Formulas (plant-local calendar day)
+
+- **Insolation** H [kWh/m²] = trapezoidal integral of the plant irradiance
+  sensor (W/m²) over the day ÷ 1000. Samples more than 30 min apart are not
+  joined.
+- **Performance ratio** PR = E_AC / (P_DC,STC × H / G_STC), with E_AC the day's
+  yield in kWh (largest `daily_yield_kwh` of the day), P_DC,STC the configured
+  DC capacity in kWp and G_STC = 1 kW/m². So PR = E / (kWp × H).
+  Shown as "—" with the reason when the capacity is unset, there is no yield
+  reading, or no irradiance.
+- **Energy lost by a string** [kWh] = Σ over its readings with actual ÷ expected
+  current below `low_current_ratio` (0.60 by default) and irradiance at least
+  `eval_min_irradiance_w_m2` of (I_expected − I_actual) × V × Δt / 1000. A zero
+  current reading counts too (ratio 0). I_expected is the effective baseline
+  for the string, hour, month and irradiance bucket (same lookup as detection).
+  V is the string's own voltage, or, when missing/zero (an open string), the
+  median voltage of the plant's other strings at that timestamp. Δt is the time
+  to the string's next reading, capped at 15 min.
+- **LKR** = kWh lost × tariff. "—" plus "set tariff in Settings" while unset.
+- **Expected kWh** in the table is the same sum using I_expected for every
+  judged reading; it shows how much of the plant the loss figure covers.
+- When no reading of the day had a baseline value the day reads "Expected value
+  cannot be computed (no baseline)" and lost kWh is "—", not 0.
+- Week PR on the Reports page is energy-weighted: Σ E / Σ (kWp × H) over the
+  days where PR was computed.
+
+Notes:
+- Dev data from the mock repeats the same day, so every dev day has identical
+  figures. The inverter-02 strings have no telemetry (see the 28-string note
+  above), so they never contribute.
+- The capacity is one value per installation, not per plant. Fine for the single
+  plant today; per-plant capacity would need a column on `plants`.
+- The PDF is deliberately plain (monospace table). Per-string rows beyond 40 are
+  in the CSV.
+
+Tests: `backend/tests/unit/test_performance_math.py` (insolation, PR, value
+validation, PDF structure), `backend/tests/integration/test_performance_routes.py`
+(end-to-end numbers with a real baseline cell, unset values, no-baseline day,
+range bounds, CSV and PDF), `frontend/src/features/reports/*.test.ts(x)` and
+two new Settings tests.

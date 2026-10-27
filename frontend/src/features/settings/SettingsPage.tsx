@@ -15,7 +15,7 @@ import {
   type ConfigurationCategory,
   type ConfigurationItem,
 } from './queries.ts'
-import { formatSettingValue, isJsonSetting, parseSettingValue } from './values.ts'
+import { formatSettingValue, isJsonSetting, nullableSettingKeys, parseSettingValue } from './values.ts'
 import { PageTitle } from '../../components/PageTitle.tsx'
 
 type ConfigurationUpdate = components['schemas']['ConfigurationItem']
@@ -30,6 +30,23 @@ export function SettingsPage() {
   const editable = user.data !== undefined && canEditConfiguration(user.data)
   const categories = useConfigurationCategories()
   const [active, setActive] = useState<string>(categories[0]?.category ?? '')
+  const allLoaded = categories.every(({ query }) => query?.data !== undefined)
+
+  useEffect(() => {
+    // Deep links such as /settings#settings-economics scroll once every section has its rows.
+    const hash = window.location.hash
+    if (!allLoaded || !hash.startsWith('#settings-')) {
+      return undefined
+    }
+    const frame = requestAnimationFrame(() => {
+      const target = document.getElementById(hash.slice(1))
+      if (target !== null && typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ block: 'start' })
+        setActive(hash.slice('#settings-'.length))
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [allLoaded])
 
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') {
@@ -182,7 +199,7 @@ function SettingReadout({ item }: { readonly item: ConfigurationItem }) {
         ) : null}
       </div>
       <Text className="aim-mono" size="sm" style={{ whiteSpace: 'pre-wrap' }}>
-        {formatSettingValue(item.value)}
+        {item.value === null && nullableSettingKeys.has(item.key) ? 'Not set' : formatSettingValue(item.value)}
       </Text>
     </div>
   )
@@ -227,7 +244,8 @@ function SettingEditor({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
-    if (draft.trim() === '') {
+    const nullable = nullableSettingKeys.has(item.key)
+    if (draft.trim() === '' && !nullable) {
       return
     }
     let value: unknown
@@ -275,7 +293,8 @@ function SettingEditor({
           onChange={(event) => {
             setDraft(event.currentTarget.value)
           }}
-          required
+          required={!nullableSettingKeys.has(item.key)}
+          placeholder={nullableSettingKeys.has(item.key) ? 'Not set' : undefined}
           classNames={{ input: 'aim-mono' }}
         />
       )}

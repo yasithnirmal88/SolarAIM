@@ -19,6 +19,12 @@ from app.core.errors import NotFoundError, ValidationError
 from app.database.application import get_application_session_factory
 from app.repositories.configuration import ConfigurationRepository
 from app.services.audit.service import AuditService
+from app.services.economics.config import (
+    CATEGORY as ECONOMICS_CATEGORY,
+    ECONOMICS_KEYS,
+    economics_default,
+    prepare_economics_value,
+)
 from app.services.ingestion.normalization import (
     INGESTION_CATEGORY,
     INVERTER_STATUS_MAP_KEY,
@@ -61,6 +67,7 @@ _ALLOWED: dict[str, tuple[str, ...]] = {
     "baseline": _BASELINE_KEYS,
     "ingestion": _INGESTION_KEYS,
     NOTIFICATION_CATEGORY: NOTIFICATION_KEYS,
+    ECONOMICS_CATEGORY: ECONOMICS_KEYS,
 }
 _SECRET_PATTERNS = ("*secret*", "*password*", "*token*")
 _DENIED_KEYS = frozenset(
@@ -172,7 +179,20 @@ class ConfigurationService:
             return self._status_map()
         if key in NOTIFICATION_KEYS:
             return self._notification_value(key)
+        if key in ECONOMICS_KEYS:
+            return self.economics_value(key)
         return getattr(settings, key)
+
+    def economics_value(self, key: str) -> float | None:
+        """The stored tariff or capacity, or ``None`` when unset or unreadable."""
+        row = self._configuration.get(ECONOMICS_CATEGORY, key)
+        if row is None:
+            return economics_default(key)
+        try:
+            return prepare_economics_value(key, row.value_json)
+        except ValidationError:
+            logger.warning("economics configuration ignored key=%s", key)
+            return economics_default(key)
 
     def _notification_value(self, key: str) -> Any:
         row = self._configuration.get(NOTIFICATION_CATEGORY, key)
@@ -213,6 +233,8 @@ def _prepare(key: str, value: Any) -> Any:
         return _status_map_value(value)
     if key in NOTIFICATION_KEYS:
         return prepare_notification_value(key, value)
+    if key in ECONOMICS_KEYS:
+        return prepare_economics_value(key, value)
     return _coerce_setting(key, value)
 
 

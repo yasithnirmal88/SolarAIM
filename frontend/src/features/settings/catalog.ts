@@ -3,6 +3,7 @@ export const configurationCategories = [
   'baseline',
   'ingestion',
   'notifications',
+  'economics',
 ] as const
 
 export type ConfigurationCategoryName = (typeof configurationCategories)[number]
@@ -29,6 +30,8 @@ const configurationDefaults: Record<string, string> = {
   recipients: 'JSON array of email addresses. Default []',
   min_severity: 'low, medium, or high. Default low',
   notify_recovery: 'true or false. Recovery email is not sent. Default false',
+  tariff_lkr_per_kwh: 'LKR per kWh, used to value lost energy. Leave empty for not set. Default not set',
+  dc_capacity_kwp: 'Plant DC capacity in kWp, needed for the performance ratio. Leave empty for not set. Default not set',
 }
 
 export function categoryTitle(category: string): string {
@@ -43,6 +46,9 @@ export function categoryTitle(category: string): string {
   }
   if (category === 'notifications') {
     return 'Notifications'
+  }
+  if (category === 'economics') {
+    return 'Economics'
   }
   return category
 }

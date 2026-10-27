@@ -192,6 +192,27 @@ class TelemetryRepository(Repository):
         )
         return list(self._session.scalars(statement).all())
 
+    def string_readings_for_strings_in_range(
+        self, string_ids: Sequence[uuid.UUID], start: datetime, end: datetime
+    ) -> list[StringReading]:
+        """Readings of several strings in ``[start, end)``, by string then time."""
+        if not string_ids:
+            return []
+        statement = (
+            select(StringReading)
+            .where(
+                StringReading.string_id.in_(tuple(string_ids)),
+                StringReading.observed_at >= start,
+                StringReading.observed_at < end,
+            )
+            .order_by(
+                StringReading.string_id,
+                StringReading.observed_at,
+                StringReading.reading_id,
+            )
+        )
+        return list(self._session.scalars(statement).all())
+
     def inverter_readings_in_range(
         self, inverter_id: uuid.UUID, start: datetime, end: datetime
     ) -> list[InverterReading]:

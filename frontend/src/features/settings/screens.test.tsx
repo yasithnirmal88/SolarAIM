@@ -46,6 +46,14 @@ const notificationsCategory = {
   ],
 }
 
+const economics = {
+  category: 'economics',
+  items: [
+    { key: 'tariff_lkr_per_kwh', value: 42.5 },
+    { key: 'dc_capacity_kwp', value: null },
+  ],
+}
+
 const puts: { path: string; body: unknown }[] = []
 
 function categoryBody(category: string) {
@@ -57,6 +65,9 @@ function categoryBody(category: string) {
   }
   if (category === 'notifications') {
     return notificationsCategory
+  }
+  if (category === 'economics') {
+    return economics
   }
   return detection
 }
@@ -136,6 +147,42 @@ describe('settings', () => {
     expect(within(unknown).queryByText(/default/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('shows an unset economics value as Not set to a reader', async () => {
+    username = 'operator'
+    setSession('token', '2026-10-23T00:00:00Z')
+    renderSettings()
+
+    const capacity = await screen.findByRole('group', { name: 'dc_capacity_kwp' })
+    expect(within(capacity).getByText('Not set')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Economics' })).toBeInTheDocument()
+  })
+
+  it('saves null when master clears the tariff and rejects a negative capacity', async () => {
+    setSession('token', '2026-10-23T00:00:00Z')
+    renderSettings()
+
+    const tariff = await screen.findByRole('form', { name: 'tariff_lkr_per_kwh' })
+    fireEvent.change(within(tariff).getByRole('textbox', { name: 'tariff_lkr_per_kwh' }), {
+      target: { value: '' },
+    })
+    fireEvent.click(within(tariff).getByRole('button', { name: 'Save' }))
+    await waitFor(() => {
+      expect(puts).toContainEqual({
+        path: '/api/v1/configuration/economics/tariff_lkr_per_kwh',
+        body: { value: null },
+      })
+    })
+
+    const capacity = screen.getByRole('form', { name: 'dc_capacity_kwp' })
+    expect(within(capacity).getByRole('textbox', { name: 'dc_capacity_kwp' })).toHaveAttribute('placeholder', 'Not set')
+    fireEvent.change(within(capacity).getByRole('textbox', { name: 'dc_capacity_kwp' }), {
+      target: { value: '-5' },
+    })
+    fireEvent.click(within(capacity).getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Value must be a positive number, or empty for not set')).toBeInTheDocument()
+    expect(puts.filter((entry) => entry.path.endsWith('dc_capacity_kwp'))).toEqual([])
   })
 
   it('puts the edited value when master saves a setting', async () => {

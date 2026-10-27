@@ -21,8 +21,20 @@ export function isJsonSetting(key: string, saved: string): boolean {
   return trimmed.startsWith('{') || trimmed.startsWith('[')
 }
 
+/** Settings that may be unset. An empty field saves null. */
+export const nullableSettingKeys: ReadonlySet<string> = new Set(['tariff_lkr_per_kwh', 'dc_capacity_kwp'])
+
 export function parseSettingValue(key: string, draft: string): unknown {
   const trimmed = draft.trim()
+  if (nullableSettingKeys.has(key)) {
+    if (trimmed === '') {
+      return null
+    }
+    if (!numberText.test(trimmed) || Number(trimmed) <= 0) {
+      throw new Error('Value must be a positive number, or empty for not set')
+    }
+    return Number(trimmed)
+  }
   if (key === 'notify_recovery') {
     if (trimmed === 'true') {
       return true

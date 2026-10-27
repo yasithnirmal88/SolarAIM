@@ -388,6 +388,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plants/{plant_id}/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Daily performance ratio and string energy lost
+         * @description Plant-local calendar days in the half-open range [from, to), at most 31 days. PR = E / (P_dc × H) with E the day's yield (kWh), P_dc the configured DC capacity (kWp) and H the irradiation (kWh/m²) integrated from plant irradiance. Lost energy sums (expected − actual) current × voltage × interval over readings below the low-current ratio. LKR values are kWh × the configured tariff. Each figure is null with a note when an input is missing.
+         */
+        get: operations["get_performance_api_v1_plants__plant_id__performance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plants/{plant_id}/performance/report.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Performance report as CSV
+         * @description Plant-local calendar days in the half-open range [from, to), at most 31 days. One plant row per day, then one row per string that lost energy.
+         */
+        get: operations["get_performance_csv_api_v1_plants__plant_id__performance_report_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plants/{plant_id}/performance/report.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Performance report as PDF
+         * @description Plant-local calendar days in the half-open range [from, to), at most 31 days. A plain one- or two-page summary with the formulas used.
+         */
+        get: operations["get_performance_pdf_api_v1_plants__plant_id__performance_report_pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plants/{plant_id}/cycles": {
         parameters: {
             query?: never;
@@ -1156,7 +1216,7 @@ export interface components {
              * Category
              * @enum {string}
              */
-            category: "detection" | "baseline" | "ingestion" | "notifications";
+            category: "detection" | "baseline" | "ingestion" | "notifications" | "economics";
             /** Items */
             items: components["schemas"]["ConfigurationItem"][];
         };
@@ -1248,6 +1308,39 @@ export interface components {
             date: string;
             /** Yield Kwh */
             yield_kwh: number;
+        };
+        /** DayPerformanceResponse */
+        DayPerformanceResponse: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Yield Kwh */
+            yield_kwh: number | null;
+            /** Insolation Kwh M2 */
+            insolation_kwh_m2: number | null;
+            /**
+             * Pr
+             * @description E / (P_dc x H); null with pr_note when it cannot be computed
+             */
+            pr: number | null;
+            /** Pr Note */
+            pr_note: ("capacity_unset" | "no_yield" | "no_irradiance") | null;
+            /** Expected Kwh */
+            expected_kwh: number | null;
+            /** Lost Kwh */
+            lost_kwh: number | null;
+            /** Lost Lkr */
+            lost_lkr: number | null;
+            /** Loss Note */
+            loss_note: ("no_string_readings" | "no_irradiance" | "no_baseline") | null;
+            /** Judged Readings */
+            judged_readings: number;
+            /** String Readings */
+            string_readings: number;
+            /** Strings */
+            strings: components["schemas"]["StringLossResponse"][];
         };
         /** EnvironmentReadingPoint */
         EnvironmentReadingPoint: {
@@ -1736,6 +1829,37 @@ export interface components {
             /** Offset */
             offset: number;
         };
+        /** PerformanceResponse */
+        PerformanceResponse: {
+            /**
+             * Plant Id
+             * Format: uuid
+             */
+            plant_id: string;
+            /** Plant Name */
+            plant_name: string;
+            /** Timezone */
+            timezone: string;
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * End Day
+             * Format: date
+             * @description exclusive
+             */
+            end_day: string;
+            /** Tariff Lkr Per Kwh */
+            tariff_lkr_per_kwh: number | null;
+            /** Dc Capacity Kwp */
+            dc_capacity_kwp: number | null;
+            /** Low Current Ratio */
+            low_current_ratio: number;
+            /** Days */
+            days: components["schemas"]["DayPerformanceResponse"][];
+        };
         /** PlantDetailResponse */
         PlantDetailResponse: {
             /**
@@ -1862,6 +1986,29 @@ export interface components {
             ok: boolean;
             /** Source Time */
             source_time: string | null;
+        };
+        /** StringLossResponse */
+        StringLossResponse: {
+            /**
+             * String Id
+             * Format: uuid
+             */
+            string_id: string;
+            /** String Code */
+            string_code: string;
+            /** Inverter Code */
+            inverter_code: string;
+            /** Lost Kwh */
+            lost_kwh: number;
+            /** Low Minutes */
+            low_minutes: number;
+            /** Worst Ratio */
+            worst_ratio: number | null;
+            /**
+             * Lost Lkr
+             * @description null when no tariff is configured
+             */
+            lost_lkr: number | null;
         };
         /** StringMonitoredPatch */
         StringMonitoredPatch: {
@@ -2616,6 +2763,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_DailyYieldPoint_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_performance_api_v1_plants__plant_id__performance_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                plant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PerformanceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_performance_csv_api_v1_plants__plant_id__performance_report_csv_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                plant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_performance_pdf_api_v1_plants__plant_id__performance_report_pdf_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                plant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
                 };
             };
             /** @description Validation Error */

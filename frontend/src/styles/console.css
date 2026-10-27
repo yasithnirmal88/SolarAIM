@@ -1815,6 +1815,12 @@ a.aim-id:hover {
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+  /* Room for the section nav to bring the last, short section to the top. */
+  padding-bottom: calc(100vh - 200px);
+}
+
+.aim-settings-body > section {
+  scroll-margin-top: 84px;
 }
 
 .aim-setting-list > * + * {

@@ -944,6 +944,205 @@
         }
       }
     },
+    "/api/v1/plants/{plant_id}/performance": {
+      "get": {
+        "tags": [
+          "performance"
+        ],
+        "summary": "Daily performance ratio and string energy lost",
+        "description": "Plant-local calendar days in the half-open range [from, to), at most 31 days. PR = E / (P_dc × H) with E the day's yield (kWh), P_dc the configured DC capacity (kWp) and H the irradiation (kWh/m²) integrated from plant irradiance. Lost energy sums (expected − actual) current × voltage × interval over readings below the low-current ratio. LKR values are kWh × the configured tariff. Each figure is null with a note when an input is missing.",
+        "operationId": "get_performance_api_v1_plants__plant_id__performance_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plant Id"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PerformanceResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plants/{plant_id}/performance/report.csv": {
+      "get": {
+        "tags": [
+          "performance"
+        ],
+        "summary": "Performance report as CSV",
+        "description": "Plant-local calendar days in the half-open range [from, to), at most 31 days. One plant row per day, then one row per string that lost energy.",
+        "operationId": "get_performance_csv_api_v1_plants__plant_id__performance_report_csv_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plant Id"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plants/{plant_id}/performance/report.pdf": {
+      "get": {
+        "tags": [
+          "performance"
+        ],
+        "summary": "Performance report as PDF",
+        "description": "Plant-local calendar days in the half-open range [from, to), at most 31 days. A plain one- or two-page summary with the formulas used.",
+        "operationId": "get_performance_pdf_api_v1_plants__plant_id__performance_report_pdf_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plant Id"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/plants/{plant_id}/cycles": {
       "get": {
         "tags": [
@@ -3056,7 +3255,8 @@
               "detection",
               "baseline",
               "ingestion",
-              "notifications"
+              "notifications",
+              "economics"
             ],
             "title": "Category"
           },
@@ -3227,6 +3427,145 @@
           "yield_kwh"
         ],
         "title": "DailyYieldPoint"
+      },
+      "DayPerformanceResponse": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "yield_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yield Kwh"
+          },
+          "insolation_kwh_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insolation Kwh M2"
+          },
+          "pr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pr",
+            "description": "E / (P_dc x H); null with pr_note when it cannot be computed"
+          },
+          "pr_note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "capacity_unset",
+                  "no_yield",
+                  "no_irradiance"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pr Note"
+          },
+          "expected_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Kwh"
+          },
+          "lost_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lost Kwh"
+          },
+          "lost_lkr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lost Lkr"
+          },
+          "loss_note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "no_string_readings",
+                  "no_irradiance",
+                  "no_baseline"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Note"
+          },
+          "judged_readings": {
+            "type": "integer",
+            "title": "Judged Readings"
+          },
+          "string_readings": {
+            "type": "integer",
+            "title": "String Readings"
+          },
+          "strings": {
+            "items": {
+              "$ref": "#/components/schemas/StringLossResponse"
+            },
+            "type": "array",
+            "title": "Strings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "yield_kwh",
+          "insolation_kwh_m2",
+          "pr",
+          "pr_note",
+          "expected_kwh",
+          "lost_kwh",
+          "lost_lkr",
+          "loss_note",
+          "judged_readings",
+          "string_readings",
+          "strings"
+        ],
+        "title": "DayPerformanceResponse"
       },
       "EnvironmentReadingPoint": {
         "properties": {
@@ -4579,6 +4918,80 @@
         ],
         "title": "Page[StringReadingPoint]"
       },
+      "PerformanceResponse": {
+        "properties": {
+          "plant_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plant Id"
+          },
+          "plant_name": {
+            "type": "string",
+            "title": "Plant Name"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "first_day": {
+            "type": "string",
+            "format": "date",
+            "title": "First Day"
+          },
+          "end_day": {
+            "type": "string",
+            "format": "date",
+            "title": "End Day",
+            "description": "exclusive"
+          },
+          "tariff_lkr_per_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tariff Lkr Per Kwh"
+          },
+          "dc_capacity_kwp": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dc Capacity Kwp"
+          },
+          "low_current_ratio": {
+            "type": "number",
+            "title": "Low Current Ratio"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayPerformanceResponse"
+            },
+            "type": "array",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plant_id",
+          "plant_name",
+          "timezone",
+          "first_day",
+          "end_day",
+          "tariff_lkr_per_kwh",
+          "dc_capacity_kwp",
+          "low_current_ratio",
+          "days"
+        ],
+        "title": "PerformanceResponse"
+      },
       "PlantDetailResponse": {
         "properties": {
           "id": {
@@ -4961,6 +5374,65 @@
           "source_time"
         ],
         "title": "SourceHealthResponse"
+      },
+      "StringLossResponse": {
+        "properties": {
+          "string_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "String Id"
+          },
+          "string_code": {
+            "type": "string",
+            "title": "String Code"
+          },
+          "inverter_code": {
+            "type": "string",
+            "title": "Inverter Code"
+          },
+          "lost_kwh": {
+            "type": "number",
+            "title": "Lost Kwh"
+          },
+          "low_minutes": {
+            "type": "number",
+            "title": "Low Minutes"
+          },
+          "worst_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worst Ratio"
+          },
+          "lost_lkr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lost Lkr",
+            "description": "null when no tariff is configured"
+          }
+        },
+        "type": "object",
+        "required": [
+          "string_id",
+          "string_code",
+          "inverter_code",
+          "lost_kwh",
+          "low_minutes",
+          "worst_ratio",
+          "lost_lkr"
+        ],
+        "title": "StringLossResponse"
       },
       "StringMonitoredPatch": {
         "properties": {
@@ -5461,6 +5933,10 @@
       "description": "String readings, environment history, and latest values."
     },
     {
+      "name": "performance",
+      "description": "Daily performance ratio, string energy lost, and its LKR value, with CSV and PDF exports."
+    },
+    {
       "name": "cycles",
       "description": "Ingestion cycles, potential flags, and evaluations."
     },
@@ -5478,7 +5954,7 @@
     },
     {
       "name": "configuration",
-      "description": "Non-secret detection, baseline, ingestion, and notification settings."
+      "description": "Non-secret detection, baseline, ingestion, notification, and economics settings."
     },
     {
       "name": "operations",

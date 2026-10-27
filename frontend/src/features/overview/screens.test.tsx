@@ -16,6 +16,7 @@ import ingestion from './fixtures/ingestion.json' with { type: 'json' }
 import overview from './fixtures/overview.json' with { type: 'json' }
 import { IngestionPage } from './IngestionPage.tsx'
 import { OverviewPage } from './OverviewPage.tsx'
+import { performanceFixture } from '../reports/fixtures.ts'
 import { DAILY_YIELD_ROUTE_MISSING, PLANT_READINGS_ROUTE_MISSING } from './yieldToday.ts'
 
 configure({ asyncUtilTimeout: 5_000 })
@@ -58,6 +59,7 @@ const server = setupServer(
   http.get(`${origin}/api/v1/plants/:plantId/plant-reading`, () => HttpResponse.json(reading)),
   http.get(`${origin}/api/v1/plants/:plantId/plant-readings`, () => HttpResponse.json(plantReadingsToday)),
   http.get(`${origin}/api/v1/plants/:plantId/environment`, () => HttpResponse.json(environment)),
+  http.get(`${origin}/api/v1/plants/:plantId/performance`, () => HttpResponse.json(performanceFixture())),
   http.get(`${origin}/api/v1/plants/:plantId/flags`, () => HttpResponse.json(overview.flags)),
   http.get(`${origin}/api/v1/plants/:plantId/alerts`, ({ request }) => alertsResponse(request)),
   http.get(`${origin}/api/v1/plants/:plantId/cycles`, () => HttpResponse.json(ingestion.cycles)),

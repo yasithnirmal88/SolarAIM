@@ -29,3 +29,15 @@ against the dev stack (mock source, replayed 2026-09-28 data).
   `frontend/e2e/heatmap-252.spec.ts` at 1366×768 from the route-mocked fixture
   `frontend/e2e/fixtures/plant252.ts`. All 252 cells, the 9 inverter labels and
   the 28 column numbers are on screen with no scrolling.
+
+## Task 5: performance ratio and energy lost
+Dev data, week of 2026-10-26 (plant time). The "set" shots use example values
+entered for the screenshots only (tariff 37 LKR/kWh, DC capacity 2,000 kWp);
+neither is a real plant figure, and both were cleared again afterwards.
+- `t5-reports-unset.png`: `/reports` with no tariff or capacity. PR and LKR read
+  "—" and both hints link to Settings → Economics.
+- `t5-reports-set.png`, `t5-reports-set-dark.png`: the same week with both set.
+- `t5-overview-performance-unset.png`, `t5-overview-performance.png`,
+  `t5-overview-performance-dark.png`: Overview "Performance, last 7 days" card.
+- `t5-settings-economics.png`: `/settings#settings-economics`, both values "Not
+  set".

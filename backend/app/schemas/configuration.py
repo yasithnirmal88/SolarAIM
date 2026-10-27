@@ -4,7 +4,7 @@ from app.schemas.common import RequestSchema, ResponseSchema
 
 
 ConfigurationCategory = Literal[
-    "detection", "baseline", "ingestion", "notifications"
+    "detection", "baseline", "ingestion", "notifications", "economics"
 ]
 
 

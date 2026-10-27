@@ -186,6 +186,37 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
   return (await response.json()) as T
 }
 
+/** GET a file (CSV, PDF) with the session token and return it as a Blob. */
+export async function getBlob(path: string): Promise<Blob> {
+  const headers: Record<string, string> = {}
+  const token = getAccessToken()
+  if (token !== null && token !== '') {
+    headers.Authorization = `Bearer ${token}`
+  }
+  let response: Response
+  try {
+    response = await fetch(`${apiOrigin()}${path}`, { method: 'GET', headers, credentials: 'omit' })
+  } catch (error) {
+    if (error instanceof TypeError) {
+      noteFetchFailure()
+    }
+    throw error
+  }
+  noteNetworkSuccess()
+  if (!response.ok) {
+    const error = await readApiError(response)
+    if (response.status === 401) {
+      clearSession()
+      sendToLogin()
+    }
+    if (response.status === 403) {
+      handleForbidden(path, error)
+    }
+    throw error
+  }
+  return response.blob()
+}
+
 export const api = {
   get<T>(path: string): Promise<T | null> {
     return request<T>('GET', path)

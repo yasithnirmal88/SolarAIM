@@ -10,6 +10,7 @@ import { firstPayload } from '../../lib/chartPayload.ts'
 import { useChartPalette } from '../../app/chartPalette.ts'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
 import { useSelectedPlant } from '../../app/selectedPlant.ts'
+import { PerformanceCard } from '../reports/PerformanceCard.tsx'
 import { apiErrorMessage } from '../../lib/apiError.ts'
 import { formatEnergyKwh, formatIrradiance, formatPowerKw } from '../../lib/format.ts'
 import {
@@ -452,6 +453,7 @@ export function OverviewPage() {
           <p className="aim-meta" style={{ marginTop: 6 }}>Grey in range · orange low · blue high · hatched no baseline · outlined no data</p>
         </section>
       </div>
+      <PerformanceCard plantId={plantId} timeZone={timeZone} />
     </Stack>
   )
 }

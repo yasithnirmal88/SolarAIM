@@ -8,6 +8,7 @@ from app.api.v1.configuration import router as configuration_router
 from app.api.v1.cycles import router as cycles_router
 from app.api.v1.maintenance import router as maintenance_router
 from app.api.v1.operations import router as operations_router
+from app.api.v1.performance import router as performance_router
 from app.api.v1.readings import router as readings_router
 from app.api.v1.users import router as users_router
 
@@ -30,6 +31,13 @@ OPENAPI_TAGS: list[dict[str, str]] = [
         "description": "String readings, environment history, and latest values.",
     },
     {
+        "name": "performance",
+        "description": (
+            "Daily performance ratio, string energy lost, and its LKR value, "
+            "with CSV and PDF exports."
+        ),
+    },
+    {
         "name": "cycles",
         "description": "Ingestion cycles, potential flags, and evaluations.",
     },
@@ -48,7 +56,8 @@ OPENAPI_TAGS: list[dict[str, str]] = [
     {
         "name": "configuration",
         "description": (
-            "Non-secret detection, baseline, ingestion, and notification settings."
+            "Non-secret detection, baseline, ingestion, notification, and "
+            "economics settings."
         ),
     },
     {
@@ -72,6 +81,7 @@ router = APIRouter(prefix="/api/v1")
 router.include_router(auth_router)
 router.include_router(assets_router)
 router.include_router(readings_router)
+router.include_router(performance_router)
 router.include_router(cycles_router)
 router.include_router(baselines_router)
 router.include_router(alerts_router)
