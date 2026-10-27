@@ -23,3 +23,9 @@ against the dev stack (mock source, replayed 2026-09-28 data).
   with the searchable asset picker filtered by "PV1".
 - `t3-alert-drawer.png`, `t3-alert-drawer-dark.png`: Alert detail in a right-side
   drawer at `/alerts?alert=<id>` with "Open full page".
+
+## Task 4: 252-string plant (9 × 28)
+- `t4-heatmap-252-light.png`, `t4-heatmap-252-dark.png`: written by
+  `frontend/e2e/heatmap-252.spec.ts` at 1366×768 from the route-mocked fixture
+  `frontend/e2e/fixtures/plant252.ts`. All 252 cells, the 9 inverter labels and
+  the 28 column numbers are on screen with no scrolling.

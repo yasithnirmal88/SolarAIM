@@ -171,7 +171,7 @@ export function HeatmapGrid({
         </span>
         {Array.from({ length: columns }, (_, index) => (
           <span key={index} className="aim-matrix-colhead">
-            {index % 2 === 0 ? index + 1 : ''}
+            {columns <= 32 || index % 2 === 0 ? index + 1 : ''}
           </span>
         ))}
         <span className="aim-matrix-colhead" style={{ textAlign: 'right' }}>

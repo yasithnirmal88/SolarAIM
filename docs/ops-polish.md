@@ -84,3 +84,17 @@ source), or mark those strings unmonitored if they are not wired.
 - **Alerts**: clicking an alarm opens the detail in a right-side drawer. The URL
   is `/alerts?alert=<id>`, so it can be shared or reloaded; "Open full page"
   still goes to `/alerts/<id>`. Both use the same `AlertDetail` component.
+
+## Task 4: 252-string plant at 1366×768
+
+- Fixture: `frontend/e2e/fixtures/plant252.ts` serves a read-only demo plant of
+  9 inverters × 28 strings through Playwright route mocks (deterministic
+  deviations, a few low/high/zero/no-data cells and one unmonitored string). It is
+  test/demo only and never written to a database.
+- Spec: `frontend/e2e/heatmap-252.spec.ts` (light and dark) asserts that all 252
+  cells sit inside the 1366×768 viewport, that nothing between the matrix and the
+  page scrolls, that the 9 row labels are at least 11 px and not truncated, and
+  that the 28 column numbers are at least 10 px and not clipped.
+- Layout change: the existing grid already fitted; the only fix was the column
+  header, which showed every other number. It now numbers every column when
+  there are 32 or fewer (every other above that).
