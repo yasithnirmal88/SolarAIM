@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from app.schemas.common import ResponseSchema
 
@@ -43,3 +43,8 @@ class LatestStringReading(ResponseSchema):
     quality: str
     expected_current_a: float | None = None
     deviation_ratio: float | None = None
+
+
+class DailyYieldPoint(ResponseSchema):
+    date: date
+    yield_kwh: float

@@ -8,7 +8,7 @@ The process serves a versioned JSON API under `/api/v1`. Interactive documents a
 | `http://127.0.0.1:8000/redoc` | ReDoc |
 | `http://127.0.0.1:8000/openapi.json` | The live OpenAPI document |
 
-The committed copy of that document is [`docs/openapi.json`](openapi.json), written from `app.openapi()` on 2026-10-27 with `APP_ENV=development`. It has 44 paths. The `info` block is the FastAPI default (`title` `FastAPI`, `version` `0.1.0`). Tags match the route modules: auth, assets, readings, cycles, baselines, alerts, maintenance, configuration, operations, users, and health.
+The committed copy of that document is [`docs/openapi.json`](openapi.json), written from `app.openapi()` on 2026-10-27 with `APP_ENV=development`. It has 45 paths. The `info` block is the FastAPI default (`title` `FastAPI`, `version` `0.1.0`). Tags match the route modules: auth, assets, readings, cycles, baselines, alerts, maintenance, configuration, operations, users, and health.
 
 Start the server from `backend/` with `uv run uvicorn app.main:app --reload`. The default listen address is `http://127.0.0.1:8000`.
 
@@ -92,6 +92,8 @@ Cycles, flags, alerts, and maintenance take `limit` (default 50, maximum 200) an
 `GET /plants/{id}/plant-reading` returns one object: `observed_at`, `active_power_kw`, `daily_yield_kwh`, and `total_yield_kwh`. It is the latest `plant_readings` row by `observed_at`. A plant with no stored row is 200 and every field is null. A missing plant is 404 `not_found`.
 
 `GET /plants/{id}/plant-readings` returns the same fields for every row in `[from, to)`. `daily_yield_kwh` is the cumulative yield for the plant's local day at that instant, not the energy produced in the interval. An hourly yield bar is the difference between `daily_yield_kwh` values. A missing plant is 404 `not_found`. A range longer than 7 days is 400 `validation_error`.
+
+`GET /plants/{id}/daily-yield?from=YYYY-MM-DD&to=YYYY-MM-DD` returns one item per plant-local calendar day in the half-open date range `[from, to)`: `date` and `yield_kwh`. `yield_kwh` is the largest `daily_yield_kwh` stored for that local day, which is the day's yield so far. A day with no stored plant reading is omitted. The range may be up to 366 days, so a whole year fits in one request. An empty or longer range is 400 `validation_error`. A missing plant is 404 `not_found`. The Overview Month view draws these rows as daily bars and the Year view sums them per month.
 
 Each flag item includes `window_start` and `window_end` from the ingestion cycle in `last_abnormal_cycle_id`. Both are null when that id is null.
 
@@ -183,6 +185,7 @@ Every route except login and the two health checks declares a permission. The to
 | `GET` | `/api/v1/plants/{plant_id}/latest` | `view` |
 | `GET` | `/api/v1/plants/{plant_id}/plant-reading` | `view` |
 | `GET` | `/api/v1/plants/{plant_id}/plant-readings` | `view` |
+| `GET` | `/api/v1/plants/{plant_id}/daily-yield` | `view` |
 | `GET` | `/api/v1/plants/{plant_id}/cycles` | `view` |
 | `GET` | `/api/v1/cycles/{cycle_id}` | `view` |
 | `GET` | `/api/v1/plants/{plant_id}/flags` | `view` |

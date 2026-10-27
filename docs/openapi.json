@@ -826,6 +826,75 @@
         }
       }
     },
+    "/api/v1/plants/{plant_id}/daily-yield": {
+      "get": {
+        "tags": [
+          "readings"
+        ],
+        "summary": "List daily plant yield",
+        "description": "Return one row per plant-local calendar day in the half-open date range [from, to), at most 366 days. yield_kwh is the largest daily_yield_kwh stored for that day, which is the day's yield so far. Days with no plant reading are omitted.",
+        "operationId": "list_daily_yield_api_v1_plants__plant_id__daily_yield_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plant Id"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_DailyYieldPoint_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/plants/{plant_id}/cycles": {
       "get": {
         "tags": [
@@ -1946,7 +2015,7 @@
           "operations"
         ],
         "summary": "Run one ingestion cycle",
-        "description": "Ingest one window and evaluate it. Returns the cycle report.",
+        "description": "Ingest one window and evaluate it when the window starts at or after the latest evaluated window for the source. An older or repeated window is ingested and reported as skipped.",
         "operationId": "run_cycle_api_v1_operations_run_cycle_post",
         "requestBody": {
           "content": {
@@ -3083,6 +3152,25 @@
         ],
         "title": "CycleEvaluationSummary"
       },
+      "DailyYieldPoint": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "yield_kwh": {
+            "type": "number",
+            "title": "Yield Kwh"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "yield_kwh"
+        ],
+        "title": "DailyYieldPoint"
+      },
       "EnvironmentReadingPoint": {
         "properties": {
           "observed_at": {
@@ -4112,6 +4200,39 @@
           "offset"
         ],
         "title": "Page[AlertResponse]"
+      },
+      "Page_DailyYieldPoint_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DailyYieldPoint"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[DailyYieldPoint]"
       },
       "Page_EnvironmentReadingPoint_": {
         "properties": {

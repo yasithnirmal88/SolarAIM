@@ -7,7 +7,8 @@ memoised per distinct timestamp. This module does not call the source.
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
@@ -21,6 +22,7 @@ from app.services.baseline.lookup import (
 )
 
 _MAX_RANGE = timedelta(days=7)
+_MAX_YIELD_DAYS = 366
 
 
 @dataclass(frozen=True)
@@ -48,6 +50,12 @@ class PlantReadingPoint:
     active_power_kw: float | None
     daily_yield_kwh: float | None
     total_yield_kwh: float | None
+
+
+@dataclass(frozen=True)
+class DailyYieldValue:
+    day: date
+    yield_kwh: float
 
 
 @dataclass(frozen=True)
@@ -227,6 +235,23 @@ class ReadingService:
             )
             for row in rows
         ]
+
+    def daily_yield(
+        self, plant_id: uuid.UUID, first_day: date, end_day: date
+    ) -> list[DailyYieldValue]:
+        """Yield per plant-local day in ``[first_day, end_day)``; days with no reading are absent."""
+        plant = self._assets.get_plant(plant_id)
+        if plant is None:
+            raise NotFoundError(f"plant {plant_id} does not exist")
+        if end_day <= first_day:
+            raise ValidationError("to must be after from")
+        if (end_day - first_day).days > _MAX_YIELD_DAYS:
+            raise ValidationError(f"range longer than {_MAX_YIELD_DAYS} days")
+        zone = ZoneInfo(plant.timezone)
+        start = datetime.combine(first_day, time(), tzinfo=zone)
+        end = datetime.combine(end_day, time(), tzinfo=zone)
+        rows = self._telemetry.daily_yield_in_range(plant_id, start, end, plant.timezone)
+        return [DailyYieldValue(day=day, yield_kwh=total) for day, total in rows]
 
     def _irradiance(
         self,

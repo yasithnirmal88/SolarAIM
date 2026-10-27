@@ -348,6 +348,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plants/{plant_id}/daily-yield": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List daily plant yield
+         * @description Return one row per plant-local calendar day in the half-open date range [from, to), at most 366 days. yield_kwh is the largest daily_yield_kwh stored for that day, which is the day's yield so far. Days with no plant reading are omitted.
+         */
+        get: operations["list_daily_yield_api_v1_plants__plant_id__daily_yield_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plants/{plant_id}/cycles": {
         parameters: {
             query?: never;
@@ -719,7 +739,7 @@ export interface paths {
         put?: never;
         /**
          * Run one ingestion cycle
-         * @description Ingest one window and evaluate it. Returns the cycle report.
+         * @description Ingest one window and evaluate it when the window starts at or after the latest evaluated window for the source. An older or repeated window is ingested and reported as skipped.
          */
         post: operations["run_cycle_api_v1_operations_run_cycle_post"];
         delete?: never;
@@ -1194,6 +1214,16 @@ export interface components {
              */
             recoveries: number;
         };
+        /** DailyYieldPoint */
+        DailyYieldPoint: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Yield Kwh */
+            yield_kwh: number;
+        };
         /** EnvironmentReadingPoint */
         EnvironmentReadingPoint: {
             /**
@@ -1571,6 +1601,17 @@ export interface components {
         Page_AlertResponse_: {
             /** Items */
             items: components["schemas"]["AlertResponse"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** Page[DailyYieldPoint] */
+        Page_DailyYieldPoint_: {
+            /** Items */
+            items: components["schemas"]["DailyYieldPoint"][];
             /** Total */
             total: number;
             /** Limit */
@@ -2454,6 +2495,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_PlantReadingHistoryPoint_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_daily_yield_api_v1_plants__plant_id__daily_yield_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                plant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_DailyYieldPoint_"];
                 };
             };
             /** @description Validation Error */

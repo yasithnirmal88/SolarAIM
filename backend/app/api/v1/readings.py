@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -9,6 +10,7 @@ from app.api.deps import get_app_session, get_telemetry_session, require_permiss
 from app.models.application.user import User
 from app.schemas.common import Page
 from app.schemas.readings import (
+    DailyYieldPoint,
     EnvironmentReadingPoint,
     LatestStringReading,
     PlantReadingHistoryPoint,
@@ -192,3 +194,30 @@ def list_plant_readings(
         plant_id, bounds.from_, bounds.to
     )
     return _page([_plant_history_point(point) for point in points])
+
+
+@router.get(
+    "/plants/{plant_id}/daily-yield",
+    summary="List daily plant yield",
+    description=(
+        "Return one row per plant-local calendar day in the half-open date range "
+        "[from, to), at most 366 days. yield_kwh is the largest daily_yield_kwh "
+        "stored for that day, which is the day's yield so far. "
+        "Days with no plant reading are omitted."
+    ),
+)
+def list_daily_yield(
+    plant_id: uuid.UUID,
+    request: Request,
+    from_: Annotated[date, Query(alias="from")],
+    to: date,
+    _user: User = Depends(require_permission("view")),
+    application: Session = Depends(get_app_session),
+    telemetry: Session = Depends(get_telemetry_session),
+) -> Page[DailyYieldPoint]:
+    values = _readings(request, application, telemetry).daily_yield(
+        plant_id, from_, to
+    )
+    return _page(
+        [DailyYieldPoint(date=value.day, yield_kwh=value.yield_kwh) for value in values]
+    )

@@ -643,3 +643,121 @@ def test_plant_readings_are_half_open_and_ascending(
     assert body["items"][0]["active_power_kw"] == 1.0
     assert body["items"][0]["daily_yield_kwh"] == 12.5
     assert body["items"][0]["total_yield_kwh"] == 400.0
+
+
+def _plant_yield(
+    session: Session,
+    plant_id: uuid.UUID,
+    observed_at: datetime,
+    daily_yield_kwh: float | None,
+) -> None:
+    session.add(
+        PlantReading(
+            plant_id=plant_id,
+            observed_at=observed_at,
+            ingestion_cycle_id=uuid.uuid4(),
+            source_key="fake",
+            active_power_kw=1.0,
+            daily_yield_kwh=daily_yield_kwh,
+            total_yield_kwh=400.0,
+        )
+    )
+
+
+def test_daily_yield_takes_the_largest_value_per_plant_local_day(
+    application_session: Session,
+    telemetry_session: Session,
+    asset_factory: AssetFactory,
+    client: TestClient,
+    headers: dict[str, str],
+) -> None:
+    plant = asset_factory.plant()
+    other = asset_factory.plant()
+    application_session.commit()
+    # Asia/Colombo is UTC+05:30. 2026-01-14T19:00Z is 15 January 00:30 local,
+    # so it belongs to the 15th even though its UTC date is the 14th.
+    rows = (
+        (datetime(2026, 1, 14, 18, 0, tzinfo=UTC), 900.0),  # 14 Jan 23:30 local
+        (datetime(2026, 1, 14, 19, 0, tzinfo=UTC), 0.0),  # 15 Jan 00:30 local
+        (datetime(2026, 1, 15, 6, 0, tzinfo=UTC), 120.5),
+        (datetime(2026, 1, 15, 12, 0, tzinfo=UTC), 250.0),
+        (datetime(2026, 1, 15, 13, 0, tzinfo=UTC), None),
+        (datetime(2026, 1, 16, 6, 0, tzinfo=UTC), 75.0),
+        (datetime(2026, 1, 17, 6, 0, tzinfo=UTC), 999.0),  # outside [from, to)
+    )
+    for observed_at, value in rows:
+        _plant_yield(telemetry_session, plant.id, observed_at, value)
+    _plant_yield(telemetry_session, other.id, datetime(2026, 1, 15, 6, tzinfo=UTC), 5000.0)
+    telemetry_session.commit()
+
+    response = client.get(
+        f"{_PLANTS}/{plant.id}/daily-yield",
+        params={"from": "2026-01-14", "to": "2026-01-17"},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["items"] == [
+        {"date": "2026-01-14", "yield_kwh": 900.0},
+        {"date": "2026-01-15", "yield_kwh": 250.0},
+        {"date": "2026-01-16", "yield_kwh": 75.0},
+    ]
+    assert body["total"] == 3
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"from": "2026-01-15", "to": "2026-01-15"},
+        {"from": "2026-01-16", "to": "2026-01-15"},
+        {"from": "2025-01-01", "to": "2026-01-03"},
+    ],
+)
+def test_daily_yield_rejects_an_empty_or_too_long_range(
+    application_session: Session,
+    asset_factory: AssetFactory,
+    client: TestClient,
+    headers: dict[str, str],
+    params: dict[str, str],
+) -> None:
+    plant = asset_factory.plant()
+    application_session.commit()
+
+    response = client.get(
+        f"{_PLANTS}/{plant.id}/daily-yield", params=params, headers=headers
+    )
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_daily_yield_accepts_a_full_year(
+    application_session: Session,
+    asset_factory: AssetFactory,
+    client: TestClient,
+    headers: dict[str, str],
+) -> None:
+    plant = asset_factory.plant()
+    application_session.commit()
+
+    response = client.get(
+        f"{_PLANTS}/{plant.id}/daily-yield",
+        params={"from": "2026-01-01", "to": "2027-01-01"},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["items"] == []
+
+
+def test_daily_yield_needs_a_token_and_a_known_plant(
+    client: TestClient, headers: dict[str, str]
+) -> None:
+    params = {"from": "2026-01-15", "to": "2026-01-16"}
+    path = f"{_PLANTS}/{_MISSING}/daily-yield"
+
+    assert client.get(path, params=params).status_code == 401
+    missing = client.get(path, params=params, headers=headers)
+    assert missing.status_code == 404
+    assert missing.json()["error"]["code"] == "not_found"

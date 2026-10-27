@@ -1,10 +1,11 @@
 import uuid
 from collections.abc import Callable, Sequence
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from enum import StrEnum
 from typing import NamedTuple
 
 from sqlalchemy import (
+    Date,
     DateTime,
     Exists,
     Uuid,
@@ -143,6 +144,28 @@ class TelemetryRepository(Repository):
             .order_by(PlantReading.observed_at, PlantReading.source_key)
         )
         return list(self._session.scalars(statement).all())
+
+    def daily_yield_in_range(
+        self, plant_id: uuid.UUID, start: datetime, end: datetime, timezone: str
+    ) -> list[tuple[date, float]]:
+        """Largest ``daily_yield_kwh`` per plant-local calendar day in ``[start, end)``.
+
+        ``daily_yield_kwh`` is cumulative for the local day and resets at local
+        midnight, so the largest value of a day is that day's yield so far.
+        """
+        local_day = cast(func.timezone(timezone, PlantReading.observed_at), Date)
+        statement = (
+            select(local_day, func.max(PlantReading.daily_yield_kwh))
+            .where(
+                PlantReading.plant_id == plant_id,
+                PlantReading.observed_at >= start,
+                PlantReading.observed_at < end,
+                PlantReading.daily_yield_kwh.is_not(None),
+            )
+            .group_by(local_day)
+            .order_by(local_day)
+        )
+        return [(day, float(total)) for day, total in self._session.execute(statement)]
 
     def latest_string_observed_at(
         self, string_ids: Sequence[uuid.UUID]
