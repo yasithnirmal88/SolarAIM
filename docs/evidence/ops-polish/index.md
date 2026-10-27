@@ -53,3 +53,10 @@ expires on its own.
 - `t6-alert-shelved-drawer.png`, `t6-alert-shelved-drawer-dark.png`: drawer with
   "Unshelve" and the "Shelved until" row.
 - `t6-settings-delivery-mode.png`: Notifications settings with `delivery_mode`.
+
+## Task 7: code splitting
+These look the same as before. The point is that they render from lazy chunks.
+- `t7-overview-lazy.png`, `t7-overview-lazy-dark.png`: Overview with the
+  "Month" yield chart, which loads from `OverviewCharts-*.js` (recharts in
+  `CartesianChart-*.js`).
+- `t7-heatmap-lazy.png`: `/inverters` from the `HeatmapPage-*.js` chunk.
