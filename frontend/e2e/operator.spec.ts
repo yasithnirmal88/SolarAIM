@@ -53,7 +53,7 @@ test('operator sees the flag, acknowledges the alert, creates a task, and toggle
   await expect(flagRow.getByRole('cell', { name: 'Flag low_current', exact: true })).toBeVisible()
   await expect(flagRow.getByText('Alert', { exact: true })).toHaveCount(0)
 
-  await page.getByRole('link', { name: 'Alerts' }).click()
+  await page.getByRole('link', { name: 'Alerts', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Alerts' })).toBeVisible()
   await page.locator(`a[href="/alerts?alert=${scenario.alertId}"]`).click()
   await expect(page).toHaveURL(new RegExp(`/alerts\\?alert=${scenario.alertId}$`))

@@ -217,3 +217,32 @@ Tests:
 - digest template and delivery mode parsing in `test_notification_templates.py`
 - `frontend/src/features/alerts/shelf.test.ts`
 - 4 new alerts screen tests and a Settings PUT test
+
+## Task 7: code splitting
+
+- `src/app/router.tsx` loads every page with `React.lazy`. Each route sits in a
+  `Suspense` with a "Loading page" skeleton inside the app shell, so the header
+  and navigation stay on screen while a page chunk loads.
+- recharts is out of the Overview page chunk. The Sparkline, yield bars and
+  power area charts are in `features/overview/OverviewCharts.tsx`, which loads
+  lazily with a chart skeleton as the fallback. The String detail chart
+  (`StringChart.tsx`) is already in its route chunk. The heatmap is in the
+  `HeatmapPage` route chunk.
+- Build, before and after:
+
+| | Before (936c98f) | After |
+|---|---|---|
+| Main chunk `index-*.js` | 1,146.66 kB (gzip 338.06 kB), with the >500 kB warning | 403.14 kB (gzip 127.54 kB), no warning |
+| recharts | in the main chunk | `CartesianChart-*.js` 354.57 kB, shared by Overview charts and String detail |
+| Largest page chunks | — | StringDetailPage 34.5 kB, OverviewCharts 36.7 kB, OverviewPage 21.7 kB, HeatmapPage 13.8 kB |
+| PWA precache | 13 entries (1,443 KiB) | 62 entries (1,470 KiB) |
+
+- The PWA still precaches everything: `globPatterns` already matched
+  `**/*.js`, so every lazy chunk is in the precache manifest. Offline
+  navigation to a page not opened before still works.
+- The offline e2e (`e2e/offline.spec.ts`, both tests) passes. See the Task 8
+  run.
+- e2e fix found on the way: the Task 5 "set tariff in Settings" hint made
+  `getByRole('link', { name: 'Settings' })` match two links. Navigation
+  link lookups in the e2e specs now use `exact: true`.
+- The chunk size warning limit is unchanged (Vite default, 500 kB).
