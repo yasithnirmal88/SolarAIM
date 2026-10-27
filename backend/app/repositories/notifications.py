@@ -54,3 +54,24 @@ class NotificationHistoryRepository(Repository):
             .order_by(NotificationHistory.created_at, NotificationHistory.id)
         )
         return list(self._session.scalars(statement).all())
+
+    def digest_exists(self, recipient: str, window_start: datetime) -> bool:
+        statement = select(NotificationHistory.id).where(
+            NotificationHistory.kind == "digest",
+            NotificationHistory.recipient == recipient,
+            NotificationHistory.window_start == window_start,
+        )
+        return self._session.scalar(statement) is not None
+
+    def list_digests(self, limit: int) -> list[NotificationHistory]:
+        """Digest rows, newest window first."""
+        statement = (
+            select(NotificationHistory)
+            .where(NotificationHistory.kind == "digest")
+            .order_by(
+                NotificationHistory.window_start.desc(),
+                NotificationHistory.recipient,
+            )
+            .limit(limit)
+        )
+        return list(self._session.scalars(statement).all())

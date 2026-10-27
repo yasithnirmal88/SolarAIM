@@ -5,8 +5,18 @@ import httpx
 import pytest
 
 from app.main import create_app
-from app.scheduler.jobs import run_ingestion_tick, run_notification_retry
-from app.scheduler.runner import INGESTION_JOB_ID, NOTIFICATION_RETRY_JOB_ID
+from app.scheduler.jobs import (
+    run_ingestion_tick,
+    run_notification_digest,
+    run_notification_retry,
+    run_shelf_expiry,
+)
+from app.scheduler.runner import (
+    INGESTION_JOB_ID,
+    NOTIFICATION_DIGEST_JOB_ID,
+    NOTIFICATION_RETRY_JOB_ID,
+    SHELF_EXPIRY_JOB_ID,
+)
 from app.scheduler.windows import due_window_starts, floor_to_interval
 from tests.unit.test_config import _settings
 
@@ -84,7 +94,17 @@ def test_ingestion_job_is_registered_when_enabled(
                 assert retry.coalesce is True
                 assert retry.max_instances == 1
                 assert retry.trigger.interval == timedelta(minutes=5)
-                assert len(app.state.scheduler.get_jobs()) == 2
+                digest = app.state.scheduler.get_job(NOTIFICATION_DIGEST_JOB_ID)
+                assert digest is not None
+                assert digest.func is run_notification_digest
+                assert digest.coalesce is True
+                assert digest.max_instances == 1
+                assert "minute='1'" in str(digest.trigger)
+                shelf = app.state.scheduler.get_job(SHELF_EXPIRY_JOB_ID)
+                assert shelf is not None
+                assert shelf.func is run_shelf_expiry
+                assert shelf.trigger.interval == timedelta(minutes=1)
+                assert len(app.state.scheduler.get_jobs()) == 4
 
     asyncio.run(request())
     assert app.state.scheduler.running is False

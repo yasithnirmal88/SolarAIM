@@ -588,6 +588,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plants/{plant_id}/alert-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List alert groups
+         * @description Group a plant's alerts by string and fingerprint (type), with the count, first detection, last seen time and the newest alert. Status and severity filter the alerts before grouping. Newest last seen first.
+         */
+        get: operations["list_alert_groups_api_v1_plants__plant_id__alert_groups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/alerts/{alert_id}": {
         parameters: {
             query?: never;
@@ -662,6 +682,46 @@ export interface paths {
          * @description Resolve an open or acknowledged alert. A note is required.
          */
         post: operations["resolve_alert_api_v1_alerts__alert_id__resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alerts/{alert_id}/shelve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Shelve an alert
+         * @description Hide an open or acknowledged alert for 2 hours. Shelving again restarts the period. It unshelves by itself when the period ends. Needs the acknowledge permission. Audited.
+         */
+        post: operations["shelve_alert_api_v1_alerts__alert_id__shelve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alerts/{alert_id}/unshelve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unshelve an alert
+         * @description End a shelf early. Needs the acknowledge permission. Audited.
+         */
+        post: operations["unshelve_alert_api_v1_alerts__alert_id__unshelve_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -932,6 +992,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/digests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List notification digests
+         * @description Return the newest hourly digest deliveries, one row per recipient and window, with the current delivery mode.
+         */
+        get: operations["list_digests_api_v1_operations_digests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/send-digest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the hourly digest now
+         * @description Send the digest for the previous whole UTC hour, as the hourly job does. Does nothing unless notifications.delivery_mode is hourly_digest. A recipient that already has this window is skipped.
+         */
+        post: operations["send_digest_api_v1_operations_send_digest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -1045,8 +1145,53 @@ export interface components {
             resolved_at: string | null;
             /** Resolution Note */
             resolution_note: string | null;
+            /**
+             * Shelved
+             * @description True while shelved_until is in the future.
+             * @default false
+             */
+            shelved: boolean;
+            /** Shelved Until */
+            shelved_until?: string | null;
+            /** Shelved By */
+            shelved_by?: string | null;
+            /** Shelved At */
+            shelved_at?: string | null;
             /** Timeline */
             timeline?: components["schemas"]["EvaluationResponse"][];
+        };
+        /**
+         * AlertGroupResponse
+         * @description Alerts on one string with one fingerprint (type).
+         */
+        AlertGroupResponse: {
+            /**
+             * String Id
+             * Format: uuid
+             */
+            string_id: string;
+            /** Fingerprint */
+            fingerprint: string;
+            /** Count */
+            count: number;
+            /** Active Count */
+            active_count: number;
+            /**
+             * Severity
+             * @description Highest severity in the group.
+             */
+            severity: string;
+            /**
+             * First Detected At
+             * Format: date-time
+             */
+            first_detected_at: string;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+            latest: components["schemas"]["AlertResponse"];
         };
         /** AlertResolveRequest */
         AlertResolveRequest: {
@@ -1098,6 +1243,18 @@ export interface components {
             resolved_at: string | null;
             /** Resolution Note */
             resolution_note: string | null;
+            /**
+             * Shelved
+             * @description True while shelved_until is in the future.
+             * @default false
+             */
+            shelved: boolean;
+            /** Shelved Until */
+            shelved_until?: string | null;
+            /** Shelved By */
+            shelved_by?: string | null;
+            /** Shelved At */
+            shelved_at?: string | null;
         };
         /** AssetMappingProposalResponse */
         AssetMappingProposalResponse: {
@@ -1341,6 +1498,55 @@ export interface components {
             string_readings: number;
             /** Strings */
             strings: components["schemas"]["StringLossResponse"][];
+        };
+        /** DigestHistoryItem */
+        DigestHistoryItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Recipient */
+            recipient: string;
+            /**
+             * Window Start
+             * Format: date-time
+             */
+            window_start: string;
+            /**
+             * Window End
+             * Format: date-time
+             */
+            window_end: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "sent" | "failed";
+            /** Attempts */
+            attempts: number;
+            /** Last Error */
+            last_error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** DigestHistoryResponse */
+        DigestHistoryResponse: {
+            /**
+             * Delivery Mode
+             * @enum {string}
+             */
+            delivery_mode: "immediate" | "hourly_digest";
+            /** Items */
+            items: components["schemas"]["DigestHistoryItem"][];
         };
         /** EnvironmentReadingPoint */
         EnvironmentReadingPoint: {
@@ -1685,11 +1891,14 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Alert Id */
+            alert_id: string | null;
             /**
-             * Alert Id
-             * Format: uuid
+             * Kind
+             * @default alert
+             * @enum {string}
              */
-            alert_id: string;
+            kind: "alert" | "digest";
             /** Channel */
             channel: string;
             /** Recipient */
@@ -1718,6 +1927,17 @@ export interface components {
         NotificationHistoryResponse: {
             /** Items */
             items: components["schemas"]["NotificationHistoryItem"][];
+        };
+        /** Page[AlertGroupResponse] */
+        Page_AlertGroupResponse_: {
+            /** Items */
+            items: components["schemas"]["AlertGroupResponse"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
         };
         /** Page[AlertResponse] */
         Page_AlertResponse_: {
@@ -1979,6 +2199,16 @@ export interface components {
             /** Error Summary */
             error_summary: string | null;
             evaluation?: components["schemas"]["CycleEvaluationSummary"] | null;
+        };
+        /** SendDigestResponse */
+        SendDigestResponse: {
+            /**
+             * Delivery Mode
+             * @enum {string}
+             */
+            delivery_mode: "immediate" | "hourly_digest";
+            /** Written */
+            written: number;
         };
         /** SourceHealthResponse */
         SourceHealthResponse: {
@@ -3083,6 +3313,8 @@ export interface operations {
                 offset?: number;
                 status?: string | null;
                 severity?: string | null;
+                /** @description true: only shelved alerts. false: hide shelved alerts. */
+                shelved?: boolean | null;
             };
             header?: never;
             path: {
@@ -3099,6 +3331,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_AlertResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_alert_groups_api_v1_plants__plant_id__alert_groups_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                status?: string | null;
+                severity?: string | null;
+            };
+            header?: never;
+            path: {
+                plant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_AlertGroupResponse_"];
                 };
             };
             /** @description Validation Error */
@@ -3219,6 +3487,68 @@ export interface operations {
                 "application/json": components["schemas"]["AlertResolveRequest"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shelve_alert_api_v1_alerts__alert_id__shelve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alert_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unshelve_alert_api_v1_alerts__alert_id__unshelve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alert_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -3647,6 +3977,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TestNotificationResponse"];
+                };
+            };
+        };
+    };
+    list_digests_api_v1_operations_digests_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DigestHistoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_digest_api_v1_operations_send_digest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SendDigestResponse"];
                 };
             };
         };

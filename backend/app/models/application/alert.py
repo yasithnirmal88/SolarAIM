@@ -45,3 +45,6 @@ class Alert(ApplicationBase):
     resolved_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     resolution_note: Mapped[str | None] = mapped_column(Text)
+    shelved_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    shelved_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    shelved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

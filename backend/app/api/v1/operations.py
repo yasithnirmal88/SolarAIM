@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, Request
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.api.deps import (
@@ -23,10 +25,14 @@ from app.schemas.operations import (
     SyncAssetsResponse,
 )
 from app.schemas.notifications import (
+    DigestHistoryItem,
+    DigestHistoryResponse,
+    SendDigestResponse,
     TestNotificationResponse,
     TestNotificationResult,
 )
 from app.services.assets.mapping import MappingProposal
+from app.services.notifications.config import HOURLY_DIGEST
 from app.services.notifications.service import NotificationService
 from app.services.operations.service import CycleRun, OperationsService
 
@@ -255,3 +261,61 @@ def test_notification(
             for result in results
         ]
     )
+
+
+def _mode(service: NotificationService) -> Literal["immediate", "hourly_digest"]:
+    return "hourly_digest" if service.delivery_mode() == HOURLY_DIGEST else "immediate"
+
+
+@router.get(
+    "/digests",
+    summary="List notification digests",
+    description=(
+        "Return the newest hourly digest deliveries, one row per recipient "
+        "and window, with the current delivery mode."
+    ),
+)
+def list_digests(
+    request: Request,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    _user: User = Depends(require_permission("view")),
+    application: Session = Depends(get_app_session),
+) -> DigestHistoryResponse:
+    service = NotificationService(application, request.app.state.settings)
+    items: list[DigestHistoryItem] = []
+    for row in service.list_digests(limit):
+        if row.window_start is None or row.window_end is None:
+            continue
+        items.append(
+            DigestHistoryItem(
+                id=row.id,
+                recipient=row.recipient,
+                window_start=row.window_start,
+                window_end=row.window_end,
+                status=row.status,  # type: ignore[arg-type]
+                attempts=row.attempts,
+                last_error=row.last_error,
+                created_at=row.created_at,
+                updated_at=row.updated_at,
+            )
+        )
+    return DigestHistoryResponse(delivery_mode=_mode(service), items=items)
+
+
+@router.post(
+    "/send-digest",
+    summary="Send the hourly digest now",
+    description=(
+        "Send the digest for the previous whole UTC hour, as the hourly job "
+        "does. Does nothing unless notifications.delivery_mode is "
+        "hourly_digest. A recipient that already has this window is skipped."
+    ),
+)
+def send_digest(
+    request: Request,
+    _user: User = Depends(require_permission("run_operations")),
+    application: Session = Depends(get_app_session),
+) -> SendDigestResponse:
+    service = NotificationService(application, request.app.state.settings)
+    written = service.send_digest()
+    return SendDigestResponse(delivery_mode=_mode(service), written=written)

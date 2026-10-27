@@ -16,11 +16,13 @@ import {
   useAlertDetail,
   useAlertNotifications,
   useResolveAlert,
+  useShelveAlert,
   useStringCodes,
   type NotificationHistory,
 } from './queries.ts'
 import { PageTitle } from '../../components/PageTitle.tsx'
 import { AlertMark } from '../../components/StatusMark.tsx'
+import { SHELVE_HOURS, isShelved } from './shelf.ts'
 
 type EvaluationItem = components['schemas']['EvaluationResponse']
 type DeliveryItem = NotificationHistory['items'][number]
@@ -62,6 +64,7 @@ export function AlertDetail({ id }: { readonly id: string }) {
   const canManageMaintenance = useCan('manage_maintenance')
   const acknowledge = useAcknowledgeAlert(id, plantId)
   const resolve = useResolveAlert(id, plantId)
+  const shelf = useShelveAlert(id, plantId)
   const [note, setNote] = useState('')
   const stringIds = useMemo(
     () => (alertQuery.data === undefined ? [] : [alertQuery.data.string_id]),
@@ -93,7 +96,10 @@ export function AlertDetail({ id }: { readonly id: string }) {
     return alertQuery.isPending ? <LinesSkeleton label="Loading alert" lines={5} /> : null
   }
   const canAck = canAcknowledge && alert.status === 'open'
-  const canRes = canResolve && (alert.status === 'open' || alert.status === 'acknowledged')
+  const active = alert.status === 'open' || alert.status === 'acknowledged'
+  const canRes = canResolve && active
+  const shelved = isShelved(alert)
+  const canShelve = canAcknowledge && active
   return (
     <Stack gap={8}>
       <section className="aim-card" aria-label="Alert summary">
@@ -117,11 +123,14 @@ export function AlertDetail({ id }: { readonly id: string }) {
         <Kv label="Recovered">
           {alert.recovered_at === null ? 'Not recovered' : formatInTimeZone(alert.recovered_at, timeZone)}
         </Kv>
+        {shelved && alert.shelved_until != null ? (
+          <Kv label="Shelved until">{formatInTimeZone(alert.shelved_until, timeZone)}</Kv>
+        ) : null}
         {alert.resolution_note !== null && alert.resolution_note !== '' ? (
           <Kv label="Resolution">{alert.resolution_note}</Kv>
         ) : null}
       </section>
-      {canAck || canRes || canManageMaintenance ? (
+      {canAck || canRes || canShelve || canManageMaintenance ? (
         <section className="aim-card" aria-label="Alert actions">
           <Stack gap="sm">
             <Group gap={8}>
@@ -129,6 +138,19 @@ export function AlertDetail({ id }: { readonly id: string }) {
                 <OfflineWrite>
                   <Button type="button" onClick={() => acknowledge.mutate()} disabled={acknowledge.isPending}>
                     Acknowledge
+                  </Button>
+                </OfflineWrite>
+              ) : null}
+              {canShelve ? (
+                <OfflineWrite>
+                  <Button
+                    type="button"
+                    variant="default"
+                    onClick={() => shelf.mutate(shelved ? 'unshelve' : 'shelve')}
+                    loading={shelf.isPending}
+                    title={shelved ? undefined : `Hide this alert for ${SHELVE_HOURS} hours. It comes back by itself.`}
+                  >
+                    {shelved ? 'Unshelve' : `Shelve for ${SHELVE_HOURS} h`}
                   </Button>
                 </OfflineWrite>
               ) : null}

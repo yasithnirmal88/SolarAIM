@@ -2,11 +2,18 @@
 
 Recovery mail is not implemented. ``notifications.notify_recovery`` is stored
 and defaults to false. Analysis does not emit a recovery event.
+
+With ``notifications.delivery_mode`` set to ``hourly_digest`` a confirmed
+alert sends nothing at once. ``send_digest`` sends one message per recipient
+for the alerts confirmed in the previous whole UTC hour, skipping shelved
+alerts and those under ``min_severity``. Digest rows use the same history
+table and the same retry as alert rows.
 """
 
 import logging
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
@@ -26,9 +33,12 @@ from app.services.notifications.channel import (
     NotificationChannel,
     NotificationMessage,
 )
+from app.services.alerts.service import is_shelved
 from app.services.notifications.config import (
     CATEGORY,
+    DELIVERY_MODE,
     EMAIL_CHANNEL,
+    HOURLY_DIGEST,
     MAX_ATTEMPTS,
     MIN_SEVERITY,
     RECIPIENTS,
@@ -39,8 +49,11 @@ from app.services.notifications.config import (
 from app.services.notifications.templates import (
     AlertNotice,
     render_alert_message,
+    render_digest_message,
     render_test_message,
 )
+
+DIGEST = "digest"
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +88,8 @@ class NotificationService:
 
         Does not commit. A failed attempt stays ``pending``.
         """
+        if self.delivery_mode() == HOURLY_DIGEST:
+            return
         if not severity_meets_minimum(event.severity, self._min_severity()):
             return
         recipients = self._recipients()
@@ -110,6 +125,77 @@ class NotificationService:
                     notice, recipient, self._settings.frontend_base_url
                 ),
             )
+
+    def delivery_mode(self) -> str:
+        value = self._stored(DELIVERY_MODE)
+        return value if isinstance(value, str) else str(
+            notification_default(DELIVERY_MODE)
+        )
+
+    def send_digest(self, now: datetime | None = None) -> int:
+        """Send the digest for the previous whole UTC hour. Commits.
+
+        Returns the number of history rows written. Nothing is sent when the
+        mode is not ``hourly_digest``, when no alert qualifies, or when a
+        recipient already has a row for this window.
+        """
+        at = now or datetime.now(UTC)
+        if at.tzinfo is None or at.utcoffset() is None:
+            raise ValueError("now must be timezone-aware")
+        if self.delivery_mode() != HOURLY_DIGEST:
+            return 0
+        window_end = at.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
+        window_start = window_end - timedelta(hours=1)
+        notices = self._digest_notices(window_start, window_end, at)
+        if not notices:
+            return 0
+        written = 0
+        for recipient in self._recipients():
+            if self._history.digest_exists(recipient, window_start):
+                continue
+            row = self._history.append(
+                NotificationHistory(
+                    alert_id=None,
+                    kind=DIGEST,
+                    window_start=window_start,
+                    window_end=window_end,
+                    channel=EMAIL_CHANNEL,
+                    recipient=recipient,
+                    status="pending",
+                    attempts=0,
+                )
+            )
+            self._deliver(
+                row,
+                render_digest_message(
+                    notices,
+                    window_start,
+                    window_end,
+                    recipient,
+                    self._settings.frontend_base_url,
+                ),
+            )
+            self._session.commit()
+            written += 1
+        return written
+
+    def list_digests(self, limit: int = 50) -> list[NotificationHistory]:
+        return self._history.list_digests(limit)
+
+    def _digest_notices(
+        self, start: datetime, end: datetime, now: datetime
+    ) -> list[AlertNotice]:
+        minimum = self._min_severity()
+        notices: list[AlertNotice] = []
+        for alert in self._alerts.list_confirmed_between(start, end):
+            if is_shelved(alert, now):
+                continue
+            if not severity_meets_minimum(alert.severity, minimum):
+                continue
+            notice = self._notice(alert)
+            if notice is not None:
+                notices.append(notice)
+        return notices
 
     def retry_pending(self) -> None:
         """One attempt for each pending row, committed per row."""
@@ -150,7 +236,10 @@ class NotificationService:
         return self._history.list_for_alert(alert_id)
 
     def _retry_one(self, row: NotificationHistory) -> None:
-        alert = self._alerts.get(row.alert_id)
+        if row.kind == DIGEST:
+            self._retry_digest(row)
+            return
+        alert = None if row.alert_id is None else self._alerts.get(row.alert_id)
         if alert is None:
             self._history.update_status(
                 row.id,
@@ -169,6 +258,37 @@ class NotificationService:
             row,
             render_alert_message(
                 notice, row.recipient, self._settings.frontend_base_url
+            ),
+        )
+
+    def _retry_digest(self, row: NotificationHistory) -> None:
+        if row.window_start is None or row.window_end is None:
+            self._history.update_status(
+                row.id,
+                status="failed",
+                attempts=row.attempts,
+                last_error="digest window missing",
+            )
+            return
+        notices = self._digest_notices(
+            row.window_start, row.window_end, datetime.now(UTC)
+        )
+        if not notices:
+            self._history.update_status(
+                row.id,
+                status="failed",
+                attempts=row.attempts,
+                last_error="no alerts left for the digest",
+            )
+            return
+        self._deliver(
+            row,
+            render_digest_message(
+                notices,
+                row.window_start,
+                row.window_end,
+                row.recipient,
+                self._settings.frontend_base_url,
             ),
         )
 

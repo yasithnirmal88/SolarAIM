@@ -69,3 +69,48 @@ def test_severity_filter_keeps_the_minimum_and_above() -> None:
     assert severity_meets_minimum("high", "high") is True
     assert severity_meets_minimum("critical", "low") is False
     assert severity_meets_minimum("high", "critical") is False
+
+
+def test_digest_template_groups_and_escapes() -> None:
+    from dataclasses import replace
+
+    from app.services.notifications.templates import render_digest_message
+
+    first = _notice()
+    repeat = replace(
+        first,
+        alert_id=uuid.UUID("44444444-4444-4444-8444-444444444442"),
+        severity="low",
+        confirmed_at=datetime(2026, 9, 28, 5, 55, tzinfo=UTC),
+    )
+    other = replace(first, string_code="pv02", fingerprint="zero_current", severity="medium")
+    start = datetime(2026, 9, 28, 5, 0, tzinfo=UTC)
+    end = datetime(2026, 9, 28, 6, 0, tzinfo=UTC)
+
+    message = render_digest_message(
+        [first, repeat, other], start, end, "ops@example.com", "http://host/"
+    )
+
+    assert message.recipient == "ops@example.com"
+    assert message.subject == "SolarAIM digest: 3 alert(s), 2026-09-28 05:00 to 06:00 UTC"
+    assert "pv<01> low_current x2 [high]" in message.text_body
+    assert "http://host/alerts/44444444-4444-4444-8444-444444444442" in message.text_body
+    assert "pv02 zero_current [medium]" in message.text_body
+    assert "pv&lt;01&gt;" in message.html_body
+    assert "pv<01>" not in message.html_body
+
+
+def test_delivery_mode_parsing() -> None:
+    import pytest
+
+    from app.core.errors import ValidationError
+    from app.services.notifications.config import (
+        notification_default,
+        prepare_notification_value,
+    )
+
+    assert notification_default("delivery_mode") == "immediate"
+    assert prepare_notification_value("delivery_mode", "hourly_digest") == "hourly_digest"
+    for bad in ("daily", "", None, True):
+        with pytest.raises(ValidationError):
+            prepare_notification_value("delivery_mode", bad)

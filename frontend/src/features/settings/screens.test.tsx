@@ -43,6 +43,7 @@ const notificationsCategory = {
     { key: 'recipients', value: ['ops@example.com'] },
     { key: 'min_severity', value: 'low' },
     { key: 'notify_recovery', value: false },
+    { key: 'delivery_mode', value: 'immediate' },
   ],
 }
 
@@ -270,6 +271,12 @@ describe('settings', () => {
     })
     fireEvent.click(within(recovery).getByRole('button', { name: 'Save' }))
 
+    const mode = await screen.findByRole('form', { name: 'delivery_mode' })
+    fireEvent.change(within(mode).getByRole('textbox', { name: 'delivery_mode' }), {
+      target: { value: 'hourly_digest' },
+    })
+    fireEvent.click(within(mode).getByRole('button', { name: 'Save' }))
+
     await waitFor(() => {
       expect(puts).toEqual([
         {
@@ -284,9 +291,14 @@ describe('settings', () => {
           path: '/api/v1/configuration/notifications/notify_recovery',
           body: { value: false },
         },
+        {
+          path: '/api/v1/configuration/notifications/delivery_mode',
+          body: { value: 'hourly_digest' },
+        },
       ])
     })
     expect(screen.getByText(/Recovery email is not sent/)).toBeInTheDocument()
+    expect(screen.getByText(/hourly_digest \(one email per hour/)).toBeInTheDocument()
   })
 
   it('posts a test notification for the master user', async () => {

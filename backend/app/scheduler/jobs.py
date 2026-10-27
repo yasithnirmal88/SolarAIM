@@ -175,6 +175,39 @@ def run_notification_retry(
         session.close()
 
 
+def run_notification_digest(
+    settings: Settings,
+    channel: NotificationChannel | None = None,
+) -> None:
+    """Send the previous hour's digest when the digest mode is on."""
+    factory = get_application_session_factory()
+    session = factory()
+    try:
+        written = NotificationService(session, settings, channel).send_digest()
+        if written:
+            logger.info("notification digest rows=%s", written)
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+
+def run_shelf_expiry() -> None:
+    """Unshelve alerts whose shelf ran out, with an audit row each."""
+    factory = get_application_session_factory()
+    session = factory()
+    try:
+        expired = AlertService(session).expire_shelves()
+        if expired:
+            logger.info("alert shelves expired count=%s", expired)
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+
 def run_baseline_rebuild(settings: Settings, plant_id: uuid.UUID) -> None:
     """Rebuild one plant's baseline from stored telemetry."""
     application_factory = get_application_session_factory()

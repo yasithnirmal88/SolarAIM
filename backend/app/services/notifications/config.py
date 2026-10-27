@@ -12,7 +12,13 @@ CATEGORY = "notifications"
 RECIPIENTS = "recipients"
 MIN_SEVERITY = "min_severity"
 NOTIFY_RECOVERY = "notify_recovery"
-NOTIFICATION_KEYS = (RECIPIENTS, MIN_SEVERITY, NOTIFY_RECOVERY)
+DELIVERY_MODE = "delivery_mode"
+NOTIFICATION_KEYS = (RECIPIENTS, MIN_SEVERITY, NOTIFY_RECOVERY, DELIVERY_MODE)
+
+IMMEDIATE = "immediate"
+HOURLY_DIGEST = "hourly_digest"
+DELIVERY_MODES = frozenset({IMMEDIATE, HOURLY_DIGEST})
+DEFAULT_DELIVERY_MODE = IMMEDIATE
 
 DEFAULT_MIN_SEVERITY = "low"
 DEFAULT_NOTIFY_RECOVERY = False
@@ -33,6 +39,8 @@ def notification_default(key: str) -> Any:
         return DEFAULT_MIN_SEVERITY
     if key == NOTIFY_RECOVERY:
         return DEFAULT_NOTIFY_RECOVERY
+    if key == DELIVERY_MODE:
+        return DEFAULT_DELIVERY_MODE
     raise ValidationError("configuration value is not valid")
 
 
@@ -43,6 +51,8 @@ def prepare_notification_value(key: str, value: Any) -> Any:
         return parse_min_severity(value)
     if key == NOTIFY_RECOVERY:
         return parse_notify_recovery(value)
+    if key == DELIVERY_MODE:
+        return parse_delivery_mode(value)
     raise ValidationError("configuration value is not valid")
 
 
@@ -75,6 +85,12 @@ def parse_min_severity(value: Any) -> str:
 
 def parse_notify_recovery(value: Any) -> bool:
     if not isinstance(value, bool):
+        raise ValidationError("configuration value is not valid")
+    return value
+
+
+def parse_delivery_mode(value: Any) -> str:
+    if not isinstance(value, str) or value not in DELIVERY_MODES:
         raise ValidationError("configuration value is not valid")
     return value
 

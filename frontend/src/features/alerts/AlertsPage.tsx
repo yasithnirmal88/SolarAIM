@@ -1,20 +1,23 @@
 import { TableSkeleton } from '../../components/Skeletons.tsx'
-import { Anchor, Button, Checkbox, Drawer, Group, NativeSelect, Stack, Table, Text } from '@mantine/core'
+import { Anchor, Button, Checkbox, Drawer, Group, NativeSelect, SegmentedControl, Stack, Table, Text } from '@mantine/core'
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { AlertDetail } from './AlertDetailPage.tsx'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
 import { useSelectedPlant } from '../../app/selectedPlant.ts'
 import { apiErrorMessage } from '../../lib/apiError.ts'
-import { formatInTimeZone } from '../../lib/time.ts'
+import { formatInTimeZone, formatShortInTimeZone } from '../../lib/time.ts'
 import { countBySeverity } from '../overview/overviewStats.ts'
 import { alertBadgeText } from '../strings/heatmap.ts'
 import { useCan } from '../auth/permissions.ts'
 import { AlertMark, MarkShape, sentence, severityMark } from '../../components/StatusMark.tsx'
+import { shelvedText } from './shelf.ts'
 import {
+  useAlertGroups,
   useAlertList,
   useBulkAcknowledge,
   useStringCodes,
+  type AlertGroup,
   type AlertItem,
   type AlertSeverityFilter,
   type AlertStatusFilter,
@@ -48,20 +51,40 @@ export function AlertsPage() {
   const timeZone = plant?.timezone ?? 'UTC'
   const [status, setStatus] = useState<AlertStatusFilter>('all')
   const [severity, setSeverity] = useState<AlertSeverityFilter>('all')
-  const alerts = useAlertList(plantId, status, severity)
-  const counted = useAlertList(plantId, status, 'all')
+  const [showShelved, setShowShelved] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const grouped = params.get('view') === 'grouped'
+  const alerts = useAlertList(plantId, status, severity, showShelved)
+  const counted = useAlertList(plantId, status, 'all', showShelved)
+  const groups = useAlertGroups(plantId, status, severity, grouped)
   const severityCounts = countBySeverity(counted.data?.items ?? [])
   const stringIds = useMemo(() => {
     const ids = new Set<string>()
     for (const alert of alerts.data?.items ?? []) {
       ids.add(alert.string_id)
     }
+    for (const group of groups.data?.items ?? []) {
+      ids.add(group.string_id)
+    }
     return [...ids].sort()
-  }, [alerts.data])
+  }, [alerts.data, groups.data])
   const codes = useStringCodes(stringIds)
 
   const canAcknowledge = useCan('acknowledge_alerts')
-  const [params, setParams] = useSearchParams()
+  const setView = (value: string) => {
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (value === 'grouped') {
+          next.set('view', 'grouped')
+        } else {
+          next.delete('view')
+        }
+        return next
+      },
+      { replace: true },
+    )
+  }
   const drawerAlertId = params.get('alert')
   const closeDrawer = () => {
     setParams(
@@ -115,7 +138,28 @@ export function AlertsPage() {
             }
           }}
         />
-        {canAcknowledge ? (
+        <SegmentedControl
+          aria-label="View"
+          size="xs"
+          value={grouped ? 'grouped' : 'list'}
+          onChange={setView}
+          data={[
+            { value: 'list', label: 'List' },
+            { value: 'grouped', label: 'Grouped by string + type' },
+          ]}
+          style={{ alignSelf: 'flex-end' }}
+        />
+        {grouped ? null : (
+          <Checkbox
+            label="Show shelved"
+            checked={showShelved}
+            onChange={(event) => {
+              setShowShelved(event.currentTarget.checked)
+            }}
+            style={{ alignSelf: 'flex-end', marginBottom: 6 }}
+          />
+        )}
+        {canAcknowledge && !grouped ? (
           <Button
             className="aim-toolbar-end"
             variant="default"
@@ -132,10 +176,13 @@ export function AlertsPage() {
           </Button>
         ) : null}
       </div>
-      {alerts.error != null ? (
+      {grouped ? (
+        <GroupedAlerts query={groups} timeZone={timeZone} codes={codes} openId={drawerAlertId} plantReady={plantId !== null} />
+      ) : null}
+      {!grouped && alerts.error != null ? (
         <Text c="red">{apiErrorMessage(alerts.error, 'Could not load alerts')}</Text>
       ) : null}
-      {alerts.data === undefined ? (
+      {grouped ? null : alerts.data === undefined ? (
         alerts.isPending && plantId !== null ? <TableSkeleton label="Loading alerts" rows={6} columns={6} /> : null
       ) : (
         <section className="aim-card aim-panel-flush" aria-label="Alert list">
@@ -353,7 +400,14 @@ function AlertTable({
                     {codes.get(alert.string_id) ?? alert.string_id}
                   </Link>
                 </Table.Td>
-                <Table.Td>{sentence(alert.status)}</Table.Td>
+                <Table.Td>
+                  {sentence(alert.status)}
+                  {shelvedText(alert, timeZone) === null ? null : (
+                    <span className="aim-meta" style={{ display: 'block' }}>
+                      {shelvedText(alert, timeZone)}
+                    </span>
+                  )}
+                </Table.Td>
                 <Table.Td className="aim-time">{formatInTimeZone(alert.confirmed_at, timeZone)}</Table.Td>
                 <Table.Td className="aim-time">
                   {alert.recovered_at === null ? '—' : formatInTimeZone(alert.recovered_at, timeZone)}
@@ -364,5 +418,122 @@ function AlertTable({
         </Table.Tbody>
       </Table>
     </div>
+  )
+}
+
+function GroupedAlerts({
+  query,
+  timeZone,
+  codes,
+  openId,
+  plantReady,
+}: {
+  readonly query: ReturnType<typeof useAlertGroups>
+  readonly timeZone: string
+  readonly codes: ReadonlyMap<string, string>
+  readonly openId: string | null
+  readonly plantReady: boolean
+}) {
+  if (query.error != null) {
+    return <Text c="red">{apiErrorMessage(query.error, 'Could not load alert groups')}</Text>
+  }
+  if (query.data === undefined) {
+    return query.isPending && plantReady ? <TableSkeleton label="Loading alert groups" rows={6} columns={7} /> : null
+  }
+  const page = query.data
+  return (
+    <section className="aim-card aim-panel-flush" aria-label="Alert groups">
+      <div className="aim-panel-head">
+        <h2 className="aim-card-title">Grouped by string and type</h2>
+        <span className="aim-meta">
+          {page.total} {page.total === 1 ? 'group' : 'groups'}. Open a group for its newest alert.
+        </span>
+      </div>
+      {page.total > page.items.length ? <Text m={8}>The group list is truncated.</Text> : null}
+      {page.items.length === 0 ? (
+        <Text m={8}>No alerts</Text>
+      ) : (
+        <div className="aim-table-wrap">
+          <Table>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Priority</Table.Th>
+                <Table.Th>Alarm</Table.Th>
+                <Table.Th>String</Table.Th>
+                <Table.Th className="aim-num">Count</Table.Th>
+                <Table.Th className="aim-num">Active</Table.Th>
+                <Table.Th>First detected</Table.Th>
+                <Table.Th>Last seen</Table.Th>
+                <Table.Th>Newest</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {page.items.map((group) => (
+                <GroupRow
+                  key={`${group.string_id}:${group.fingerprint}`}
+                  group={group}
+                  timeZone={timeZone}
+                  code={codes.get(group.string_id) ?? group.string_id}
+                  open={openId === group.latest.id}
+                />
+              ))}
+            </Table.Tbody>
+          </Table>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function GroupRow({
+  group,
+  timeZone,
+  code,
+  open,
+}: {
+  readonly group: AlertGroup
+  readonly timeZone: string
+  readonly code: string
+  readonly open: boolean
+}) {
+  const latest = group.latest
+  const shelved = shelvedText(latest, timeZone)
+  return (
+    <Table.Tr
+      aria-current={open ? 'true' : undefined}
+      className={open ? 'aim-row-selected' : group.active_count === 0 ? 'aim-row-muted' : undefined}
+    >
+      <Table.Td>
+        <AlertMark severity={group.severity} status={latest.status} recoveredAt={latest.recovered_at} />
+      </Table.Td>
+      <Table.Td>
+        <Link className="aim-id" to={`/alerts?view=grouped&alert=${latest.id}`}>
+          {group.fingerprint}
+        </Link>
+      </Table.Td>
+      <Table.Td>
+        <Link className="aim-id" to={`/strings/${group.string_id}`}>
+          {code}
+        </Link>
+      </Table.Td>
+      <Table.Td className="aim-num" aria-label={`${group.count} alerts`}>
+        {group.count}
+      </Table.Td>
+      <Table.Td className="aim-num">{group.active_count}</Table.Td>
+      <Table.Td className="aim-time" title={formatInTimeZone(group.first_detected_at, timeZone)}>
+        {formatShortInTimeZone(group.first_detected_at, timeZone)}
+      </Table.Td>
+      <Table.Td className="aim-time" title={formatInTimeZone(group.last_seen_at, timeZone)}>
+        {formatShortInTimeZone(group.last_seen_at, timeZone)}
+      </Table.Td>
+      <Table.Td>
+        {sentence(latest.status)}
+        {shelved === null ? null : (
+          <span className="aim-meta" style={{ display: 'block' }}>
+            {shelved}
+          </span>
+        )}
+      </Table.Td>
+    </Table.Tr>
   )
 }

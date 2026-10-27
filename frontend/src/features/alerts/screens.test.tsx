@@ -436,4 +436,116 @@ describe('flags and alerts', () => {
     expect(screen.getByLabelText('Alert status')).toHaveTextContent('open')
     expect(resolveBodies).toEqual([])
   })
+  it('hides shelved alerts unless Show shelved is ticked', async () => {
+    renderAt('/alerts')
+
+    await screen.findByRole('link', { name: 'low_current' })
+    await waitFor(() => {
+      expect(alertUrls.some((url) => url.includes('shelved=false'))).toBe(true)
+    })
+    alertUrls.length = 0
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Show shelved' }))
+    await waitFor(() => {
+      expect(alertUrls.length).toBeGreaterThan(0)
+    })
+    expect(alertUrls.every((url) => !url.includes('shelved='))).toBe(true)
+  })
+
+  it('groups alerts by string and type with a count and first and last times', async () => {
+    const groupUrls: string[] = []
+    server.use(
+      http.get(`${origin}/api/v1/plants/:plantId/alert-groups`, ({ request }) => {
+        groupUrls.push(request.url)
+        return HttpResponse.json({
+          items: [
+            {
+              string_id: stringA,
+              fingerprint: 'low_current',
+              count: 3,
+              active_count: 1,
+              severity: 'high',
+              first_detected_at: '2026-10-20T06:20:00Z',
+              last_seen_at: '2026-10-22T06:30:00Z',
+              latest: {
+                ...openAlert,
+                shelved: true,
+                shelved_until: '2099-01-01T08:30:00Z',
+                shelved_by: user.id,
+                shelved_at: '2099-01-01T06:30:00Z',
+              },
+            },
+          ],
+          total: 1,
+          limit: 200,
+          offset: 0,
+        })
+      }),
+    )
+    renderAt('/alerts')
+
+    fireEvent.click(await screen.findByText('Grouped by string + type'))
+
+    const groups = await screen.findByRole('region', { name: 'Alert groups' })
+    const row = await within(groups).findByRole('row', { name: /low_current/ })
+    expect(within(row).getByRole('cell', { name: '3 alerts' })).toHaveTextContent('3')
+    expect(within(row).getByRole('link', { name: 'low_current' })).toHaveAttribute(
+      'href',
+      `/alerts?view=grouped&alert=${alertId}`,
+    )
+    expect(await within(row).findByRole('link', { name: 'PV01' })).toBeInTheDocument()
+    expect(row).toHaveTextContent('Shelved until')
+    expect(within(groups).getByText(/1 group\./)).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Show shelved' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Alert list' })).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Status' }), { target: { value: 'resolved' } })
+    await waitFor(() => {
+      expect(groupUrls.some((url) => url.includes('status=resolved'))).toBe(true)
+    })
+  })
+
+  it('shelves an alert for 2 h and unshelves it', async () => {
+    const shelveUrls: string[] = []
+    const until = '2099-01-01T08:30:00Z'
+    server.use(
+      http.post(`${origin}/api/v1/alerts/:alertId/shelve`, ({ request }) => {
+        shelveUrls.push(request.url)
+        return HttpResponse.json({
+          ...openAlert,
+          shelved: true,
+          shelved_until: until,
+          shelved_by: user.id,
+          shelved_at: '2099-01-01T06:30:00Z',
+        })
+      }),
+      http.post(`${origin}/api/v1/alerts/:alertId/unshelve`, ({ request }) => {
+        shelveUrls.push(request.url)
+        return HttpResponse.json({ ...openAlert, shelved: false, shelved_until: null })
+      }),
+    )
+    setSession('token', '2026-10-24T00:00:00Z')
+    renderAt(`/alerts/${alertId}`)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Shelve for 2 h' }))
+
+    expect(await screen.findByLabelText('Shelved until')).toHaveTextContent(formatInTimeZone(until, timeZone))
+    fireEvent.click(screen.getByRole('button', { name: 'Unshelve' }))
+    await waitFor(() => {
+      expect(screen.queryByLabelText('Shelved until')).not.toBeInTheDocument()
+    })
+    expect(shelveUrls).toEqual([
+      `${origin}/api/v1/alerts/${alertId}/shelve`,
+      `${origin}/api/v1/alerts/${alertId}/unshelve`,
+    ])
+  })
+
+  it('does not offer Shelve to a viewer', async () => {
+    server.use(http.get(`${origin}/api/v1/auth/me`, () => HttpResponse.json(signedInAccount('Viewer'))))
+    setSession('token', '2026-10-24T00:00:00Z')
+    renderAt(`/alerts/${alertId}`)
+
+    expect(await screen.findByLabelText('Alert status')).toHaveTextContent('open')
+    expect(screen.queryByRole('button', { name: 'Shelve for 2 h' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Acknowledge' })).not.toBeInTheDocument()
+  })
 })

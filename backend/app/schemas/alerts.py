@@ -22,6 +22,25 @@ class AlertResponse(ResponseSchema):
     resolved_by: uuid.UUID | None
     resolved_at: datetime | None
     resolution_note: str | None
+    shelved: bool = Field(
+        default=False, description="True while shelved_until is in the future."
+    )
+    shelved_until: datetime | None = None
+    shelved_by: uuid.UUID | None = None
+    shelved_at: datetime | None = None
+
+
+class AlertGroupResponse(ResponseSchema):
+    """Alerts on one string with one fingerprint (type)."""
+
+    string_id: uuid.UUID
+    fingerprint: str
+    count: int
+    active_count: int
+    severity: str = Field(description="Highest severity in the group.")
+    first_detected_at: datetime
+    last_seen_at: datetime
+    latest: AlertResponse
 
 
 class AlertDetailResponse(AlertResponse):

@@ -30,6 +30,8 @@ const configurationDefaults: Record<string, string> = {
   recipients: 'JSON array of email addresses. Default []',
   min_severity: 'low, medium, or high. Default low',
   notify_recovery: 'true or false. Recovery email is not sent. Default false',
+  delivery_mode:
+    'immediate (one email per confirmed alert) or hourly_digest (one email per hour listing the alerts confirmed in the previous hour, shelved alerts left out). Default immediate',
   tariff_lkr_per_kwh: 'LKR per kWh, used to value lost energy. Leave empty for not set. Default not set',
   dc_capacity_kwp: 'Plant DC capacity in kWp, needed for the performance ratio. Leave empty for not set. Default not set',
 }

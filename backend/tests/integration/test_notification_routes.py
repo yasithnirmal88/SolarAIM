@@ -98,6 +98,7 @@ def test_notification_configuration_round_trip(
         "recipients": [],
         "min_severity": "low",
         "notify_recovery": False,
+        "delivery_mode": "immediate",
     }
 
     updated = client.put(
@@ -121,6 +122,20 @@ def test_notification_configuration_round_trip(
     assert recipients.status_code == 200
     assert recipients.json()["value"] == ["ops@example.com"]
     assert rejected.status_code == 400
+
+    digest = client.put(
+        "/api/v1/configuration/notifications/delivery_mode",
+        headers=token,
+        json={"value": "hourly_digest"},
+    )
+    bad_mode = client.put(
+        "/api/v1/configuration/notifications/delivery_mode",
+        headers=token,
+        json={"value": "daily"},
+    )
+    assert digest.status_code == 200
+    assert digest.json()["value"] == "hourly_digest"
+    assert bad_mode.status_code == 400
 
 
 def test_alert_notification_history_and_test_send(

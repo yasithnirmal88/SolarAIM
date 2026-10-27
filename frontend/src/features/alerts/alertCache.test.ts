@@ -22,6 +22,7 @@ const alert: AlertItem = {
   resolved_by: null,
   resolved_at: null,
   resolution_note: null,
+  shelved: false,
 }
 
 describe('alert cache updates', () => {

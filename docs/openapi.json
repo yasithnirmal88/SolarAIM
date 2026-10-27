@@ -1618,6 +1618,24 @@
               ],
               "title": "Severity"
             }
+          },
+          {
+            "name": "shelved",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "true: only shelved alerts. false: hide shelved alerts.",
+              "title": "Shelved"
+            },
+            "description": "true: only shelved alerts. false: hide shelved alerts."
           }
         ],
         "responses": {
@@ -1627,6 +1645,110 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Page_AlertResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plants/{plant_id}/alert-groups": {
+      "get": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "List alert groups",
+        "description": "Group a plant's alerts by string and fingerprint (type), with the count, first detection, last seen time and the newest alert. Status and severity filter the alerts before grouping. Newest last seen first.",
+        "operationId": "list_alert_groups_api_v1_plants__plant_id__alert_groups_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plant Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_AlertGroupResponse_"
                 }
               }
             }
@@ -1826,6 +1948,104 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/alerts/{alert_id}/shelve": {
+      "post": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "Shelve an alert",
+        "description": "Hide an open or acknowledged alert for 2 hours. Shelving again restarts the period. It unshelves by itself when the period ends. Needs the acknowledge permission. Audited.",
+        "operationId": "shelve_alert_api_v1_alerts__alert_id__shelve_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Alert Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/alerts/{alert_id}/unshelve": {
+      "post": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "Unshelve an alert",
+        "description": "End a shelf early. Needs the acknowledge permission. Audited.",
+        "operationId": "unshelve_alert_api_v1_alerts__alert_id__unshelve_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Alert Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2511,6 +2731,84 @@
         ]
       }
     },
+    "/api/v1/operations/digests": {
+      "get": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "List notification digests",
+        "description": "Return the newest hourly digest deliveries, one row per recipient and window, with the current delivery mode.",
+        "operationId": "list_digests_api_v1_operations_digests_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DigestHistoryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/send-digest": {
+      "post": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Send the hourly digest now",
+        "description": "Send the digest for the previous whole UTC hour, as the hourly job does. Does nothing unless notifications.delivery_mode is hourly_digest. A recipient that already has this window is skipped.",
+        "operationId": "send_digest_api_v1_operations_send_digest_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendDigestResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/users": {
       "get": {
         "tags": [
@@ -2811,6 +3109,48 @@
             ],
             "title": "Resolution Note"
           },
+          "shelved": {
+            "type": "boolean",
+            "title": "Shelved",
+            "description": "True while shelved_until is in the future.",
+            "default": false
+          },
+          "shelved_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelved Until"
+          },
+          "shelved_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelved By"
+          },
+          "shelved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelved At"
+          },
           "timeline": {
             "items": {
               "$ref": "#/components/schemas/EvaluationResponse"
@@ -2837,6 +3177,58 @@
           "resolution_note"
         ],
         "title": "AlertDetailResponse"
+      },
+      "AlertGroupResponse": {
+        "properties": {
+          "string_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "String Id"
+          },
+          "fingerprint": {
+            "type": "string",
+            "title": "Fingerprint"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "active_count": {
+            "type": "integer",
+            "title": "Active Count"
+          },
+          "severity": {
+            "type": "string",
+            "title": "Severity",
+            "description": "Highest severity in the group."
+          },
+          "first_detected_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "First Detected At"
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Seen At"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/AlertResponse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "string_id",
+          "fingerprint",
+          "count",
+          "active_count",
+          "severity",
+          "first_detected_at",
+          "last_seen_at",
+          "latest"
+        ],
+        "title": "AlertGroupResponse",
+        "description": "Alerts on one string with one fingerprint (type)."
       },
       "AlertResolveRequest": {
         "properties": {
@@ -2961,6 +3353,48 @@
               }
             ],
             "title": "Resolution Note"
+          },
+          "shelved": {
+            "type": "boolean",
+            "title": "Shelved",
+            "description": "True while shelved_until is in the future.",
+            "default": false
+          },
+          "shelved_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelved Until"
+          },
+          "shelved_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelved By"
+          },
+          "shelved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelved At"
           }
         },
         "type": "object",
@@ -3566,6 +4000,101 @@
           "strings"
         ],
         "title": "DayPerformanceResponse"
+      },
+      "DigestHistoryItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "recipient": {
+            "type": "string",
+            "title": "Recipient"
+          },
+          "window_start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Window Start"
+          },
+          "window_end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Window End"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "sent",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "recipient",
+          "window_start",
+          "window_end",
+          "status",
+          "attempts",
+          "last_error",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "DigestHistoryItem"
+      },
+      "DigestHistoryResponse": {
+        "properties": {
+          "delivery_mode": {
+            "type": "string",
+            "enum": [
+              "immediate",
+              "hourly_digest"
+            ],
+            "title": "Delivery Mode"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DigestHistoryItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "delivery_mode",
+          "items"
+        ],
+        "title": "DigestHistoryResponse"
       },
       "EnvironmentReadingPoint": {
         "properties": {
@@ -4511,9 +5040,25 @@
             "title": "Id"
           },
           "alert_id": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Alert Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "alert",
+              "digest"
+            ],
+            "title": "Kind",
+            "default": "alert"
           },
           "channel": {
             "type": "string",
@@ -4587,6 +5132,39 @@
           "items"
         ],
         "title": "NotificationHistoryResponse"
+      },
+      "Page_AlertGroupResponse_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AlertGroupResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[AlertGroupResponse]"
       },
       "Page_AlertResponse_": {
         "properties": {
@@ -5348,6 +5926,28 @@
           "error_summary"
         ],
         "title": "RunCycleResponse"
+      },
+      "SendDigestResponse": {
+        "properties": {
+          "delivery_mode": {
+            "type": "string",
+            "enum": [
+              "immediate",
+              "hourly_digest"
+            ],
+            "title": "Delivery Mode"
+          },
+          "written": {
+            "type": "integer",
+            "title": "Written"
+          }
+        },
+        "type": "object",
+        "required": [
+          "delivery_mode",
+          "written"
+        ],
+        "title": "SendDigestResponse"
       },
       "SourceHealthResponse": {
         "properties": {
