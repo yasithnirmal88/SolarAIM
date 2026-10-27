@@ -1,4 +1,4 @@
-import { Badge, Button, Progress, Stack, Table, Text, TextInput, Title } from '@mantine/core'
+import { Button, Progress, Stack, Table, Text, TextInput, Title } from '@mantine/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
@@ -18,6 +18,7 @@ import {
   type RunCycleResponse,
 } from './queries.ts'
 import { PageTitle } from '../../components/PageTitle.tsx'
+import { StatusMark, cycleMark } from '../../components/StatusMark.tsx'
 
 type RunCycleRequest = components['schemas']['RunCycleRequest']
 type RebuildBaselinesRequest = components['schemas']['RebuildBaselinesRequest']
@@ -101,7 +102,7 @@ export function IngestionPage() {
   }
 
   return (
-    <Stack className="aim-page-stack" gap="lg">
+    <Stack className="aim-page-stack" gap={8}>
       <PageTitle>Ingestion health</PageTitle>
       <PlantStatus />
       <section className="aim-card" aria-label="Source health">
@@ -209,9 +210,7 @@ function CycleTable({
           {cycles.map((cycle) => (
             <Table.Tr key={cycle.id}>
               <Table.Td>
-                <Badge color={statusColor(cycle.status) ?? 'gray'} variant="filled">
-                  {cycle.status}
-                </Badge>
+                <StatusMark kind={cycleMark(cycle.status)}>{cycle.status}</StatusMark>
               </Table.Td>
               <Table.Td>{formatInTimeZone(cycle.window_start, timeZone)}</Table.Td>
               <Table.Td>{formatInTimeZone(cycle.window_end, timeZone)}</Table.Td>

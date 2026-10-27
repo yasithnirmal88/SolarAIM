@@ -1,4 +1,4 @@
-import { Anchor, Badge, SegmentedControl, Stack, Switch, Table, Text, Title } from '@mantine/core'
+import { Anchor, SegmentedControl, Stack, Switch, Table, Text, Title } from '@mantine/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
@@ -13,7 +13,6 @@ import { useCan } from '../auth/permissions.ts'
 import { apiErrorMessage, showApiError } from '../../lib/apiError.ts'
 import { formatInTimeZone } from '../../lib/time.ts'
 import { chartPresets, isChartPreset, type ChartPreset } from './chartData.ts'
-import { alertSeverityColor } from './heatmap.ts'
 import {
   useAlertBadges,
   useInverter,
@@ -26,6 +25,7 @@ import {
 } from './queries.ts'
 import { StringChart } from './StringChart.tsx'
 import { PageTitle } from '../../components/PageTitle.tsx'
+import { AlertMark } from '../../components/StatusMark.tsx'
 
 function notifyFailure(error: unknown, fallback: string): void {
   showApiError(error, fallback)
@@ -84,7 +84,7 @@ export function StringDetailPage() {
       : tasksQuery.data.filter((task) => task.asset_id === id)
 
   return (
-    <Stack className="aim-page-stack" gap="lg">
+    <Stack className="aim-page-stack" gap={8}>
       <PageTitle>{stringQuery.data?.name ?? 'String'}</PageTitle>
       <PlantStatus />
       {id === null ? <Text>Missing string</Text> : null}
@@ -198,9 +198,7 @@ function AlertTable({
               </Anchor>
             </Table.Td>
             <Table.Td>
-              <Badge variant="filled" color={alertSeverityColor(alert.severity)}>
-                {alert.severity}
-              </Badge>
+              <AlertMark severity={alert.severity} status={alert.status} recoveredAt={alert.recovered_at} />
             </Table.Td>
             <Table.Td>{alert.recovered_at === null ? alert.status : `${alert.status} Recovered`}</Table.Td>
             <Table.Td>{formatInTimeZone(alert.confirmed_at, timeZone)}</Table.Td>

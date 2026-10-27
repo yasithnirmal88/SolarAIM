@@ -1,4 +1,4 @@
-import { Anchor, Badge, Button, Stack, Table, Text, Textarea, Title } from '@mantine/core'
+import { Anchor, Button, Stack, Table, Text, Textarea, Title } from '@mantine/core'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import type { components } from '../../api/schema.d.ts'
@@ -9,7 +9,7 @@ import { apiErrorMessage } from '../../lib/apiError.ts'
 import { alertLoadErrorMessage } from './alertErrors.ts'
 import { formatInTimeZone } from '../../lib/time.ts'
 import { useCan } from '../auth/permissions.ts'
-import { alertBadgeText, alertSeverityColor } from '../strings/heatmap.ts'
+import { alertBadgeText } from '../strings/heatmap.ts'
 import {
   useAcknowledgeAlert,
   useAlertDetail,
@@ -19,6 +19,7 @@ import {
   type NotificationHistory,
 } from './queries.ts'
 import { PageTitle } from '../../components/PageTitle.tsx'
+import { AlertMark } from '../../components/StatusMark.tsx'
 
 type EvaluationItem = components['schemas']['EvaluationResponse']
 type DeliveryItem = NotificationHistory['items'][number]
@@ -53,7 +54,7 @@ export function AlertDetailPage() {
   }
 
   return (
-    <Stack className="aim-page-stack" gap="lg">
+    <Stack className="aim-page-stack" gap={8}>
       <PageTitle>Alert</PageTitle>
       <PlantStatus />
       {id === null ? <Text>Missing alert</Text> : null}
@@ -77,9 +78,8 @@ export function AlertDetailPage() {
               </Anchor>
             </Text>
             <Text>Fingerprint: {alert.fingerprint}</Text>
-            <Badge variant="filled" color={alertSeverityColor(alert.severity)}>
-              {alertBadgeText(alert.recovered_at)}
-            </Badge>
+            <AlertMark severity={alert.severity} status={alert.status} recoveredAt={alert.recovered_at} withLabel={false} />
+            <Text component="span">{alertBadgeText(alert.recovered_at)}</Text>
             <Text>Severity: {alert.severity}</Text>
             <Text aria-label="Alert status">{alert.status}</Text>
             <Text>First detected: {formatInTimeZone(alert.first_detected_at, timeZone)}</Text>

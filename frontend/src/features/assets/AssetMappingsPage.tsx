@@ -58,7 +58,7 @@ export function AssetMappingsPage() {
   const canRun = useCan('run_operations')
 
   return (
-    <Stack className="aim-page-stack" gap="lg">
+    <Stack className="aim-page-stack" gap={8}>
       <PageTitle>Asset mappings</PageTitle>
       {mappings.error != null ? (
         <Text c="red">{apiErrorMessage(mappings.error, 'Could not load asset mappings')}</Text>

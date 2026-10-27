@@ -1,4 +1,4 @@
-import { Anchor, Badge, Stack, Table, Text, Tooltip } from '@mantine/core'
+import { Anchor, Stack, Table, Text } from '@mantine/core'
 import { useMemo } from 'react'
 import { Link } from 'react-router'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
@@ -8,6 +8,7 @@ import { formatInTimeZone } from '../../lib/time.ts'
 import { FLAG_BADGE_LABEL, FLAG_EXPLANATION } from '../strings/heatmap.ts'
 import { useFlagList, useStringCodes, type FlagItem } from './queries.ts'
 import { PageTitle } from '../../components/PageTitle.tsx'
+import { StatusMark } from '../../components/StatusMark.tsx'
 
 function formatCycleWindow(start: string | null, end: string | null, timeZone: string): string {
   const startText = start === null ? null : formatInTimeZone(start, timeZone)
@@ -32,10 +33,10 @@ export function FlagsPage() {
   const codes = useStringCodes(stringIds)
 
   return (
-    <Stack className="aim-page-stack" gap="lg">
+    <Stack className="aim-page-stack" gap={8}>
       <PageTitle>Flags</PageTitle>
       <PlantStatus />
-      <Text>{FLAG_EXPLANATION}</Text>
+      <p className="aim-meta">{FLAG_EXPLANATION}</p>
       {flags.error != null ? (
         <Text c="red">{apiErrorMessage(flags.error, 'Could not load flags')}</Text>
       ) : null}
@@ -84,12 +85,10 @@ function FlagTable({
               </Anchor>
             </Table.Td>
             <Table.Td>
-              <Tooltip label={FLAG_EXPLANATION} multiline w={280}>
-                <Badge component="span" variant="outline" color="gray">
-                  {FLAG_BADGE_LABEL}
-                </Badge>
-              </Tooltip>{' '}
-              {flag.fingerprint}
+              <StatusMark kind="diag" title={FLAG_EXPLANATION}>
+                {FLAG_BADGE_LABEL}
+              </StatusMark>{' '}
+              <span className="aim-id">{flag.fingerprint}</span>
             </Table.Td>
             <Table.Td>{formatCycleWindow(flag.window_start, flag.window_end, timeZone)}</Table.Td>
             <Table.Td>{flag.consecutive_count}</Table.Td>

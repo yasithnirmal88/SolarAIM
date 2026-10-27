@@ -1,4 +1,4 @@
-import { Anchor, Badge, Group, NativeSelect, Stack, Table, Text } from '@mantine/core'
+import { Button, Checkbox, NativeSelect, Stack, Table, Text } from '@mantine/core'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
@@ -6,9 +6,12 @@ import { useSelectedPlant } from '../../app/selectedPlant.ts'
 import { apiErrorMessage } from '../../lib/apiError.ts'
 import { formatInTimeZone } from '../../lib/time.ts'
 import { countBySeverity } from '../overview/overviewStats.ts'
-import { alertBadgeText, alertSeverityColor } from '../strings/heatmap.ts'
+import { alertBadgeText } from '../strings/heatmap.ts'
+import { useCan } from '../auth/permissions.ts'
+import { AlertMark, MarkShape, sentence, severityMark } from '../../components/StatusMark.tsx'
 import {
   useAlertList,
+  useBulkAcknowledge,
   useStringCodes,
   type AlertItem,
   type AlertSeverityFilter,
@@ -55,43 +58,30 @@ export function AlertsPage() {
   }, [alerts.data])
   const codes = useStringCodes(stringIds)
 
+  const canAcknowledge = useCan('acknowledge_alerts')
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const bulk = useBulkAcknowledge(plantId)
+  const openSelected = (alerts.data?.items ?? []).filter(
+    (alert) => selected.has(alert.id) && alert.status === 'open',
+  )
+
   return (
-    <Stack className="aim-page-stack" gap="lg">
+    <Stack className="aim-page-stack" gap={8}>
       <PageTitle>Alerts</PageTitle>
       <PlantStatus />
-      {counted.data ? (
-        <Group aria-label="Severity counts" gap="xs">
-          <SeverityCount
-            label="High"
-            value="high"
-            count={severityCounts.high}
-            color="red"
-            selected={severity === 'high'}
-            onSelect={setSeverity}
-          />
-          <SeverityCount
-            label="Medium"
-            value="medium"
-            count={severityCounts.medium}
-            color="orange"
-            selected={severity === 'medium'}
-            onSelect={setSeverity}
-          />
-          <SeverityCount
-            label="Low"
-            value="low"
-            count={severityCounts.low}
-            color="yellow"
-            selected={severity === 'low'}
-            onSelect={setSeverity}
-          />
-        </Group>
-      ) : null}
-      <Group align="end">
+      <div className="aim-toolbar">
+        {counted.data ? (
+          <div className="aim-marker-counts" role="group" aria-label="Severity counts" style={{ alignSelf: 'flex-end' }}>
+            <SeverityCount label="High" value="high" count={severityCounts.high} selected={severity === 'high'} onSelect={setSeverity} />
+            <SeverityCount label="Medium" value="medium" count={severityCounts.medium} selected={severity === 'medium'} onSelect={setSeverity} />
+            <SeverityCount label="Low" value="low" count={severityCounts.low} selected={severity === 'low'} onSelect={setSeverity} />
+          </div>
+        ) : null}
         <NativeSelect
           label="Status"
           value={status}
           data={[...statusOptions]}
+          w={140}
           onChange={(event) => {
             const value = event.currentTarget.value
             if (isStatusFilter(value)) {
@@ -103,6 +93,7 @@ export function AlertsPage() {
           label="Severity"
           value={severity}
           data={[...severityOptions]}
+          w={120}
           onChange={(event) => {
             const value = event.currentTarget.value
             if (isSeverityFilter(value)) {
@@ -110,64 +101,100 @@ export function AlertsPage() {
             }
           }}
         />
-      </Group>
+        {canAcknowledge ? (
+          <Button
+            className="aim-toolbar-end"
+            variant="default"
+            disabled={openSelected.length === 0}
+            loading={bulk.isPending}
+            onClick={() => {
+              bulk.mutate(
+                openSelected.map((alert) => alert.id),
+                { onSettled: () => setSelected(new Set()) },
+              )
+            }}
+          >
+            Acknowledge selected ({openSelected.length})
+          </Button>
+        ) : null}
+      </div>
       {alerts.error != null ? (
         <Text c="red">{apiErrorMessage(alerts.error, 'Could not load alerts')}</Text>
       ) : null}
       {alerts.data === undefined ? (
         alerts.isPending && plantId !== null ? <Text>Loading alerts</Text> : null
       ) : (
-        <section className="aim-card" aria-label="Alert list">
+        <section className="aim-card aim-panel-flush" aria-label="Alert list">
           {alerts.data.total > alerts.data.items.length ? (
-            <Text mb="sm">The alert list is truncated.</Text>
+            <Text m={8}>The alert list is truncated.</Text>
           ) : null}
-          <AlertTable items={alerts.data.items} timeZone={timeZone} codes={codes} />
+          <AlertTable
+            items={alerts.data.items}
+            timeZone={timeZone}
+            codes={codes}
+            selectable={canAcknowledge}
+            selected={selected}
+            onSelected={setSelected}
+          />
         </section>
       )}
     </Stack>
   )
 }
 
-function dotColor(color: string): string {
-  if (color === 'red') {
-    return 'var(--aim-severity-high)'
-  }
-  if (color === 'orange') {
-    return 'var(--aim-severity-medium)'
-  }
-  if (color === 'yellow') {
-    return 'var(--aim-severity-low)'
-  }
-  return 'var(--aim-severity-info)'
-}
+const severityRank: Record<string, number> = { high: 0, medium: 1, low: 2 }
 
 function SeverityCount({
   label,
   value,
   count,
-  color,
   selected,
   onSelect,
 }: {
   readonly label: string
   readonly value: AlertSeverityFilter
   readonly count: number
-  readonly color: string
   readonly selected: boolean
   readonly onSelect: (value: AlertSeverityFilter) => void
 }) {
   return (
     <button
       type="button"
-      className={selected ? `aim-sev-count is-selected aim-sev-${value}` : `aim-sev-count aim-sev-${value}`}
+      className="aim-marker-count"
       aria-pressed={selected}
       onClick={() => {
-        onSelect(value)
+        onSelect(selected ? 'all' : value)
       }}
     >
-      <span className="aim-dot" style={{ background: dotColor(color) }} />
+      <MarkShape kind={severityMark(value)} />
       {label}: {count}
     </button>
+  )
+}
+
+type SortKey = 'severity' | 'string' | 'fingerprint' | 'status' | 'confirmed'
+
+function SortHeader({
+  label,
+  column,
+  sort,
+  onSort,
+}: {
+  readonly label: string
+  readonly column: SortKey
+  readonly sort: { key: SortKey; dir: 1 | -1 }
+  readonly onSort: (key: SortKey) => void
+}) {
+  const active = sort.key === column
+  return (
+    <Table.Th aria-sort={active ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
+      <button type="button" className="aim-sort" onClick={() => onSort(column)}>
+        {label}
+        <span className="aim-sort-caret" aria-hidden>
+          {active ? (sort.dir === 1 ? '▲' : '▼') : '↕'}
+        </span>
+      </button>
+    </Table.Th>
   )
 }
 
@@ -175,47 +202,131 @@ function AlertTable({
   items,
   timeZone,
   codes,
+  selectable,
+  selected,
+  onSelected,
 }: {
   readonly items: readonly AlertItem[]
   readonly timeZone: string
   readonly codes: ReadonlyMap<string, string>
+  readonly selectable: boolean
+  readonly selected: ReadonlySet<string>
+  readonly onSelected: (next: ReadonlySet<string>) => void
 }) {
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'confirmed', dir: -1 })
   if (items.length === 0) {
-    return <Text>No alerts</Text>
+    return <Text m={8}>No alerts</Text>
   }
+  const value = (alert: AlertItem, key: SortKey): string | number => {
+    if (key === 'severity') {
+      return severityRank[alert.severity] ?? 3
+    }
+    if (key === 'string') {
+      return codes.get(alert.string_id) ?? alert.string_id
+    }
+    if (key === 'fingerprint') {
+      return alert.fingerprint
+    }
+    if (key === 'status') {
+      return alert.status
+    }
+    return Date.parse(alert.confirmed_at)
+  }
+  const rows = [...items].sort((left, right) => {
+    const a = value(left, sort.key)
+    const b = value(right, sort.key)
+    const order = typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b))
+    return order * sort.dir
+  })
+  const onSort = (key: SortKey) => {
+    setSort((current) => (current.key === key ? { key, dir: current.dir === 1 ? -1 : 1 } : { key, dir: 1 }))
+  }
+  const openIds = items.filter((alert) => alert.status === 'open').map((alert) => alert.id)
+  const allChecked = openIds.length > 0 && openIds.every((id) => selected.has(id))
   return (
-    <Table>
-      <Table.Thead>
-        <Table.Tr>
-          <Table.Th>String</Table.Th>
-          <Table.Th>Fingerprint</Table.Th>
-          <Table.Th>Severity</Table.Th>
-          <Table.Th>Status</Table.Th>
-          <Table.Th>Confirmed</Table.Th>
-        </Table.Tr>
-      </Table.Thead>
-      <Table.Tbody>
-        {items.map((alert) => (
-          <Table.Tr key={alert.id}>
-            <Table.Td>
-              <Anchor component={Link} to={`/strings/${alert.string_id}`}>
-                {codes.get(alert.string_id) ?? alert.string_id}
-              </Anchor>
-            </Table.Td>
-            <Table.Td>
-              <Badge variant="filled" color={alertSeverityColor(alert.severity)}>
-                {alertBadgeText(alert.recovered_at)}
-              </Badge>{' '}
-              <Anchor component={Link} to={`/alerts/${alert.id}`}>
-                {alert.fingerprint}
-              </Anchor>
-            </Table.Td>
-            <Table.Td>{alert.severity}</Table.Td>
-            <Table.Td>{alert.status}</Table.Td>
-            <Table.Td>{formatInTimeZone(alert.confirmed_at, timeZone)}</Table.Td>
+    <div className="aim-table-wrap">
+      <Table>
+        <Table.Thead>
+          <Table.Tr>
+            {selectable ? (
+              <Table.Th w={32}>
+                <Checkbox
+                  aria-label="Select all open alerts"
+                  checked={allChecked}
+                  indeterminate={!allChecked && openIds.some((id) => selected.has(id))}
+                  disabled={openIds.length === 0}
+                  onChange={() => onSelected(allChecked ? new Set() : new Set(openIds))}
+                />
+              </Table.Th>
+            ) : null}
+            <SortHeader label="Priority" column="severity" sort={sort} onSort={onSort} />
+            <SortHeader label="Alarm" column="fingerprint" sort={sort} onSort={onSort} />
+            <SortHeader label="String" column="string" sort={sort} onSort={onSort} />
+            <SortHeader label="Status" column="status" sort={sort} onSort={onSort} />
+            <SortHeader label="Confirmed" column="confirmed" sort={sort} onSort={onSort} />
+            <Table.Th>Recovered</Table.Th>
           </Table.Tr>
-        ))}
-      </Table.Tbody>
-    </Table>
+        </Table.Thead>
+        <Table.Tbody>
+          {rows.map((alert) => {
+            const finished = alert.status === 'resolved' || alert.recovered_at !== null
+            return (
+              <Table.Tr
+                key={alert.id}
+                className={
+                  selected.has(alert.id)
+                    ? 'aim-row-selected'
+                    : alert.status === 'open'
+                      ? 'aim-row-unack'
+                      : finished
+                        ? 'aim-row-muted'
+                        : undefined
+                }
+              >
+                {selectable ? (
+                  <Table.Td>
+                    <Checkbox
+                      aria-label={`Select ${alert.fingerprint} on ${codes.get(alert.string_id) ?? alert.string_id}`}
+                      checked={selected.has(alert.id)}
+                      disabled={alert.status !== 'open'}
+                      onChange={() => {
+                        const next = new Set(selected)
+                        if (next.has(alert.id)) {
+                          next.delete(alert.id)
+                        } else {
+                          next.add(alert.id)
+                        }
+                        onSelected(next)
+                      }}
+                    />
+                  </Table.Td>
+                ) : null}
+                <Table.Td>
+                  <AlertMark severity={alert.severity} status={alert.status} recoveredAt={alert.recovered_at} />
+                </Table.Td>
+                <Table.Td>
+                  <span className="aim-meta" style={{ margin: '0 6px 0 0' }}>
+                    {alertBadgeText(alert.recovered_at)}
+                  </span>
+                  <Link className="aim-id" to={`/alerts/${alert.id}`}>
+                    {alert.fingerprint}
+                  </Link>
+                </Table.Td>
+                <Table.Td>
+                  <Link className="aim-id" to={`/strings/${alert.string_id}`}>
+                    {codes.get(alert.string_id) ?? alert.string_id}
+                  </Link>
+                </Table.Td>
+                <Table.Td>{sentence(alert.status)}</Table.Td>
+                <Table.Td className="aim-mono">{formatInTimeZone(alert.confirmed_at, timeZone)}</Table.Td>
+                <Table.Td className="aim-mono">
+                  {alert.recovered_at === null ? '—' : formatInTimeZone(alert.recovered_at, timeZone)}
+                </Table.Td>
+              </Table.Tr>
+            )
+          })}
+        </Table.Tbody>
+      </Table>
+    </div>
   )
 }

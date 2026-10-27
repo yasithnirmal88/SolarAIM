@@ -111,7 +111,7 @@ export function UsersPage() {
   const rows = users.data ?? []
 
   return (
-    <Stack className="aim-page-stack" gap="lg">
+    <Stack className="aim-page-stack" gap={8}>
       <PageTitle>Users</PageTitle>
       <Text>
         Each account has one role. A role change applies the next time that person signs in. A

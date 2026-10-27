@@ -30,7 +30,7 @@ export function SettingsPage() {
   const categories = useConfigurationCategories()
 
   return (
-    <Stack className="aim-page-stack" gap="lg">
+    <Stack className="aim-page-stack" gap={8}>
       <PageTitle>Settings</PageTitle>
       {categories.map(({ category, query }) =>
         query === undefined ? null : (

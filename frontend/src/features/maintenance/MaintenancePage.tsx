@@ -56,7 +56,7 @@ export function MaintenancePage() {
   const canManage = useCan('manage_maintenance')
 
   return (
-    <Stack className="aim-page-stack" gap="lg">
+    <Stack className="aim-page-stack" gap={8}>
       <PageTitle>Maintenance</PageTitle>
       <PlantStatus />
       <NativeSelect

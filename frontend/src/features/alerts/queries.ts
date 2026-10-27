@@ -118,6 +118,33 @@ export function useAcknowledgeAlert(alertId: string | null, plantId: string | nu
   })
 }
 
+/**
+ * Bulk acknowledge: loops the existing per-alert acknowledge endpoint, one request
+ * at a time, and writes each result into the cache. Returns how many failed.
+ */
+export function useBulkAcknowledge(plantId: string | null) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (alertIds: readonly string[]) => {
+      let failed = 0
+      let lastError: unknown = null
+      for (const alertId of alertIds) {
+        try {
+          const updated = await postJson<AlertItem>(`/api/v1/alerts/${alertId}/acknowledge`)
+          writeAlertResult(queryClient, alertId, plantId, updated)
+        } catch (error) {
+          failed += 1
+          lastError = error
+        }
+      }
+      if (failed > 0) {
+        notifyFailure(lastError, `Could not acknowledge ${failed} of ${alertIds.length} alerts`)
+      }
+      return { failed }
+    },
+  })
+}
+
 export function useResolveAlert(alertId: string | null, plantId: string | null) {
   const queryClient = useQueryClient()
   return useMutation({
