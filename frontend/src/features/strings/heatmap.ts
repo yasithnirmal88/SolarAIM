@@ -1,5 +1,9 @@
 export const DEFAULT_LOW_CURRENT_RATIO = 0.6
 export const DEFAULT_HIGH_CURRENT_RATIO = 1.4
+/** Backend defaults for the detection eligibility gates (app/core/config.py). */
+export const DEFAULT_ZERO_CURRENT_A = 0.2
+export const DEFAULT_EVAL_MIN_IRRADIANCE_W_M2 = 200
+export const DEFAULT_STALE_TOLERANCE_MINUTES = 15
 
 export const UNMONITORED_COLOUR = '#d5d8de'
 export const NO_BASELINE_COLOUR = '#c5ced6'

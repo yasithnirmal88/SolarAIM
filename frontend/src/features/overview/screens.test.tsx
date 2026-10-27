@@ -16,7 +16,7 @@ import ingestion from './fixtures/ingestion.json' with { type: 'json' }
 import overview from './fixtures/overview.json' with { type: 'json' }
 import { IngestionPage } from './IngestionPage.tsx'
 import { OverviewPage } from './OverviewPage.tsx'
-import { PLANT_READINGS_ROUTE_MISSING } from './yieldToday.ts'
+import { DAILY_YIELD_ROUTE_MISSING, PLANT_READINGS_ROUTE_MISSING } from './yieldToday.ts'
 
 configure({ asyncUtilTimeout: 5_000 })
 
@@ -169,6 +169,132 @@ describe('overview and ingestion', () => {
     })
     expect(yieldCard).not.toHaveTextContent(/^Not Found$/)
     expect(screen.getByRole('region', { name: 'Energy trend' })).toHaveTextContent(PLANT_READINGS_ROUTE_MISSING)
+  })
+
+  it('opens the month and year yield views from daily yield', async () => {
+    const ranges: string[] = []
+    server.use(
+      http.get(`${origin}/api/v1/plants/:plantId/daily-yield`, ({ request }) => {
+        const params = new URL(request.url).searchParams
+        ranges.push(`${params.get('from') ?? ''}/${params.get('to') ?? ''}`)
+        return HttpResponse.json({
+          items: [
+            { date: '2026-10-21', yield_kwh: 70 },
+            { date: '2026-10-22', yield_kwh: 80.2 },
+          ],
+          total: 2,
+          limit: 2,
+          offset: 0,
+        })
+      }),
+    )
+
+    renderPage(<OverviewPage />)
+
+    const yieldCard = await screen.findByRole('region', { name: 'Yield today' })
+    expect(await screen.findByText('12.5 kW')).toBeInTheDocument()
+    expect(within(yieldCard).getByRole('tab', { name: 'Month' })).toBeEnabled()
+    expect(ranges).toEqual([])
+
+    fireEvent.click(within(yieldCard).getByRole('tab', { name: 'Month' }))
+    expect(await within(yieldCard).findByRole('heading', { name: 'Yield by day, Oct 2026' })).toBeInTheDocument()
+    expect(within(yieldCard).getByRole('tab', { name: 'Month' })).toHaveAttribute('aria-selected', 'true')
+    await waitFor(() => {
+      expect(ranges).toEqual(['2026-10-01/2026-11-01'])
+    })
+
+    fireEvent.click(within(yieldCard).getByRole('tab', { name: 'Year' }))
+    expect(await within(yieldCard).findByRole('heading', { name: 'Yield by month, 2026' })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(ranges).toEqual(['2026-10-01/2026-11-01', '2026-01-01/2027-01-01'])
+    })
+
+    fireEvent.click(within(yieldCard).getByRole('tab', { name: 'Day' }))
+    expect(within(yieldCard).getByRole('heading', { name: 'Yield today' })).toBeInTheDocument()
+  })
+
+  it('explains a missing daily-yield route on the month view', async () => {
+    server.use(
+      http.get(`${origin}/api/v1/plants/:plantId/daily-yield`, () =>
+        HttpResponse.json({ error: { code: 'not_found', message: 'Not Found' } }, { status: 404 }),
+      ),
+    )
+
+    renderPage(<OverviewPage />)
+
+    const yieldCard = await screen.findByRole('region', { name: 'Yield today' })
+    expect(await screen.findByText('12.5 kW')).toBeInTheDocument()
+    fireEvent.click(within(yieldCard).getByRole('tab', { name: 'Month' }))
+    await waitFor(() => {
+      expect(yieldCard).toHaveTextContent(DAILY_YIELD_ROUTE_MISSING)
+    })
+  })
+
+  it('labels ranked strings and alert rows with the inverter and input', async () => {
+    const inverterId = '77777777-7777-4777-8777-777777777771'
+    const strings = [
+      {
+        id: '55555555-5555-4555-8555-555555555551',
+        inverter_id: inverterId,
+        code: 'mdb1-inverter-01-pv12',
+        name: 'PV12',
+        input_index: 12,
+        mppt_group: null,
+        monitored: true,
+      },
+      {
+        id: '55555555-5555-4555-8555-555555555552',
+        inverter_id: inverterId,
+        code: 'mdb1-inverter-01-pv05',
+        name: 'PV5',
+        input_index: 5,
+        mppt_group: null,
+        monitored: true,
+      },
+    ]
+    server.use(
+      http.get(`${origin}/api/v1/plants/:plantId/inverters`, () =>
+        HttpResponse.json([{ id: inverterId, plant_id: overview.plant.id, code: 'mdb1-inverter-01', name: 'Inverter-01' }]),
+      ),
+      http.get(`${origin}/api/v1/inverters/:inverterId/strings`, () => HttpResponse.json(strings)),
+      http.get(`${origin}/api/v1/plants/:plantId/latest`, () =>
+        HttpResponse.json({
+          items: [
+            {
+              string_id: strings[0]?.id,
+              observed_at: '2026-10-22T12:05:00Z',
+              current_a: 3,
+              voltage_v: 700,
+              quality: 'valid',
+              expected_current_a: 6,
+              deviation_ratio: 0.5,
+            },
+            {
+              // An insufficient baseline (expected at or below zero_current_a) is not ranked.
+              string_id: strings[1]?.id,
+              observed_at: '2026-10-22T12:05:00Z',
+              current_a: 0,
+              voltage_v: 700,
+              quality: 'valid',
+              expected_current_a: 0.1,
+              deviation_ratio: 0,
+            },
+          ],
+          total: 2,
+          limit: 2,
+          offset: 0,
+        }),
+      ),
+    )
+
+    renderPage(<OverviewPage />)
+
+    const ranking = await screen.findByRole('region', { name: 'String ranking' })
+    expect(await within(ranking).findByText('INV-01 PV12')).toHaveAttribute('title', 'mdb1-inverter-01-pv12')
+    expect(within(ranking).getByText('0.50')).toBeInTheDocument()
+    expect(within(ranking).queryByText('INV-01 PV05')).not.toBeInTheDocument()
+    const timeline = screen.getByRole('region', { name: 'Alert timeline' })
+    expect(await within(timeline).findByText('INV-01 PV12')).toBeInTheDocument()
   })
 
   it('keeps an irradiance point and a confirmed alert from a reading weeks ago', async () => {

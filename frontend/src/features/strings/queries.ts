@@ -11,8 +11,11 @@ import {
 } from './chartData.ts'
 import {
   configNumber,
+  DEFAULT_EVAL_MIN_IRRADIANCE_W_M2,
   DEFAULT_HIGH_CURRENT_RATIO,
   DEFAULT_LOW_CURRENT_RATIO,
+  DEFAULT_STALE_TOLERANCE_MINUTES,
+  DEFAULT_ZERO_CURRENT_A,
 } from './heatmap.ts'
 
 export type InverterItem = components['schemas']['InverterResponse']
@@ -126,6 +129,16 @@ export function useDetectionThresholds() {
       items === undefined
         ? DEFAULT_HIGH_CURRENT_RATIO
         : configNumber(items, 'high_current_ratio', DEFAULT_HIGH_CURRENT_RATIO),
+    zeroCurrentA:
+      items === undefined ? DEFAULT_ZERO_CURRENT_A : configNumber(items, 'zero_current_a', DEFAULT_ZERO_CURRENT_A),
+    minIrradianceWm2:
+      items === undefined
+        ? DEFAULT_EVAL_MIN_IRRADIANCE_W_M2
+        : configNumber(items, 'eval_min_irradiance_w_m2', DEFAULT_EVAL_MIN_IRRADIANCE_W_M2),
+    staleToleranceMinutes:
+      items === undefined
+        ? DEFAULT_STALE_TOLERANCE_MINUTES
+        : configNumber(items, 'stale_tolerance_minutes', DEFAULT_STALE_TOLERANCE_MINUTES),
     error: query.error,
   }
 }

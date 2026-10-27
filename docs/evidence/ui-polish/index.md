@@ -48,7 +48,7 @@ The header stacks and the content grids collapse at 980px, and the KPI grid goes
 
 - The FusionSolar top menu and the left plant tree. SolarAIM already picks the plant in the header when more than one plant is loaded.
 - Search and language switching. Both buttons open a short note. The search field is disabled. English is the only language.
-- Month and Year on the yield chart. They are disabled. Only the current plant-local day's hourly yield is loaded.
+- Month and Year on the yield chart were disabled when this evidence was written. They now read `GET /plants/{id}/daily-yield` (see [api.md](../../api.md)).
 - A Critical / Major / Minor / Warning chip row. SolarAIM severities are high, medium, and low. Those counts are the open-alerts ring legend and the alerts page filters.
 - The decorative grid–inverter–panel drawing. There is no diagram model to bind it to.
 - A megawatt-hour conversion for total yield. The existing formatter prints kilowatt-hours, so 10390 is shown as 10,390 kWh.

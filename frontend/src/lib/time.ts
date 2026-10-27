@@ -59,6 +59,18 @@ export function isSamePlantLocalDay(instant: Date, dayAnchor: Date, timeZone: st
   return left.year === right.year && left.month === right.month && left.day === right.day
 }
 
+/** Plant-local calendar date (month is 1-12) that contains `instant`. */
+export function plantLocalDate(instant: Date, timeZone: string): { year: number; month: number; day: number } {
+  const parts = zonedParts(instant, timeZone)
+  return { year: parts.year, month: parts.month, day: parts.day }
+}
+
+/** Plant-local minutes since midnight, 0-1439. */
+export function localMinuteOfDay(instant: Date, timeZone: string): number {
+  const parts = zonedParts(instant, timeZone)
+  return parts.hour * 60 + parts.minute
+}
+
 export function localHourInZone(instant: Date, timeZone: string): number {
   return zonedParts(instant, timeZone).hour
 }

@@ -8,15 +8,18 @@ import {
   lastHourRange,
   parseInstant,
   plantLocalCalendarDayRange,
+  plantLocalDate,
   plantReadingsDayAnchor,
   windowEnd,
   windowEndsAtNow,
 } from '../../lib/time.ts'
 import { newestConfirmedAt, recentAlerts } from './overviewStats.ts'
+import { yieldPeriodRange } from './yieldToday.ts'
 
 export type PlantDetail = components['schemas']['PlantDetailResponse']
 export type PlantReading = components['schemas']['PlantReadingResponse']
 export type PlantReadingsPage = components['schemas']['Page_PlantReadingHistoryPoint_']
+export type DailyYieldPage = components['schemas']['Page_DailyYieldPoint_']
 export type EnvironmentPage = components['schemas']['Page_EnvironmentReadingPoint_']
 export type FlagPage = components['schemas']['Page_FlagResponse_']
 export type AlertPage = components['schemas']['Page_AlertResponse_']
@@ -69,6 +72,33 @@ export function usePlantReadingsToday(plantId: string | null, timeZone: string) 
       )
     },
   })
+}
+
+/**
+ * Daily yield for the plant-local month or year that contains the plant-readings day anchor.
+ * Only fetched while that view is open.
+ */
+export function usePlantDailyYield(
+  plantId: string | null,
+  timeZone: string,
+  period: 'month' | 'year',
+  enabled: boolean,
+) {
+  const reading = usePlantReading(plantId)
+  const anchorIso = reading.data?.observed_at ?? null
+  const readingSettled = reading.isSuccess || reading.isError
+  const dayAnchor = plantReadingsDayAnchor(new Date(), anchorIso)
+  const local = plantLocalDate(dayAnchor, timeZone)
+  const range = yieldPeriodRange(period, local.year, local.month)
+  const liveWindow = windowEndsAtNow(new Date(), parseInstant(anchorIso), DAY_MS)
+  const query = useQuery({
+    queryKey: ['plants', plantId, 'daily-yield', range.from, range.to],
+    enabled: enabled && plantId !== null && readingSettled && timeZone.length > 0,
+    refetchInterval: liveWindowRefetchInterval(liveWindow),
+    queryFn: () =>
+      getJson<DailyYieldPage>(apiPath(`/api/v1/plants/${plantId}/daily-yield`, { from: range.from, to: range.to })),
+  })
+  return { ...query, year: local.year, month: local.month }
 }
 
 export function useRecentEnvironment(plantId: string | null) {

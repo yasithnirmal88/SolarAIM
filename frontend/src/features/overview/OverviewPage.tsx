@@ -1,5 +1,5 @@
 import { Badge, Box, Group, Stack, Text } from '@mantine/core'
-import { type ReactNode, useMemo } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, XAxis, YAxis } from 'recharts'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
@@ -21,7 +21,8 @@ import {
   useInverterStringLists,
   useLatestReadings,
 } from '../strings/queries.ts'
-import { lowestStringRatios, skyLabel } from './conditions.ts'
+import { skyLabel } from './conditions.ts'
+import { rankLowestStrings, stringShortLabel, type StringRanking } from './stringRanking.ts'
 import {
   addSeverity,
   countBySeverity,
@@ -32,6 +33,7 @@ import {
   useAlertTimeline,
   useAlertsByStatus,
   useFlagCount,
+  usePlantDailyYield,
   usePlantDetail,
   usePlantReading,
   usePlantReadingsToday,
@@ -40,7 +42,18 @@ import {
   type PlantDetail,
   type PlantReading,
 } from './queries.ts'
-import { hasYieldChartData, hourlyYieldBars, plantHistoryErrorMessage, powerTrendPoints } from './yieldToday.ts'
+import {
+  dailyYieldBars,
+  dailyYieldErrorMessage,
+  hasYieldChartData,
+  hourlyYieldBars,
+  monthLabel,
+  monthlyYieldBars,
+  plantHistoryErrorMessage,
+  powerTrendPoints,
+  yieldBeforeFirstReading,
+  type PeriodYieldBar,
+} from './yieldToday.ts'
 
 function cycleColor(status: string): string {
   if (status === 'succeeded') {
@@ -82,10 +95,58 @@ export function OverviewPage() {
     void plantReadingsToday.dataUpdatedAt
     return plantReadingsDayAnchor(new Date(), reading.data?.observed_at)
   }, [plantReadingsToday.dataUpdatedAt, reading.data?.observed_at])
+  const [yieldPeriod, setYieldPeriod] = useState<YieldPeriod>('day')
+  const monthYield = usePlantDailyYield(plantId, timeZone, 'month', yieldPeriod === 'month')
+  const yearYield = usePlantDailyYield(plantId, timeZone, 'year', yieldPeriod === 'year')
   const yieldBars = useMemo(
     () => hourlyYieldBars(plantReadingsToday.data?.items ?? [], dayAnchor, timeZone),
     [plantReadingsToday.data?.items, dayAnchor, timeZone],
   )
+  const yieldBefore = useMemo(
+    () => yieldBeforeFirstReading(plantReadingsToday.data?.items ?? [], dayAnchor, timeZone),
+    [plantReadingsToday.data?.items, dayAnchor, timeZone],
+  )
+  const monthBars = useMemo(
+    () => dailyYieldBars(monthYield.data?.items ?? [], monthYield.year, monthYield.month),
+    [monthYield.data?.items, monthYield.year, monthYield.month],
+  )
+  const yearBars = useMemo(
+    () => monthlyYieldBars(yearYield.data?.items ?? [], yearYield.year),
+    [yearYield.data?.items, yearYield.year],
+  )
+  const yieldView: YieldView =
+    yieldPeriod === 'day'
+      ? {
+          title: 'Yield today',
+          bars: yieldBars,
+          axisInterval: 2,
+          pending: plantReadingsToday.isPending && plantId !== null,
+          error: plantReadingsToday.error == null ? null : plantHistoryErrorMessage(plantReadingsToday.error, 'Could not load yield history'),
+          empty: 'No yield readings for this day',
+          note:
+            yieldBefore === null
+              ? null
+              : `Stored readings start at ${yieldBefore.at}. The ${formatEnergyKwh(yieldBefore.kwh)} produced before then is in Yield today but not in an hourly bar.`,
+        }
+      : yieldPeriod === 'month'
+        ? {
+            title: `Yield by day, ${monthLabel(monthYield.year, monthYield.month)}`,
+            bars: monthBars,
+            axisInterval: 'preserveStartEnd',
+            pending: monthYield.isPending && plantId !== null,
+            error: monthYield.error == null ? null : dailyYieldErrorMessage(monthYield.error),
+            empty: 'No yield readings this month',
+            note: null,
+          }
+        : {
+            title: `Yield by month, ${String(yearYield.year)}`,
+            bars: yearBars,
+            axisInterval: 0,
+            pending: yearYield.isPending && plantId !== null,
+            error: yearYield.error == null ? null : dailyYieldErrorMessage(yearYield.error),
+            empty: 'No yield readings this year',
+            note: null,
+          }
   const powerPoints = useMemo(
     () => powerTrendPoints(plantReadingsToday.data?.items ?? [], dayAnchor, timeZone),
     [plantReadingsToday.data?.items, dayAnchor, timeZone],
@@ -106,10 +167,36 @@ export function OverviewPage() {
   const openAlertTotal =
     severity === null ? null : severity.high + severity.medium + severity.low + severity.other
   const site = latestSite(environment.data?.items)
-  const ranked = useMemo(
-    () => rankStrings(stringQueries.map((query) => query.data), latest.data?.items),
-    [stringQueries, latest.data?.items],
+  const { zeroCurrentA, minIrradianceWm2, staleToleranceMinutes } = thresholds
+  const ranking = useMemo(
+    () =>
+      rankLowestStrings(
+        invertersQuery.data ?? [],
+        stringQueries.map((query) => query.data),
+        latest.data?.items,
+        site?.irradiance,
+        { zeroCurrentA, minIrradianceWm2, staleToleranceMinutes },
+      ),
+    [
+      invertersQuery.data,
+      stringQueries,
+      latest.data?.items,
+      site?.irradiance,
+      zeroCurrentA,
+      minIrradianceWm2,
+      staleToleranceMinutes,
+    ],
   )
+  const stringLabels = useMemo(() => {
+    const inverterCodes = new Map((invertersQuery.data ?? []).map((inverter) => [inverter.id, inverter.code]))
+    const labels = new Map<string, string>()
+    for (const query of stringQueries) {
+      for (const item of query.data ?? []) {
+        labels.set(item.id, stringShortLabel(item, inverterCodes.get(item.inverter_id)))
+      }
+    }
+    return labels
+  }, [invertersQuery.data, stringQueries])
   const inRange = useMemo(
     () => countInRange(stringQueries.map((query) => query.data), latest.data?.items, thresholds.low, thresholds.high),
     [stringQueries, latest.data?.items, thresholds.low, thresholds.high],
@@ -210,24 +297,14 @@ export function OverviewPage() {
         </div>
       </section>
       <div className="aim-split">
-        <YieldTodayChart
-          bars={yieldBars}
-          pending={plantReadingsToday.isPending && plantId !== null}
-          error={plantReadingsToday.error}
-        />
+        <YieldChart view={yieldView} period={yieldPeriod} onPeriod={setYieldPeriod} />
         <section className="aim-card" aria-label="String ranking">
           <h2 className="aim-card-title">String ranking</h2>
-          <p className="aim-card-note">Lowest deviation ratios</p>
+          <p className="aim-card-note">Lowest actual ÷ expected current, latest cycle</p>
           {latest.error != null ? (
             <Text c="red">{apiErrorMessage(latest.error, 'Could not load latest readings')}</Text>
-          ) : ranked.length === 0 ? (
-            <Text>No ranked strings</Text>
-          ) : (
-            <Stack gap="sm">
-              {ranked.map((item, index) => (
-                <RankBar key={`${item.code}-${index}`} code={item.code} ratio={item.ratio} />
-              ))}
-            </Stack>
+          ) : latest.data === undefined ? null : (
+            <RankingBody ranking={ranking} />
           )}
         </section>
       </div>
@@ -244,7 +321,12 @@ export function OverviewPage() {
           {timeline.data === undefined ? (
             timeline.isPending && plantId !== null ? <Text>Loading alerts</Text> : null
           ) : (
-            <AlertTimeline alerts={timeline.data.alerts} truncated={timeline.data.truncated} timeZone={timeZone} />
+            <AlertTimeline
+              alerts={timeline.data.alerts}
+              truncated={timeline.data.truncated}
+              timeZone={timeZone}
+              stringLabels={stringLabels}
+            />
           )}
         </section>
       </div>
@@ -454,12 +536,38 @@ function LegendDot({ color, label }: { readonly color: string; readonly label: s
   )
 }
 
-function RankBar({ code, ratio }: { readonly code: string; readonly ratio: number }) {
+function RankingBody({ ranking }: { readonly ranking: StringRanking }) {
+  if (ranking.kind === 'no-readings') {
+    return <Text>No string readings yet</Text>
+  }
+  if (ranking.kind === 'no-environment') {
+    return <Text>No irradiance reading for the latest cycle, so strings are not ranked</Text>
+  }
+  if (ranking.kind === 'low-irradiance') {
+    return (
+      <Text>
+        Irradiance is {formatIrradiance(ranking.irradiance)}. Strings are ranked in daylight only, as detection does.
+      </Text>
+    )
+  }
+  if (ranking.kind === 'none-eligible') {
+    return <Text>No ranked strings</Text>
+  }
+  return (
+    <Stack gap="sm">
+      {ranking.items.map((item) => (
+        <RankBar key={item.code} code={item.code} label={item.label} ratio={item.ratio} />
+      ))}
+    </Stack>
+  )
+}
+
+function RankBar({ code, label, ratio }: { readonly code: string; readonly label: string; readonly ratio: number }) {
   const width = Math.max(0, Math.min(ratio, 1)) * 100
   return (
     <div className="aim-rank">
-      <Text size="sm" truncate>
-        {code}
+      <Text size="sm" truncate title={code}>
+        {label}
       </Text>
       <div className="aim-rank-track" aria-hidden>
         <div className="aim-rank-fill" style={{ width: `${width}%` }} />
@@ -540,30 +648,6 @@ function latestSite(
   }
 }
 
-function rankStrings(
-  stringLists: readonly ({ id: string; code: string; monitored: boolean }[] | undefined)[],
-  readings: readonly { string_id: string; deviation_ratio?: number | null }[] | undefined,
-) {
-  if (readings === undefined) {
-    return []
-  }
-  const byId = new Map(readings.map((item) => [item.string_id, item.deviation_ratio]))
-  const rows: { code: string; ratio: number }[] = []
-  for (const list of stringLists) {
-    if (list === undefined) {
-      continue
-    }
-    for (const item of list) {
-      const ratio = byId.get(item.id)
-      if (!item.monitored || ratio === undefined || ratio === null) {
-        continue
-      }
-      rows.push({ code: item.code, ratio })
-    }
-  }
-  return lowestStringRatios(rows)
-}
-
 function countInRange(
   stringLists: readonly ({ id: string; monitored: boolean }[] | undefined)[],
   readings: readonly { string_id: string; deviation_ratio?: number | null }[] | undefined,
@@ -602,55 +686,86 @@ function formatTemp(value: number | null): string {
 
 const yieldBarFill = '#2fbf71'
 
-function YieldTodayChart({
-  bars,
-  pending,
-  error,
-}: {
-  readonly bars: ReturnType<typeof hourlyYieldBars>
+type YieldPeriod = 'day' | 'month' | 'year'
+
+interface YieldView {
+  readonly title: string
+  readonly bars: readonly PeriodYieldBar[]
+  readonly axisInterval: number | 'preserveStartEnd'
   readonly pending: boolean
-  readonly error: unknown
+  readonly error: string | null
+  readonly empty: string
+  readonly note: string | null
+}
+
+const YIELD_PERIODS: readonly { readonly value: YieldPeriod; readonly label: string }[] = [
+  { value: 'day', label: 'Day' },
+  { value: 'month', label: 'Month' },
+  { value: 'year', label: 'Year' },
+]
+
+function YieldChart({
+  view,
+  period,
+  onPeriod,
+}: {
+  readonly view: YieldView
+  readonly period: YieldPeriod
+  readonly onPeriod: (period: YieldPeriod) => void
 }) {
   return (
     <section className="aim-card" aria-label="Yield today">
       <div className="aim-card-head">
-        <h2 className="aim-card-title">Yield today</h2>
+        <h2 className="aim-card-title">{view.title}</h2>
         <div className="aim-tabs" role="tablist" aria-label="Yield period">
-          <button type="button" className="aim-tab is-active" role="tab" aria-selected="true">
-            Day
-          </button>
-          <button type="button" className="aim-tab" role="tab" aria-selected="false" disabled title="Month view is not available">
-            Month
-          </button>
-          <button type="button" className="aim-tab" role="tab" aria-selected="false" disabled title="Year view is not available">
-            Year
-          </button>
+          {YIELD_PERIODS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              className={option.value === period ? 'aim-tab is-active' : 'aim-tab'}
+              role="tab"
+              aria-selected={option.value === period}
+              onClick={() => onPeriod(option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
         </div>
       </div>
       <p className="aim-chart-key">
         <span className="aim-chart-swatch" style={{ background: yieldBarFill }} />
-        Yield
+        Yield (kWh)
       </p>
-      {error != null ? <Text c="red">{plantHistoryErrorMessage(error, 'Could not load yield history')}</Text> : null}
-      {pending ? <Text>Loading yield history</Text> : null}
-      {!pending && error == null ? (
-        hasYieldChartData(bars) ? (
-          <div className="aim-chart">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={bars} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-                <CartesianGrid stroke="#eef1f5" vertical={false} />
-                <XAxis dataKey="label" tick={{ fontSize: 11 }} interval={2} />
-                <YAxis tick={{ fontSize: 11 }} width={48} />
-                <Bar dataKey="yield_kwh" fill={yieldBarFill} isAnimationActive={false} name="Yield" />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+      {view.error !== null ? <Text c="red">{view.error}</Text> : null}
+      {view.pending ? <Text>Loading yield history</Text> : null}
+      {!view.pending && view.error === null ? (
+        hasYieldChartData(view.bars) ? (
+          <>
+            <div className="aim-chart">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={[...view.bars]} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+                  <CartesianGrid stroke="#eef1f5" vertical={false} />
+                  <XAxis dataKey="label" tick={{ fontSize: 11 }} interval={view.axisInterval} />
+                  <YAxis tick={{ fontSize: 11 }} width={56} />
+                  <Bar dataKey="yield_kwh" fill={yieldBarFill} isAnimationActive={false} name="Yield" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+            {view.note === null ? null : <p className="aim-card-note">{view.note}</p>}
+          </>
         ) : (
-          <Text>No yield readings for this day</Text>
+          <Text>{view.empty}</Text>
         )
       ) : null}
     </section>
   )
+}
+
+const DAY_MINUTES = 24 * 60
+const DAY_TICKS = [0, 180, 360, 540, 720, 900, 1080, 1260, 1440]
+
+function formatMinuteTick(minute: number): string {
+  return `${String(Math.floor(minute / 60)).padStart(2, '0')}:00`
 }
 
 function EnergyTrendChart({
@@ -676,7 +791,14 @@ function EnergyTrendChart({
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
               <CartesianGrid stroke="#eef1f5" vertical={false} />
-              <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+              <XAxis
+                dataKey="minute"
+                type="number"
+                domain={[0, DAY_MINUTES]}
+                ticks={DAY_TICKS}
+                tickFormatter={formatMinuteTick}
+                tick={{ fontSize: 11 }}
+              />
               <YAxis tick={{ fontSize: 11 }} width={48} />
               <Area
                 type="monotone"
@@ -749,10 +871,12 @@ function AlertTimeline({
   alerts,
   truncated,
   timeZone,
+  stringLabels,
 }: {
   readonly alerts: readonly AlertItem[]
   readonly truncated: boolean
   readonly timeZone: string
+  readonly stringLabels: ReadonlyMap<string, string>
 }) {
   if (alerts.length === 0) {
     return <Text>No alerts in the last 24 hours</Text>
@@ -766,6 +890,7 @@ function AlertTimeline({
         <div key={alert.id} className="aim-alert-row">
           <span className={severityClass(alert.severity)}>{alert.severity}</span>
           <Link to={`/alerts/${alert.id}`}>{alert.fingerprint}</Link>
+          <Text size="sm">{stringLabels.get(alert.string_id) ?? 'String'}</Text>
           <Text size="sm">{alert.status}</Text>
           <Text size="sm">{formatInTimeZone(alert.confirmed_at, timeZone)}</Text>
         </div>
