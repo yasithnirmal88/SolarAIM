@@ -1,3 +1,4 @@
+import { LinesSkeleton, TableSkeleton } from '../../components/Skeletons.tsx'
 import { Button, Progress, Stack, Table, Text, TextInput, Title } from '@mantine/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
@@ -120,7 +121,7 @@ export function IngestionPage() {
             </Text>
           </Stack>
         ) : sourceHealth.isPending ? (
-          <Text>Loading source health</Text>
+          <LinesSkeleton label="Loading source health" />
         ) : null}
       </section>
       <section className="aim-card" aria-label="Recent cycles">
@@ -135,7 +136,7 @@ export function IngestionPage() {
             timeZone={timeZone ?? 'UTC'}
           />
         ) : cycles.isPending && plantId !== null ? (
-          <Text>Loading cycles</Text>
+          <TableSkeleton label="Loading cycles" columns={7} />
         ) : null}
       </section>
       {canRun ? (

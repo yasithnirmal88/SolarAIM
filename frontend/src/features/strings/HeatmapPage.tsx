@@ -1,3 +1,4 @@
+import { TableSkeleton } from '../../components/Skeletons.tsx'
 import { Button, Checkbox, Group, NativeSelect, SegmentedControl, Stack, Text } from '@mantine/core'
 import { Link } from 'react-router'
 import { PageTitle } from '../../components/PageTitle.tsx'
@@ -190,7 +191,7 @@ export function HeatmapPage() {
       {alerts.error != null ? (
         <Text c="red">Some alerts did not load, so alarm marks may be missing.</Text>
       ) : null}
-      {loading ? <Text>Loading heatmap</Text> : null}
+      {loading ? <TableSkeleton label="Loading heatmap" rows={3} columns={12} /> : null}
       {!loading && invertersQuery.isSuccess && inverters.length === 0 ? <Text>No inverters</Text> : null}
       {gridReady ? (
         <div className="aim-heatmap-body" style={{ gridTemplateColumns: 'minmax(0, 1fr) 320px' }}>

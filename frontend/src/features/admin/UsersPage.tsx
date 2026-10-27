@@ -1,3 +1,4 @@
+import { TableSkeleton } from '../../components/Skeletons.tsx'
 import {
   Button,
   Checkbox,
@@ -172,7 +173,7 @@ export function UsersPage() {
         {users.error != null ? (
           <Text c="red">{apiErrorMessage(users.error, 'Could not load users')}</Text>
         ) : null}
-        {users.isPending ? <Text>Loading users</Text> : null}
+        {users.isPending ? <TableSkeleton label="Loading users" /> : null}
         {users.data ? (
           <Table>
             <Table.Thead>

@@ -1,3 +1,4 @@
+import { TableSkeleton } from '../../components/Skeletons.tsx'
 import { Anchor, Stack, Table, Text } from '@mantine/core'
 import { useMemo } from 'react'
 import { Link } from 'react-router'
@@ -41,7 +42,7 @@ export function FlagsPage() {
         <Text c="red">{apiErrorMessage(flags.error, 'Could not load flags')}</Text>
       ) : null}
       {flags.data === undefined ? (
-        flags.isPending && plantId !== null ? <Text>Loading flags</Text> : null
+        flags.isPending && plantId !== null ? <TableSkeleton label="Loading flags" /> : null
       ) : (
         <section className="aim-card" aria-label="Flag list">
           {flags.data.total > flags.data.items.length ? (

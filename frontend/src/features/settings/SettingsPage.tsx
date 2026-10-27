@@ -1,3 +1,4 @@
+import { LinesSkeleton } from '../../components/Skeletons.tsx'
 import { Button, Stack, Text, Textarea, TextInput, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
@@ -56,7 +57,7 @@ function CategorySection({
       {query.error != null ? (
         <Text c="red">{apiErrorMessage(query.error, `Could not load ${category} settings`)}</Text>
       ) : null}
-      {query.isPending ? <Text>Loading {categoryTitle(category).toLowerCase()}</Text> : null}
+      {query.isPending ? <LinesSkeleton label={`Loading ${categoryTitle(category).toLowerCase()}`} lines={4} /> : null}
       {query.data ? (
         query.data.items.length === 0 ? (
           <Text>No values</Text>

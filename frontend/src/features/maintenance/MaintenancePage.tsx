@@ -1,3 +1,4 @@
+import { TableSkeleton } from '../../components/Skeletons.tsx'
 import { Button, Drawer, Group, NativeSelect, SegmentedControl, Stack, Table, Text, TextInput, Textarea } from '@mantine/core'
 import { StatusMark } from '../../components/StatusMark.tsx'
 import { useState, type FormEvent } from 'react'
@@ -87,7 +88,7 @@ export function MaintenancePage() {
           <Text c="red">{apiErrorMessage(tasks.error, 'Could not load maintenance')}</Text>
         ) : null}
         {tasks.data === undefined ? (
-          tasks.isPending && plantId !== null ? <Text>Loading maintenance</Text> : null
+          tasks.isPending && plantId !== null ? <TableSkeleton label="Loading maintenance" columns={6} /> : null
         ) : (
           <TaskTable
             tasks={tasks.data.items}

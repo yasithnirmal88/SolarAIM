@@ -1,5 +1,6 @@
 import { StatusMark, cycleMark, sentence } from '../components/StatusMark.tsx'
 import { useIsOffline } from './connectivityState.tsx'
+import { LiveIndicator } from './LiveIndicator.tsx'
 import { usePlantDetail, usePlantReading } from '../features/overview/queries.ts'
 import { formatInTimeZone } from '../lib/time.ts'
 import { useSelectedPlant } from './selectedPlant.ts'
@@ -33,7 +34,9 @@ export function ContextStatus() {
       ) : detail.data !== undefined ? (
         <StatusMark kind="off" size={11}>Last ingestion: none</StatusMark>
       ) : null}
-      <span className="aim-context-right">{offline ? 'Offline' : 'Online'}</span>
+      <span className="aim-context-right">
+        <LiveIndicator plantId={plantId} offline={offline} timeZone={timeZone} />
+      </span>
     </div>
   )
 }

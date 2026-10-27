@@ -1,3 +1,4 @@
+import { ChartSkeleton, LinesSkeleton, TableSkeleton } from '../../components/Skeletons.tsx'
 import { Anchor, SegmentedControl, Stack, Switch, Table, Text, Title } from '@mantine/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
@@ -91,7 +92,7 @@ export function StringDetailPage() {
       {stringQuery.error != null ? (
         <Text c="red">{apiErrorMessage(stringQuery.error, 'Could not load the string')}</Text>
       ) : null}
-      {stringQuery.isLoading ? <Text>Loading string</Text> : null}
+      {stringQuery.isLoading ? <LinesSkeleton label="Loading string" /> : null}
       {stringQuery.data ? (
         <Stack gap={4}>
           <Text>{stringQuery.data.code}</Text>
@@ -133,7 +134,7 @@ export function StringDetailPage() {
           <Text c="red">{apiErrorMessage(chartQuery.error, 'Could not load the chart')}</Text>
         ) : null}
         {plantId !== null && chartQuery.isPending && chartQuery.data === undefined ? (
-          <Text>Loading chart</Text>
+          <ChartSkeleton label="Loading chart" height={320} />
         ) : null}
         {chartQuery.data?.asOf != null ? (
           <Text>Readings as of {formatInTimeZone(chartQuery.data.asOf, timeZone)}</Text>
@@ -152,7 +153,7 @@ export function StringDetailPage() {
         {alertsQuery.error != null ? (
           <Text c="red">{apiErrorMessage(alertsQuery.error, 'Could not load alerts')}</Text>
         ) : null}
-        {alertsQuery.isLoading ? <Text>Loading alerts</Text> : null}
+        {alertsQuery.isLoading ? <TableSkeleton label="Loading alerts" rows={3} /> : null}
         {alertsQuery.isSuccess ? (
           <AlertTable alerts={stringAlerts} timeZone={timeZone} />
         ) : null}
@@ -162,7 +163,7 @@ export function StringDetailPage() {
         {tasksQuery.error != null ? (
           <Text c="red">{apiErrorMessage(tasksQuery.error, 'Could not load maintenance')}</Text>
         ) : null}
-        {tasksQuery.isLoading ? <Text>Loading maintenance</Text> : null}
+        {tasksQuery.isLoading ? <TableSkeleton label="Loading maintenance" rows={3} /> : null}
         {tasksQuery.isSuccess ? <TaskTable tasks={stringTasks} /> : null}
       </section>
     </Stack>

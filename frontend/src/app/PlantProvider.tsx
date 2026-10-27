@@ -1,3 +1,4 @@
+import { LinesSkeleton } from '../components/Skeletons.tsx'
 import { Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
@@ -62,7 +63,7 @@ export function PlantProvider({ children }: { readonly children: ReactNode }) {
 export function PlantStatus() {
   const { plantId, isLoading, error } = useSelectedPlant()
   if (isLoading) {
-    return <Text>Loading plants</Text>
+    return <LinesSkeleton label="Loading plants" />
   }
   if (error != null) {
     return <Text c="red">{apiErrorMessage(error, 'Could not load plants')}</Text>

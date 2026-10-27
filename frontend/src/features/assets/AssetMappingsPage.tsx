@@ -1,3 +1,4 @@
+import { TableSkeleton } from '../../components/Skeletons.tsx'
 import { Anchor, Button, Stack, Table, Text, Title } from '@mantine/core'
 import { OfflineWrite } from '../../components/OfflineWrite.tsx'
 import { Link } from 'react-router'
@@ -64,7 +65,7 @@ export function AssetMappingsPage() {
         <Text c="red">{apiErrorMessage(mappings.error, 'Could not load asset mappings')}</Text>
       ) : null}
       {mappings.data === undefined ? (
-        mappings.isPending ? <Text>Loading asset mappings</Text> : null
+        mappings.isPending ? <TableSkeleton label="Loading asset mappings" /> : null
       ) : (
         <>
           <section className="aim-card" aria-label="Confirmed mappings">

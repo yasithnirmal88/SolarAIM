@@ -1,3 +1,4 @@
+import { TableSkeleton } from '../../components/Skeletons.tsx'
 import { Button, Checkbox, NativeSelect, Stack, Table, Text } from '@mantine/core'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
@@ -122,7 +123,7 @@ export function AlertsPage() {
         <Text c="red">{apiErrorMessage(alerts.error, 'Could not load alerts')}</Text>
       ) : null}
       {alerts.data === undefined ? (
-        alerts.isPending && plantId !== null ? <Text>Loading alerts</Text> : null
+        alerts.isPending && plantId !== null ? <TableSkeleton label="Loading alerts" rows={6} columns={6} /> : null
       ) : (
         <section className="aim-card aim-panel-flush" aria-label="Alert list">
           {alerts.data.total > alerts.data.items.length ? (

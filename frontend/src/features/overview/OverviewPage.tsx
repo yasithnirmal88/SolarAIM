@@ -1,10 +1,12 @@
+import { ChartSkeleton, SkeletonBar, TableSkeleton } from '../../components/Skeletons.tsx'
 import { Stack, Table, Text } from '@mantine/core'
 import { PageTitle } from '../../components/PageTitle.tsx'
 import { AlertMark, StatusMark, cycleMark, sentence } from '../../components/StatusMark.tsx'
 import { type ReactNode, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { ChartTooltipCard, firstPayload } from '../../components/ChartTooltip.tsx'
+import { ChartTooltipCard } from '../../components/ChartTooltip.tsx'
+import { firstPayload } from '../../lib/chartPayload.ts'
 import { useChartPalette } from '../../app/chartPalette.ts'
 import { PlantStatus } from '../../app/PlantProvider.tsx'
 import { useSelectedPlant } from '../../app/selectedPlant.ts'
@@ -229,7 +231,7 @@ export function OverviewPage() {
         {detail.data ? (
           <h2 className="aim-card-title" style={{ margin: 0 }}>{detail.data.name}</h2>
         ) : detail.isPending && plantId !== null ? (
-          <p className="aim-meta">Loading plant</p>
+          <SkeletonBar width={180} height={14} />
         ) : null}
         {readingsAsOf !== null ? (
           <p className="aim-meta" style={{ margin: 0 }}>Readings as of {formatInTimeZone(readingsAsOf, timeZone)}</p>
@@ -291,7 +293,7 @@ export function OverviewPage() {
           <p className="aim-card-note">Confirmed in the last 24 hours</p>
           {timeline.error != null ? <Text c="red">{apiErrorMessage(timeline.error, 'Could not load alerts')}</Text> : null}
           {timeline.data === undefined ? (
-            timeline.isPending && plantId !== null ? <Text>Loading alerts</Text> : null
+            timeline.isPending && plantId !== null ? <TableSkeleton label="Loading alerts" rows={4} columns={4} /> : null
           ) : (
             <AlertTimeline
               alerts={timeline.data.alerts}
@@ -360,9 +362,14 @@ function Kpi({
   const body = (
     <>
       <p className="aim-kpi-label">{label}</p>
-      <p className={numeric ? 'aim-kpi-value' : 'aim-kpi-value is-text'}>
-        {value}
-      </p>
+      {value.startsWith('Loading') ? (
+        <p className="aim-kpi-value" role="status" aria-busy="true">
+          <span className="aim-sr-only">{value}</span>
+          <SkeletonBar width="70%" height={16} />
+        </p>
+      ) : (
+        <p className={numeric ? 'aim-kpi-value' : 'aim-kpi-value is-text'}>{value}</p>
+      )}
       {sub === undefined ? null : <p className="aim-kpi-sub">{sub}</p>}
       {spark}
     </>
@@ -582,7 +589,7 @@ function YieldChart({
         Yield (kWh)
       </p>
       {view.error !== null ? <Text c="red">{view.error}</Text> : null}
-      {view.pending ? <Text>Loading yield history</Text> : null}
+      {view.pending ? <ChartSkeleton label="Loading yield history" /> : null}
       {!view.pending && view.error === null ? (
         hasYieldChartData(view.bars) ? (
           <>
@@ -646,7 +653,7 @@ function EnergyTrendChart({
         </p>
       </div>
       {error != null ? <Text c="red">{plantHistoryErrorMessage(error, 'Could not load power history')}</Text> : null}
-      {pending ? <Text>Loading power history</Text> : null}
+      {pending ? <ChartSkeleton label="Loading power history" /> : null}
       {!pending && error == null && points.length > 0 ? (
         <div className="aim-chart">
           <ResponsiveContainer width="100%" height="100%">

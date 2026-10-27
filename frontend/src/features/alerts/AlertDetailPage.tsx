@@ -1,3 +1,4 @@
+import { LinesSkeleton } from '../../components/Skeletons.tsx'
 import { Anchor, Button, Stack, Table, Text, Textarea, Title } from '@mantine/core'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
@@ -67,7 +68,7 @@ export function AlertDetailPage() {
         </section>
       ) : null}
       {alert === undefined ? (
-        alertQuery.isPending && alertQuery.error == null && id !== null ? <Text>Loading alert</Text> : null
+        alertQuery.isPending && alertQuery.error == null && id !== null ? <LinesSkeleton label="Loading alert" lines={5} /> : null
       ) : (
         <>
           <Stack gap={4}>
@@ -103,7 +104,7 @@ export function AlertDetailPage() {
             {deliveries.error != null ? (
               <Text c="red">{apiErrorMessage(deliveries.error, 'Could not load deliveries')}</Text>
             ) : null}
-            {deliveries.isPending ? <Text>Loading deliveries</Text> : null}
+            {deliveries.isPending ? <LinesSkeleton label="Loading deliveries" /> : null}
             {deliveries.data ? <DeliveryTable items={deliveries.data.items} /> : null}
           </section>
           <section className="aim-card" aria-label="Alert actions">

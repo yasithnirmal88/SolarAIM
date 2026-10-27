@@ -184,3 +184,28 @@ export function useSourceHealth() {
     queryFn: () => getJson<SourceHealth>('/api/v1/operations/source-health'),
   })
 }
+
+/** Newest successful cycles, for the live/stale indicator. Polled with the other live queries. */
+export function useSucceededCycles(plantId: string | null) {
+  return useQuery({
+    queryKey: ['plants', plantId, 'cycles', { status: 'succeeded', limit: 5 }],
+    enabled: plantId !== null,
+    ...live,
+    queryFn: () =>
+      getJson<CyclePage>(apiPath(`/api/v1/plants/${plantId}/cycles`, { status: 'succeeded', limit: 5 })),
+  })
+}
+
+type ConfigurationCategoryResponse = components['schemas']['ConfigurationCategoryResponse']
+
+/** Live ingestion interval in minutes (`cycle_interval_minutes`), or null until known. */
+export function useIngestionIntervalMinutes(): number | null {
+  const query = useQuery({
+    queryKey: ['configuration', 'ingestion'],
+    staleTime: 5 * 60_000,
+    queryFn: () => getJson<ConfigurationCategoryResponse>('/api/v1/configuration/ingestion'),
+  })
+  const items: readonly { key: string; value: unknown }[] = Array.isArray(query.data?.items) ? query.data.items : []
+  const value = items.find((item) => item.key === 'cycle_interval_minutes')?.value
+  return typeof value === 'number' ? value : null
+}
