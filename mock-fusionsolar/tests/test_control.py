@@ -145,7 +145,11 @@ def test_jump_to_sets_now_and_rejects_a_missing_offset(tmp_path: Path) -> None:
             json={"jump_to": "2026-09-28T15:30:00+05:30"},
         )
         assert jumped.status_code == 200
-        assert jumped.json()["now"] == "2026-09-28T15:30:00+05:30"
+        # The clock keeps running at 12x after the jump, so "now" is a few microseconds later.
+        jumped_now = datetime.fromisoformat(jumped.json()["now"])
+        target = datetime.fromisoformat("2026-09-28T15:30:00+05:30")
+        assert jumped_now.utcoffset() == target.utcoffset()
+        assert timedelta(0) <= jumped_now - target < timedelta(seconds=5)
         assert jumped.json()["replay_start"] == "2026-09-28T00:00:00+05:30"
         assert jumped.json()["speed"] == 12
         assert jumped.json()["paused"] is False

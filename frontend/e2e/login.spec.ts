@@ -1,7 +1,16 @@
 import { expect, test } from '@playwright/test'
 
 const accessToken = 'test-token'
-const expiresAt = '2026-10-23T06:30:00.000Z'
+// Always in the future: an expired session is cleared before the 401 path is reached.
+const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+const plant = {
+  id: '11111111-1111-4111-8111-111111111111',
+  code: 'CMB',
+  name: 'Colombo Rooftop',
+  timezone: 'Asia/Colombo',
+  active: true,
+  source_key: 'mock',
+}
 
 test('successful login lands on overview and a 401 returns to login', async ({ page }) => {
   let loginBody: unknown
@@ -9,6 +18,18 @@ test('successful login lands on overview and a 401 returns to login', async ({ p
   let releaseMe = () => undefined
   const meHeld = new Promise<void>((resolve) => {
     releaseMe = resolve
+  })
+
+  // The overview loads plant data too. Keep those calls off the real API (the fake token would
+  // answer 401 first) and hold them, so the only 401 is the /auth/me one below.
+  await page.route('**/api/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/v1/plants') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([plant]) })
+      return
+    }
+    await meHeld
+    await route.abort().catch(() => undefined)
   })
 
   await page.route('**/api/v1/auth/login', async (route) => {
