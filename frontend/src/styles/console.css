@@ -48,7 +48,9 @@ body {
   top: 0;
   z-index: 40;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  /* Brand and tools keep their width; the nav takes the rest so the plant selector and a
+     long username never slide over the System button. */
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   min-height: 60px;
@@ -875,6 +877,15 @@ body {
   gap: 16px;
 }
 
+.aim-plant {
+  max-width: 13rem;
+}
+
+.aim-plant select {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .aim-plant label {
   color: rgba(255, 255, 255, 0.72) !important;
 }
@@ -891,7 +902,7 @@ body {
   }
 }
 
-@media (max-width: 980px) {
+@media (max-width: 1180px) {
   .aim-header {
     display: flex;
     flex-wrap: wrap;
@@ -912,7 +923,9 @@ body {
   .aim-tools {
     margin-left: auto;
   }
+}
 
+@media (max-width: 980px) {
   .aim-split,
   .aim-heatmap-body,
   .aim-conditions {

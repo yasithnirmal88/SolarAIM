@@ -2,6 +2,7 @@ import { Button, MantineProvider } from '@mantine/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { clearSession, getAccessToken, setSession } from '../api/session.ts'
 import { ConnectivityProvider } from './connectivityState.tsx'
 import { OfflineBanner } from './OfflineBanner.tsx'
 import { PlantProvider } from './PlantProvider.tsx'
@@ -14,6 +15,10 @@ import {
 } from '../lib/connectivity.ts'
 
 function renderOfflineShell() {
+  if (getAccessToken() === null) {
+    // PlantProvider asks for plants only with a session.
+    setSession('token', '2099-01-01T00:00:00Z')
+  }
   const client = new QueryClient()
   render(
     <QueryClientProvider client={client}>
@@ -36,6 +41,7 @@ describe('offline banner', () => {
   afterEach(() => {
     Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => true })
     resetConnectivityState()
+    clearSession()
     vi.unstubAllGlobals()
   })
 

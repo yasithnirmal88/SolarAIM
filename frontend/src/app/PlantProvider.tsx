@@ -1,8 +1,9 @@
 import { Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { ApiError } from '../api/client.ts'
 import { getJson } from '../api/json.ts'
+import { getAccessToken, subscribeSession } from '../api/session.ts'
 import { apiErrorMessage } from '../lib/apiError.ts'
 import { choosePlantId, readStoredPlantId, storePlantId } from './plantStorage.ts'
 import { SelectedPlantContext, useSelectedPlant, type PlantSummary } from './selectedPlant.ts'
@@ -15,10 +16,17 @@ async function fetchPlants(): Promise<PlantSummary[]> {
   return body as PlantSummary[]
 }
 
+function hasSession(): boolean {
+  return getAccessToken() !== null
+}
+
 export function PlantProvider({ children }: { readonly children: ReactNode }) {
+  // The provider also wraps the login page; asking for plants there only earns a 401.
+  const signedIn = useSyncExternalStore(subscribeSession, hasSession, hasSession)
   const plantsQuery = useQuery({
     queryKey: ['plants'],
     queryFn: fetchPlants,
+    enabled: signedIn,
   })
   const plants = useMemo(() => plantsQuery.data ?? [], [plantsQuery.data])
   const [chosenId, setChosenId] = useState<string | null>(() => readStoredPlantId())
