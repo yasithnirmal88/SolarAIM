@@ -1,6 +1,7 @@
 import { useComputedColorScheme, useMantineColorScheme } from '@mantine/core'
 import { useEffect, useState } from 'react'
 import { PageTitleSlotContext } from '../components/PageTitle.tsx'
+import { CommandPalette } from './CommandPalette.tsx'
 import { ContextStatus } from './ContextStatus.tsx'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
@@ -16,7 +17,7 @@ import { OfflineBanner } from './OfflineBanner.tsx'
 import { isNavItemActive, primaryNavItems, systemNavItems, type NavItem } from './navItems.ts'
 import { PlantSelector } from './PlantSelector.tsx'
 
-type MenuId = 'system' | 'account' | 'search' | 'language' | 'help'
+type MenuId = 'system' | 'account' | 'language' | 'help'
 
 export function AppLayout() {
   const { pathname } = useLocation()
@@ -70,6 +71,24 @@ export function AppLayout() {
       document.removeEventListener('mousedown', onPointer)
     }
   }, [menu, pathname])
+
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  useEffect(() => {
+    if (mustChangePassword) {
+      return
+    }
+    function onKey(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setMenuState({ menu: null, path: pathname })
+        setPaletteOpen((current) => !current)
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [mustChangePassword, pathname])
 
   function toggle(next: MenuId) {
     setMenu(menu === next ? null : next)
@@ -151,26 +170,22 @@ export function AppLayout() {
         <div className="aim-tools">
           <PlantSelector />
           <InstallButton />
-          <div className="aim-menu">
-            <button
-              type="button"
-              className="aim-icon-btn"
-              aria-label="Search"
-              aria-expanded={menu === 'search'}
-              title="Search is not available"
-              onClick={() => {
-                toggle('search')
-              }}
-            >
-              <SearchIcon />
-            </button>
-            {menu === 'search' ? (
-              <div className="aim-popover" role="dialog" aria-label="Search">
-                <p className="aim-popover-note">Search is not available.</p>
-                <input type="search" disabled placeholder="Search is not available" aria-label="Search terms" />
-              </div>
-            ) : null}
-          </div>
+          <button
+            type="button"
+            className="aim-icon-btn"
+            aria-label="Search"
+            aria-haspopup="dialog"
+            aria-expanded={paletteOpen}
+            aria-keyshortcuts="Control+K Meta+K"
+            title="Search (Ctrl+K)"
+            disabled={mustChangePassword}
+            onClick={() => {
+              setMenu(null)
+              setPaletteOpen(true)
+            }}
+          >
+            <SearchIcon />
+          </button>
           <div className="aim-menu">
             <button
               type="button"
@@ -251,6 +266,14 @@ export function AppLayout() {
           </div>
         </div>
       </header>
+      {paletteOpen && !mustChangePassword ? (
+        <CommandPalette
+          pages={[...visiblePrimary, ...visibleSystem]}
+          onClose={() => {
+            setPaletteOpen(false)
+          }}
+        />
+      ) : null}
       <div className="aim-context">
         <div className="aim-context-title" ref={setTitleSlot} />
         {mustChangePassword ? null : <ContextStatus />}

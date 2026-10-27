@@ -97,6 +97,30 @@ describe('app shell', () => {
     window.localStorage.removeItem('mantine-color-scheme-value')
   })
 
+  it('opens the command palette with Ctrl+K or the search button and goes to a page', async () => {
+    setSession('token', '2026-10-23T00:00:00Z')
+    mockFetch()
+
+    renderApp()
+
+    await screen.findByRole('link', { name: 'Overview' })
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true })
+    const input = await screen.findByRole('combobox', { name: /Search pages/ })
+    expect(screen.getByRole('option', { name: 'Overview' })).toBeInTheDocument()
+    fireEvent.change(input, { target: { value: 'mainten' } })
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Maintenance'])
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/maintenance')
+    })
+    expect(screen.queryByRole('dialog', { name: 'Command palette' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+    expect(await screen.findByRole('dialog', { name: 'Command palette' })).toBeInTheDocument()
+    fireEvent.keyDown(screen.getByRole('combobox', { name: /Search pages/ }), { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Command palette' })).not.toBeInTheDocument()
+  })
+
   it('sends a stored token from the login page to the overview', async () => {
     setSession('token', '2026-10-23T00:00:00Z')
     mockFetch()

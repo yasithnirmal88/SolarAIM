@@ -1614,3 +1614,128 @@ a.aim-id:hover {
 .aim-switch[data-on='true']::after {
   transform: translateX(12px);
 }
+
+/* ---------- command palette (Ctrl+K) ---------- */
+.aim-palette-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 12vh;
+  background: rgba(9, 14, 22, 0.42);
+  animation: aim-fade var(--aim-ease);
+}
+
+.aim-palette {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, calc(100vw - 32px));
+  max-height: 60vh;
+  border: 1px solid var(--aim-border);
+  border-radius: var(--aim-radius);
+  background: var(--aim-surface);
+  box-shadow: var(--aim-overlay-shadow);
+  overflow: hidden;
+}
+
+.aim-palette-input {
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 1px solid var(--aim-border);
+  background: transparent;
+  color: var(--aim-ink);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.aim-palette-input::placeholder {
+  color: var(--aim-ink-3);
+}
+
+.aim-palette-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+.aim-palette-group {
+  margin: 0;
+  padding: 8px 12px 2px;
+  color: var(--aim-ink-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.aim-palette-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px;
+  border-left: 2px solid transparent;
+  line-height: 30px;
+  cursor: pointer;
+}
+
+.aim-palette-item[aria-selected='true'] {
+  border-left-color: var(--aim-accent);
+  background: var(--aim-accent-bg);
+}
+
+.aim-palette-label {
+  color: var(--aim-ink);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.aim-palette-detail {
+  overflow: hidden;
+  color: var(--aim-ink-3);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.aim-palette-empty {
+  margin: 0;
+  padding: 12px;
+  color: var(--aim-ink-3);
+}
+
+.aim-palette-foot {
+  margin: 0;
+  padding: 6px 12px;
+  border-top: 1px solid var(--aim-border-subtle);
+  background: var(--aim-surface-2);
+  color: var(--aim-ink-3);
+  font-size: 11px;
+}
+
+.aim-palette-foot kbd {
+  display: inline-block;
+  min-width: 16px;
+  margin-right: 2px;
+  padding: 0 4px;
+  border: 1px solid var(--aim-border);
+  border-radius: 3px;
+  background: var(--aim-surface);
+  font-family: var(--aim-font);
+  font-size: 10px;
+  line-height: 15px;
+  text-align: center;
+}
+
+@keyframes aim-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

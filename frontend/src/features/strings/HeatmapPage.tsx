@@ -1,6 +1,6 @@
 import { TableSkeleton } from '../../components/Skeletons.tsx'
 import { Button, Checkbox, Group, NativeSelect, SegmentedControl, Stack, Text } from '@mantine/core'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { PageTitle } from '../../components/PageTitle.tsx'
 import { useCan } from '../auth/permissions.ts'
 import { AlertMark, StatusMark, sentence } from '../../components/StatusMark.tsx'
@@ -55,7 +55,23 @@ export function HeatmapPage() {
   const thresholds = useDetectionThresholds()
   const environment = useRecentEnvironment(plantId)
   const [inspected, setInspected] = useState<HeatmapStringModel | null>(null)
-  const [inverterFilter, setInverterFilter] = useState('all')
+  const [searchParams, setSearchParams] = useSearchParams()
+  // The inverter filter lives in the URL so the command palette (and a shared link) can open one inverter.
+  const inverterFilter = searchParams.get('inverter') ?? 'all'
+  function setInverterFilter(value: string) {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (value === 'all') {
+          next.delete('inverter')
+        } else {
+          next.set('inverter', value)
+        }
+        return next
+      },
+      { replace: true },
+    )
+  }
   const [deviationsOnly, setDeviationsOnly] = useState(false)
   const [mode, setMode] = useState<HeatmapMode>('category')
   const canMaintain = useCan('manage_maintenance')
