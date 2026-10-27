@@ -16,6 +16,7 @@ from app.schemas.readings import (
     PlantReadingHistoryPoint,
     PlantReadingResponse,
     StringReadingPoint,
+    StringSnapshotResponse,
 )
 from app.schemas.time import TimeRangeQuery
 from app.services.ingestion.readings import (
@@ -151,6 +152,36 @@ def latest_readings(
 ) -> Page[LatestStringReading]:
     points = _readings(request, application, telemetry).latest(plant_id)
     return _page([_latest_point(point) for point in points])
+
+
+@router.get(
+    "/plants/{plant_id}/string-snapshot",
+    summary="String values for the heatmap",
+    description=(
+        "Return the latest reading per string when at least one can be judged "
+        "against a baseline (state live). At night, below the baseline "
+        "irradiance floor (EVAL_MIN_IRRADIANCE_W_M2), or when no baseline cell covers the hour, return "
+        "the most recent daylight cycle within seven days that had baseline "
+        "coverage (state last_daylight, as_of is its time), or no items "
+        "(state none)."
+    ),
+)
+def string_snapshot(
+    plant_id: uuid.UUID,
+    request: Request,
+    _user: User = Depends(require_permission("view")),
+    application: Session = Depends(get_app_session),
+    telemetry: Session = Depends(get_telemetry_session),
+) -> StringSnapshotResponse:
+    snapshot = _readings(request, application, telemetry).snapshot(plant_id)
+    return StringSnapshotResponse(
+        state=snapshot.state,
+        reason=snapshot.reason,
+        as_of=snapshot.as_of,
+        latest_observed_at=snapshot.latest_observed_at,
+        latest_irradiance_w_m2=snapshot.latest_irradiance_w_m2,
+        items=[_latest_point(point) for point in snapshot.items],
+    )
 
 
 @router.get(

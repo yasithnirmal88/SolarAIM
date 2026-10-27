@@ -5,6 +5,7 @@ import {
   formatElectrical,
   formatTally,
   heatmapStyle,
+  hasReading,
   heatmapTally,
   HIGH_COLOUR,
   LOW_COLOUR,
@@ -41,6 +42,7 @@ const legendItems = [
     className: '',
     style: { background: 'repeating-linear-gradient(45deg, var(--aim-hatch-a) 0 2px, var(--aim-hatch-b) 2px 4px)' },
   },
+  { label: 'No data', className: '', style: { border: '1px solid var(--aim-border-strong)' } },
   { label: 'Not monitored', className: '', style: { border: '1px dashed var(--aim-ink-3)' } },
 ] as const
 
@@ -147,7 +149,7 @@ export function HeatmapGrid({
   const hoveredStyle =
     hoveredString === undefined
       ? null
-      : heatmapStyle(hoveredString.monitored, hoveredString.deviationRatio, lowRatio, highRatio)
+      : heatmapStyle(hoveredString.monitored, hoveredString.deviationRatio, lowRatio, highRatio, hasReading(hoveredString))
   const hoverFlags = hoveredString === undefined ? [] : flags.filter((flag) => flag.stringId === hoveredString.id)
 
   return (
@@ -257,7 +259,7 @@ function StringCell({
   readonly onHover: (id: string | null) => void
   readonly onInspect?: (string: HeatmapStringModel) => void
 }) {
-  const style = heatmapStyle(string.monitored, string.deviationRatio, lowRatio, highRatio)
+  const style = heatmapStyle(string.monitored, string.deviationRatio, lowRatio, highRatio, hasReading(string))
   const stringFlags = style.showBadges ? flags.filter((flag) => flag.stringId === string.id) : []
   const stringAlerts = style.showBadges ? openAlerts(alerts, string.id) : []
   const activeAlarm = stringAlerts.some((alert) => alert.recoveredAt === null)

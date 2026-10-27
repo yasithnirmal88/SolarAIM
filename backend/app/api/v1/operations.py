@@ -114,6 +114,7 @@ def rebuild_baselines(
                 cells_written=report.cells_written,
                 strings_with_string_cells=report.strings_with_string_cells,
                 strings_insufficient=list(report.strings_insufficient),
+                strings_without_samples=list(report.strings_without_samples),
             )
             for report in reports
         ]

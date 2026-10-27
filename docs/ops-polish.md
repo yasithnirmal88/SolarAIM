@@ -1,0 +1,40 @@
+# Ops polish (feat/ops-polish)
+
+Notes for the operations-polish pass: what changed, and the facts behind it.
+
+## 1. Night / no-daylight heatmap state
+
+`GET /api/v1/plants/{id}/string-snapshot` feeds the Heatmap and the Overview
+string matrix (the old `/latest` route is unchanged and still feeds the
+ranking and KPI tiles).
+
+* `state = live`: at least one latest reading has a deviation ratio.
+* `state = last_daylight`: no latest reading can be judged. `reason` is
+  `outside_daylight` when the irradiance at the latest reading is missing or
+  below `EVAL_MIN_IRRADIANCE_W_M2` (200 W/m², the detection gate), else
+  `no_baseline_for_hour`. The items are the most recent timestamp within
+  7 days with irradiance at or above that gate where a baseline cell (string,
+  inverter or plant level) gives a ratio; `as_of` is that time.
+* `state = none`: nothing qualifies; the UI says so instead of drawing a grid
+  of "no baseline" cells.
+
+The UI shows a one-line notice, e.g.
+`Outside daylight hours · showing last daylight cycle (27 Oct, 17:25)`.
+
+A monitored string with no stored reading in the shown cycle is now drawn as
+**No data** (outlined cell), not **No baseline** (hatched).
+
+### Why 28 of 56 strings have no baseline on the box
+
+Not a baseline bug. The box's mock replays only the reports in
+`mock-fusionsolar/reports/`, and there is a single inverter report
+(`Inverter_BN2531044120_MDB1 - Inverter-01_…xlsx`). `mdb1-inverter-02` and its
+28 strings come from the seeded demo catalog (`app/cli/catalog.py`), are not
+in the mock's device list, and therefore have **zero telemetry rows**
+(`string_readings` has 28 distinct strings, all on inverter-01). With no
+samples there are no cells. The builder report now separates this case:
+`strings_without_samples` (API) / `no_samples=N` (CLI) next to
+`insufficient=…`; on the box it reports `coverage=28/56 … no_samples=28`.
+Baseline hours are 6–18 because the replayed day has irradiance only then.
+Fix for a real deployment: add inverter-02's reports (or the northbound
+source), or mark those strings unmonitored if they are not wired.

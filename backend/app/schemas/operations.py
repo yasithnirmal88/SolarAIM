@@ -49,6 +49,7 @@ class BaselineBuildReportResponse(ResponseSchema):
     cells_written: int
     strings_with_string_cells: int
     strings_insufficient: list[str]
+    strings_without_samples: list[str] = []
 
 
 class RebuildBaselinesResponse(ResponseSchema):

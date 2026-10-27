@@ -19,7 +19,7 @@ export const FLAG_BADGE_LABEL = 'Flag'
 export const FLAG_EXPLANATION =
   'A flag becomes an alert only if the same fingerprint is seen again on the next consecutive cycle. A normal or ineligible cycle clears it. Missing, stale, or invalid readings never confirm it.'
 
-export type HeatmapTone = 'unmonitored' | 'no-baseline' | 'low' | 'normal' | 'high'
+export type HeatmapTone = 'unmonitored' | 'no-data' | 'no-baseline' | 'low' | 'normal' | 'high'
 
 export interface HeatmapToneStyle {
   tone: HeatmapTone
@@ -47,6 +47,8 @@ export interface HeatmapTally {
   low: number
   noBaseline: number
   notMonitored: number
+  /** Monitored strings with no stored reading in the shown cycle. */
+  noData: number
 }
 
 export interface HeatmapGroupModel {
@@ -69,11 +71,18 @@ export interface HeatmapAlertModel {
   recoveredAt: string | null
 }
 
+export const NO_DATA_COLOUR = 'transparent'
+
+/**
+ * Cell style. ``hasReading`` false means the string has no stored reading in
+ * the shown cycle, which is not the same as a reading without a baseline.
+ */
 export function heatmapStyle(
   monitored: boolean,
   deviationRatio: number | null,
   lowRatio: number,
   highRatio: number,
+  hasReading = true,
 ): HeatmapToneStyle {
   if (!monitored) {
     return {
@@ -82,6 +91,15 @@ export function heatmapStyle(
       background: UNMONITORED_COLOUR,
       color: TEXT_COLOUR,
       showBadges: false,
+    }
+  }
+  if (deviationRatio === null && !hasReading) {
+    return {
+      tone: 'no-data',
+      label: 'No data',
+      background: NO_DATA_COLOUR,
+      color: TEXT_COLOUR,
+      showBadges: true,
     }
   }
   if (deviationRatio === null) {
@@ -121,13 +139,13 @@ export function heatmapStyle(
 }
 
 export function heatmapTally(
-  strings: readonly { monitored: boolean; deviationRatio: number | null }[],
+  strings: readonly { monitored: boolean; deviationRatio: number | null; observedAt?: string | null }[],
   lowRatio: number,
   highRatio: number,
 ): HeatmapTally {
-  const tally: HeatmapTally = { inRange: 0, high: 0, low: 0, noBaseline: 0, notMonitored: 0 }
+  const tally: HeatmapTally = { inRange: 0, high: 0, low: 0, noBaseline: 0, notMonitored: 0, noData: 0 }
   for (const string of strings) {
-    const tone = heatmapStyle(string.monitored, string.deviationRatio, lowRatio, highRatio).tone
+    const tone = heatmapStyle(string.monitored, string.deviationRatio, lowRatio, highRatio, hasReading(string)).tone
     if (tone === 'normal') {
       tally.inRange += 1
     } else if (tone === 'high') {
@@ -136,6 +154,8 @@ export function heatmapTally(
       tally.low += 1
     } else if (tone === 'no-baseline') {
       tally.noBaseline += 1
+    } else if (tone === 'no-data') {
+      tally.noData += 1
     } else {
       tally.notMonitored += 1
     }
@@ -144,7 +164,55 @@ export function heatmapTally(
 }
 
 export function formatTally(tally: HeatmapTally): string {
-  return `In range ${tally.inRange}, high ${tally.high}, low ${tally.low}, no baseline ${tally.noBaseline}, not monitored ${tally.notMonitored}`
+  const noData = tally.noData > 0 ? `, no data ${tally.noData}` : ''
+  return `In range ${tally.inRange}, high ${tally.high}, low ${tally.low}, no baseline ${tally.noBaseline}${noData}, not monitored ${tally.notMonitored}`
+}
+
+/** A model built without ``observedAt`` (older callers, fixtures) counts as having a reading. */
+export function hasReading(string: { observedAt?: string | null }): boolean {
+  return string.observedAt !== null
+}
+
+export type SnapshotState = 'live' | 'last_daylight' | 'none'
+export type SnapshotReason = 'outside_daylight' | 'no_baseline_for_hour' | null
+
+export interface SnapshotSummary {
+  state: SnapshotState
+  reason: SnapshotReason
+  as_of: string | null
+}
+
+function reasonText(reason: SnapshotReason): string {
+  return reason === 'no_baseline_for_hour' ? 'No baseline for this hour' : 'Outside daylight hours'
+}
+
+function shortStamp(iso: string, timeZone: string): string {
+  const instant = new Date(iso)
+  const day = new Intl.DateTimeFormat('en-GB', { timeZone, day: 'numeric', month: 'short' }).format(instant)
+  const time = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(instant)
+  return `${day}, ${time}`
+}
+
+/**
+ * The line shown above the heatmap and the Overview string matrix when the
+ * latest cycle cannot be judged. Null in the live state.
+ */
+export function snapshotNotice(snapshot: SnapshotSummary | undefined, timeZone: string): string | null {
+  if (snapshot === undefined || snapshot.state === 'live') {
+    return null
+  }
+  if (snapshot.state === 'last_daylight' && snapshot.as_of !== null) {
+    return `${reasonText(snapshot.reason)} · showing last daylight cycle (${shortStamp(snapshot.as_of, timeZone)})`
+  }
+  if (snapshot.reason === null) {
+    return 'No string readings stored yet'
+  }
+  return `${reasonText(snapshot.reason)} · no daylight cycle with a baseline in the last 7 days`
 }
 
 export function formatElectrical(value: number, unit: string): string {

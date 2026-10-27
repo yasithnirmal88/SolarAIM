@@ -308,6 +308,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plants/{plant_id}/string-snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * String values for the heatmap
+         * @description Return the latest reading per string when at least one can be judged against a baseline (state live). At night, below the baseline irradiance floor (EVAL_MIN_IRRADIANCE_W_M2), or when no baseline cell covers the hour, return the most recent daylight cycle within seven days that had baseline coverage (state last_daylight, as_of is its time), or no items (state none).
+         */
+        get: operations["string_snapshot_api_v1_plants__plant_id__string_snapshot_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plants/{plant_id}/plant-reading": {
         parameters: {
             query?: never;
@@ -1093,6 +1113,11 @@ export interface components {
             strings_with_string_cells: number;
             /** Strings Insufficient */
             strings_insufficient: string[];
+            /**
+             * Strings Without Samples
+             * @default []
+             */
+            strings_without_samples: string[];
         };
         /** BaselineCellResponse */
         BaselineCellResponse: {
@@ -1882,6 +1907,33 @@ export interface components {
             /** Active */
             active: boolean;
         };
+        /**
+         * StringSnapshotResponse
+         * @description Per-string values for the heatmap and the Overview string matrix.
+         *
+         *     ``live``: the latest reading per string (at least one has a ratio).
+         *     ``last_daylight``: no latest reading can be judged (night, low
+         *     irradiance, or no baseline cell for the hour); ``items`` are the most
+         *     recent daylight cycle within seven days that had baseline coverage and
+         *     ``as_of`` is its time. ``none``: nothing to show.
+         */
+        StringSnapshotResponse: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "live" | "last_daylight" | "none";
+            /** Reason */
+            reason: ("outside_daylight" | "no_baseline_for_hour") | null;
+            /** As Of */
+            as_of: string | null;
+            /** Latest Observed At */
+            latest_observed_at: string | null;
+            /** Latest Irradiance W M2 */
+            latest_irradiance_w_m2: number | null;
+            /** Items */
+            items: components["schemas"]["LatestStringReading"][];
+        };
         /** SyncAssetsResponse */
         SyncAssetsResponse: {
             /** Created */
@@ -2430,6 +2482,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_LatestStringReading_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    string_snapshot_api_v1_plants__plant_id__string_snapshot_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StringSnapshotResponse"];
                 };
             };
             /** @description Validation Error */

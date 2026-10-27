@@ -79,7 +79,7 @@ def test_rebuild_baselines_exits_zero_when_a_plant_has_no_readings(
     assert code == 0, captured.err
     assert captured.out.strip() == (
         "code=plant-empty version=none window= samples_used=0 "
-        "cells_written=0 coverage=0/1 insufficient=pv01"
+        "cells_written=0 coverage=0/1 insufficient=pv01 no_samples=1"
     )
 
 
@@ -98,7 +98,8 @@ def _line(version: int) -> str:
     return (
         f"code=plant-a version={version} "
         f"window={start.isoformat()}..{_END.isoformat()} "
-        f"samples_used=13 cells_written=2 coverage=1/2 insufficient=pv02"
+        f"samples_used=13 cells_written=2 coverage=1/2 insufficient=pv02 "
+        "no_samples=0"
     )
 
 

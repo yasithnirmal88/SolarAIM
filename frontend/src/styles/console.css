@@ -1097,6 +1097,11 @@ a.aim-id:hover {
   background: repeating-linear-gradient(45deg, var(--aim-hatch-a) 0 2px, var(--aim-hatch-b) 2px 4px);
 }
 
+.aim-cell[data-tone='no-data'] {
+  background: transparent;
+  border: 1px solid var(--aim-border-strong);
+}
+
 .aim-cell[data-tone='unmonitored'] {
   background: transparent;
   border: 1px dashed var(--aim-ink-3);
@@ -1738,4 +1743,20 @@ a.aim-id:hover {
   to {
     opacity: 1;
   }
+}
+
+/* ---------- snapshot notice (night / no baseline for the hour) ---------- */
+.aim-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--aim-border);
+  border-left: 3px solid var(--aim-accent);
+  border-radius: var(--aim-radius-sm);
+  background: var(--aim-accent-bg);
+  color: var(--aim-ink);
+  font-size: 12px;
+  line-height: 16px;
 }

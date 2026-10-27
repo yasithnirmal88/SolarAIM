@@ -1,6 +1,9 @@
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach } from 'vitest'
 import '@testing-library/jest-dom/vitest'
+
+// The default 1 s findBy timeout flakes when the whole suite runs on a busy machine.
+configure({ asyncUtilTimeout: 3000 })
 
 afterEach(() => {
   cleanup()

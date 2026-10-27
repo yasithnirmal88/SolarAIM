@@ -20,12 +20,13 @@ import {
   plantReadingsDayAnchor,
   windowEndsAtNow,
 } from '../../lib/time.ts'
-import { heatmapStyle } from '../strings/heatmap.ts'
+import { heatmapStyle, snapshotNotice } from '../strings/heatmap.ts'
 import {
   useDetectionThresholds,
   useInverters,
   useInverterStringLists,
   useLatestReadings,
+  useStringSnapshot,
 } from '../strings/queries.ts'
 import { skyLabel } from './conditions.ts'
 import { daySeries, formatDelta, kpiDelta, sameTimeYesterday, valueNear } from './kpiTrend.ts'
@@ -80,6 +81,7 @@ export function OverviewPage() {
   const inverterIds = (invertersQuery.data ?? []).map((inverter) => inverter.id)
   const stringQueries = useInverterStringLists(inverterIds)
   const latest = useLatestReadings(plantId)
+  const snapshot = useStringSnapshot(plantId)
   const dayAnchor = useMemo(() => {
     void plantReadingsToday.dataUpdatedAt
     return plantReadingsDayAnchor(new Date(), reading.data?.observed_at)
@@ -199,7 +201,8 @@ export function OverviewPage() {
   const matrixGroups = (invertersQuery.data ?? [])
     .map((inverter, index) => ({ inverter, strings: stringQueries[index]?.data ?? [] }))
     .sort((left, right) => left.inverter.code.localeCompare(right.inverter.code))
-  const latestByString = new Map((latest.data?.items ?? []).map((item) => [item.string_id, item]))
+  const matrixByString = new Map((snapshot.data?.items ?? []).map((item) => [item.string_id, item]))
+  const matrixNotice = snapshotNotice(snapshot.data, timeZone)
   const loadingPower = reading.isPending && plantId !== null
   const powerValue =
     reading.error != null
@@ -420,6 +423,11 @@ export function OverviewPage() {
             <h2 className="aim-card-title">String matrix</h2>
             <Link className="aim-panel-link" to="/inverters">Open heatmap</Link>
           </div>
+          {matrixNotice === null ? null : (
+            <p className="aim-notice" role="status" data-testid="matrix-notice">
+              {matrixNotice}
+            </p>
+          )}
           <div className="aim-matrix" style={{ gridTemplateColumns: `72px repeat(${Math.max(1, ...matrixGroups.map((group) => group.strings.length))}, minmax(4px, 10px))` }}>
             {matrixGroups.map((group) => (
               <div key={group.inverter.id} style={{ display: 'contents' }}>
@@ -427,14 +435,21 @@ export function OverviewPage() {
                 {[...group.strings]
                   .sort((left, right) => left.input_index - right.input_index || left.code.localeCompare(right.code))
                   .map((string) => {
-                    const ratio = latestByString.get(string.id)?.deviation_ratio ?? null
-                    const tone = heatmapStyle(string.monitored, ratio, thresholds.low, thresholds.high).tone
+                    const item = matrixByString.get(string.id)
+                    const ratio = item?.deviation_ratio ?? null
+                    const tone = heatmapStyle(
+                      string.monitored,
+                      ratio,
+                      thresholds.low,
+                      thresholds.high,
+                      snapshot.data === undefined || item !== undefined,
+                    ).tone
                     return <span key={string.id} className="aim-cell" data-tone={tone} style={{ height: 10, cursor: 'default' }} title={string.code} />
                   })}
               </div>
             ))}
           </div>
-          <p className="aim-meta" style={{ marginTop: 6 }}>Grey in range · orange low · blue high · hatched no baseline</p>
+          <p className="aim-meta" style={{ marginTop: 6 }}>Grey in range · orange low · blue high · hatched no baseline · outlined no data</p>
         </section>
       </div>
     </Stack>

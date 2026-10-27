@@ -307,6 +307,7 @@ def test_strings_insufficient_lists_strings_with_too_few_samples(
     assert report.cells_written == 2
     assert report.strings_with_string_cells == 1
     assert report.strings_insufficient == tuple(sorted([too_few.code, no_data.code]))
+    assert report.strings_without_samples == (no_data.code,)
     assert {p.string_id for p in _profiles(application_session, [too_few])} == {
         too_few.id
     }

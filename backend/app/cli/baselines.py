@@ -83,4 +83,5 @@ def _format_report(code: str, report: BaselineBuildReport) -> str:
         f"samples_used={report.samples_used} "
         f"cells_written={report.cells_written} "
         f"coverage={covered}/{monitored} insufficient={insufficient}"
+        f" no_samples={len(report.strings_without_samples)}"
     )

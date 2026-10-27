@@ -66,6 +66,16 @@ const server = setupServer(
   http.get(`${origin}/api/v1/plants/:plantId/latest`, () =>
     HttpResponse.json({ items: [], total: 0, limit: 0, offset: 0 }),
   ),
+  http.get(`${origin}/api/v1/plants/:plantId/string-snapshot`, () =>
+    HttpResponse.json({
+      state: 'live',
+      reason: null,
+      as_of: null,
+      latest_observed_at: null,
+      latest_irradiance_w_m2: null,
+      items: [],
+    }),
+  ),
   http.get(`${origin}/api/v1/configuration/detection`, () =>
     HttpResponse.json({ category: 'detection', items: [] }),
   ),
@@ -112,6 +122,49 @@ describe('overview and ingestion', () => {
 
   afterAll(() => {
     server.close()
+  })
+
+  it('shows the last daylight cycle on the string matrix at night instead of a blank grid', async () => {
+    const inverterId = '77777777-7777-4777-8777-777777777771'
+    const strings = [
+      { id: 's-day', inverter_id: inverterId, code: 'inv-pv01', name: 'PV1', input_index: 1, mppt_group: null, monitored: true },
+      { id: 's-gap', inverter_id: inverterId, code: 'inv-pv02', name: 'PV2', input_index: 2, mppt_group: null, monitored: true },
+    ]
+    server.use(
+      http.get(`${origin}/api/v1/plants/:plantId/inverters`, () =>
+        HttpResponse.json([{ id: inverterId, plant_id: overview.plant.id, code: 'inv', name: 'Inverter' }]),
+      ),
+      http.get(`${origin}/api/v1/inverters/:inverterId/strings`, () => HttpResponse.json(strings)),
+      http.get(`${origin}/api/v1/plants/:plantId/string-snapshot`, () =>
+        HttpResponse.json({
+          state: 'last_daylight',
+          reason: 'outside_daylight',
+          as_of: '2026-10-27T12:30:00Z',
+          latest_observed_at: '2026-10-27T14:00:00Z',
+          latest_irradiance_w_m2: 0,
+          items: [
+            {
+              string_id: 's-day',
+              observed_at: '2026-10-27T12:30:00Z',
+              current_a: 3,
+              voltage_v: 700,
+              quality: 'ok',
+              expected_current_a: 6,
+              deviation_ratio: 0.5,
+            },
+          ],
+        }),
+      ),
+    )
+
+    renderPage(<OverviewPage />)
+
+    const matrix = await screen.findByRole('region', { name: 'String matrix' })
+    expect(await within(matrix).findByTestId('matrix-notice')).toHaveTextContent(
+      'Outside daylight hours · showing last daylight cycle (27 Oct, 18:00)',
+    )
+    expect(within(matrix).getByTitle('inv-pv01')).toHaveAttribute('data-tone', 'low')
+    expect(within(matrix).getByTitle('inv-pv02')).toHaveAttribute('data-tone', 'no-data')
   })
 
   it('renders the overview tile from fixture JSON', async () => {

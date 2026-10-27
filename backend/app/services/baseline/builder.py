@@ -51,6 +51,9 @@ class BaselineBuildReport:
     cells_written: int
     strings_with_string_cells: int
     strings_insufficient: tuple[str, ...]
+    # Monitored strings with no usable sample at all in the window: usually
+    # no telemetry (not reported by the source), not a sampling shortfall.
+    strings_without_samples: tuple[str, ...] = ()
 
 
 def build_cells(
@@ -221,6 +224,7 @@ class BaselineBuilder:
     ) -> BaselineBuildReport:
         minimum = self._settings.baseline_min_samples
         covered = {cell.string_id for cell in cells if cell.sample_count >= minimum}
+        sampled = {sample.string_id for sample in samples}
         return BaselineBuildReport(
             plant_id=plant_id,
             version=version,
@@ -231,5 +235,8 @@ class BaselineBuilder:
             strings_with_string_cells=sum(1 for s in monitored if s.id in covered),
             strings_insufficient=tuple(
                 sorted(s.code for s in monitored if s.id not in covered)
+            ),
+            strings_without_samples=tuple(
+                sorted(s.code for s in monitored if s.id not in sampled)
             ),
         )

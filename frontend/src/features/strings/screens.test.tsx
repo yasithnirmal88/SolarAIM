@@ -13,6 +13,9 @@ import {
   NORMAL_COLOUR,
   NO_BASELINE_COLOUR,
   UNMONITORED_COLOUR,
+  formatTally,
+  heatmapTally,
+  snapshotNotice,
   type HeatmapAlertModel,
   type HeatmapFlagModel,
   type HeatmapStringModel,
@@ -275,6 +278,45 @@ describe('heatmap and string chart', () => {
     expect(cell).toHaveAttribute('title', 'PV-NOV · In range · 3 A · ratio 1.00')
   })
 
+  it('names a monitored string without any stored reading No data, not No baseline', () => {
+    renderHeatmap({
+      strings: [
+        { id: 's-gap', code: 'PV-GAP', monitored: true, deviationRatio: null, observedAt: null },
+        { id: 's-nb', code: 'PV-NB', monitored: true, deviationRatio: null, observedAt: '2026-10-27T12:00:00Z' },
+      ],
+    })
+
+    expect(screen.getByRole('link', { name: 'PV-GAP, No data' })).toHaveAttribute('data-tone', 'no-data')
+    expect(screen.getByRole('link', { name: 'PV-NB, No baseline' })).toHaveAttribute('data-tone', 'no-baseline')
+    const tally = heatmapTally(
+      [
+        { monitored: true, deviationRatio: null, observedAt: null },
+        { monitored: true, deviationRatio: null, observedAt: '2026-10-27T12:00:00Z' },
+      ],
+      0.6,
+      1.4,
+    )
+    expect(tally.noData).toBe(1)
+    expect(tally.noBaseline).toBe(1)
+    expect(formatTally(tally)).toContain('no data 1')
+  })
+
+  it('words the night and no-baseline snapshot notices', () => {
+    const zone = 'Asia/Colombo'
+    expect(snapshotNotice({ state: 'live', reason: null, as_of: '2026-10-27T06:00:00Z' }, zone)).toBeNull()
+    expect(snapshotNotice(undefined, zone)).toBeNull()
+    expect(
+      snapshotNotice({ state: 'last_daylight', reason: 'outside_daylight', as_of: '2026-10-27T12:30:00Z' }, zone),
+    ).toBe('Outside daylight hours · showing last daylight cycle (27 Oct, 18:00)')
+    expect(
+      snapshotNotice({ state: 'last_daylight', reason: 'no_baseline_for_hour', as_of: '2026-10-27T05:30:00Z' }, zone),
+    ).toBe('No baseline for this hour · showing last daylight cycle (27 Oct, 11:00)')
+    expect(snapshotNotice({ state: 'none', reason: 'outside_daylight', as_of: null }, zone)).toBe(
+      'Outside daylight hours · no daylight cycle with a baseline in the last 7 days',
+    )
+    expect(snapshotNotice({ state: 'none', reason: null, as_of: null }, zone)).toBe('No string readings stored yet')
+  })
+
   it('renders the heatmap legend labels', () => {
     render(
       <MantineProvider theme={theme}>
@@ -284,6 +326,7 @@ describe('heatmap and string chart', () => {
 
     expect(screen.getByText('Not monitored')).toBeInTheDocument()
     expect(screen.getByText('No baseline')).toBeInTheDocument()
+    expect(screen.getByText('No data')).toBeInTheDocument()
     expect(screen.getByText('In range')).toBeInTheDocument()
     expect(screen.getByText('Low')).toBeInTheDocument()
     expect(screen.getByText('High')).toBeInTheDocument()

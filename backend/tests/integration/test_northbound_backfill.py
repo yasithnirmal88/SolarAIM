@@ -94,7 +94,7 @@ def test_northbound_fixture_backfill_keeps_the_mock_column(
             f"code={_PLANT_CODE} version=1 "
             "window=2026-07-30T07:35:00+00:00..2026-09-28T07:35:00+00:00 "
             "samples_used=1 cells_written=1 coverage=0/1 "
-            f"insufficient={_STRING_CODE}"
+            f"insufficient={_STRING_CODE} no_samples=0"
         )
     finally:
         client.close()

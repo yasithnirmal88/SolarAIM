@@ -22,6 +22,7 @@ export type InverterItem = components['schemas']['InverterResponse']
 export type StringItem = components['schemas']['StringResponse']
 export type LatestPage = components['schemas']['Page_LatestStringReading_']
 export type LatestItem = components['schemas']['LatestStringReading']
+export type StringSnapshot = components['schemas']['StringSnapshotResponse']
 export type FlagItem = components['schemas']['FlagResponse']
 export type AlertItem = components['schemas']['AlertResponse']
 export type MaintenanceItem = components['schemas']['MaintenanceTaskResponse']
@@ -82,6 +83,16 @@ export function useLatestReadings(plantId: string | null) {
     enabled: plantId !== null,
     ...live,
     queryFn: () => getJson<LatestPage>(`/api/v1/plants/${plantId}/latest`),
+  })
+}
+
+/** Latest values, or the last daylight cycle when the latest cannot be judged (night). */
+export function useStringSnapshot(plantId: string | null) {
+  return useQuery({
+    queryKey: ['plants', plantId, 'string-snapshot'],
+    enabled: plantId !== null,
+    ...live,
+    queryFn: () => getJson<StringSnapshot>(`/api/v1/plants/${plantId}/string-snapshot`),
   })
 }
 

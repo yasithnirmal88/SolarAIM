@@ -8,6 +8,7 @@ memoised per distinct timestamp. This module does not call the source.
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
@@ -75,6 +76,33 @@ class LatestPoint:
     quality: str
     expected_current_a: float | None
     deviation_ratio: float | None
+
+
+SnapshotState = Literal["live", "last_daylight", "none"]
+SnapshotReason = Literal["outside_daylight", "no_baseline_for_hour"]
+
+# How far back the heatmap looks for the last daylight cycle with baseline
+# coverage, and how many candidate timestamps it tries before giving up.
+_SNAPSHOT_LOOKBACK = timedelta(days=7)
+_SNAPSHOT_MAX_CANDIDATES = 200
+
+
+@dataclass(frozen=True)
+class StringSnapshot:
+    """Latest per-string values, or the last daylight cycle when the latest has none.
+
+    ``state`` is ``live`` when at least one latest reading has a deviation
+    ratio. Otherwise ``last_daylight`` returns readings from the most recent
+    timestamp (within seven days) at which a baseline cell gave a ratio, and
+    ``none`` returns no items. ``reason`` explains a non-live state.
+    """
+
+    state: SnapshotState
+    reason: SnapshotReason | None
+    as_of: datetime | None
+    latest_observed_at: datetime | None
+    latest_irradiance_w_m2: float | None
+    items: list["LatestPoint"]
 
 
 def _require_range(start: datetime, end: datetime) -> None:
@@ -205,6 +233,102 @@ class ReadingService:
                 )
             )
         return points
+
+    def snapshot(self, plant_id: uuid.UUID) -> StringSnapshot:
+        """Latest values when they can be judged; else the last daylight cycle."""
+        latest = self.latest(plant_id)
+        latest_at = max((point.observed_at for point in latest), default=None)
+        latest_irradiance = (
+            None
+            if latest_at is None
+            else self._irradiance(plant_id, latest_at, {})
+        )
+        if any(point.deviation_ratio is not None for point in latest):
+            return StringSnapshot(
+                "live", None, latest_at, latest_at, latest_irradiance, latest
+            )
+        if latest_at is None:
+            return StringSnapshot("none", None, None, None, None, [])
+        reason: SnapshotReason = (
+            "outside_daylight"
+            if latest_irradiance is None
+            or latest_irradiance < self._settings.eval_min_irradiance_w_m2
+            else "no_baseline_for_hour"
+        )
+        found = self._last_daylight(plant_id, latest_at)
+        if not found:
+            return StringSnapshot(
+                "none", reason, None, latest_at, latest_irradiance, []
+            )
+        as_of = max(point.observed_at for point in found)
+        return StringSnapshot(
+            "last_daylight", reason, as_of, latest_at, latest_irradiance, found
+        )
+
+    def _last_daylight(
+        self, plant_id: uuid.UUID, before: datetime
+    ) -> list[LatestPoint]:
+        strings = [
+            solar_string
+            for solar_string in self._assets.list_strings_for_plant(plant_id)
+            if solar_string.monitored
+        ]
+        if not strings:
+            return []
+        lookup = BaselineLookup(self._application, plant_id, self._settings)
+        minimum = self._settings.eval_min_irradiance_w_m2
+        environment = self._telemetry.environment_readings_in_range(
+            plant_id, before - _SNAPSHOT_LOOKBACK, before + timedelta(seconds=1)
+        )
+        candidates = [
+            row
+            for row in reversed(environment)
+            if row.irradiance_w_m2 is not None and row.irradiance_w_m2 >= minimum
+        ][:_SNAPSHOT_MAX_CANDIDATES]
+        ids = [solar_string.id for solar_string in strings]
+        for row in candidates:
+            irradiance = row.irradiance_w_m2
+            if not any(
+                isinstance(
+                    lookup.expected(string_id, row.observed_at, irradiance),
+                    ExpectedCurrent,
+                )
+                for string_id in ids
+            ):
+                continue
+            readings = self._telemetry.latest_per_string(
+                ids,
+                start=row.observed_at - self._env_tolerance,
+                end=row.observed_at + self._env_tolerance + timedelta(seconds=1),
+            )
+            cache: dict[datetime, float | None] = {}
+            points: list[LatestPoint] = []
+            for reading in readings:
+                reading_irradiance = self._irradiance(
+                    plant_id, reading.observed_at, cache
+                )
+                expected, ratio = _expected(
+                    lookup,
+                    reading.string_id,
+                    reading.observed_at,
+                    reading.current_a,
+                    reading_irradiance,
+                )
+                points.append(
+                    LatestPoint(
+                        string_id=reading.string_id,
+                        observed_at=reading.observed_at,
+                        current_a=reading.current_a,
+                        voltage_v=reading.voltage_v,
+                        quality=reading.quality,
+                        expected_current_a=expected,
+                        deviation_ratio=ratio,
+                    )
+                )
+            if any(point.deviation_ratio is not None for point in points):
+                order = {string_id: index for index, string_id in enumerate(ids)}
+                return sorted(points, key=lambda point: order[point.string_id])
+        return []
 
     def plant_reading(self, plant_id: uuid.UUID) -> PlantReadingPoint:
         if self._assets.get_plant(plant_id) is None:

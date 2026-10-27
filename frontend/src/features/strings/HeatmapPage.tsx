@@ -13,14 +13,21 @@ import { formatIrradiance } from '../../lib/format.ts'
 import { latestIrradiance } from '../overview/overviewStats.ts'
 import { useRecentEnvironment } from '../overview/queries.ts'
 import { HeatmapGrid, HeatmapLegend, type HeatmapMode } from './HeatmapGrid.tsx'
-import { formatElectrical, heatmapStyle, type HeatmapGroupModel, type HeatmapStringModel } from './heatmap.ts'
+import {
+  formatElectrical,
+  hasReading,
+  heatmapStyle,
+  snapshotNotice,
+  type HeatmapGroupModel,
+  type HeatmapStringModel,
+} from './heatmap.ts'
 import {
   useAlertBadges,
   useDetectionThresholds,
   useFlags,
   useInverters,
   useInverterStringLists,
-  useLatestReadings,
+  useStringSnapshot,
   type LatestItem,
   type StringItem,
 } from './queries.ts'
@@ -49,7 +56,7 @@ export function HeatmapPage() {
   )
   const inverterIds = inverters.map((inverter) => inverter.id)
   const stringQueries = useInverterStringLists(inverterIds)
-  const latest = useLatestReadings(plantId)
+  const latest = useStringSnapshot(plantId)
   const flags = useFlags(plantId)
   const alerts = useAlertBadges(plantId)
   const thresholds = useDetectionThresholds()
@@ -124,8 +131,9 @@ export function HeatmapPage() {
   const inspectedStyle =
     inspected === null
       ? null
-      : heatmapStyle(inspected.monitored, inspected.deviationRatio, thresholds.low, thresholds.high)
+      : heatmapStyle(inspected.monitored, inspected.deviationRatio, thresholds.low, thresholds.high, hasReading(inspected))
 
+  const notice = snapshotNotice(latest.data, timeZone)
   const visibleGroups = inverterFilter === 'all' ? groups : groups.filter((group) => group.id === inverterFilter)
   const flagModels = (flags.data ?? []).map((flag) => ({ stringId: flag.string_id, fingerprint: flag.fingerprint }))
   const alertModels = alerts.alerts.map((alert) => ({
@@ -208,6 +216,11 @@ export function HeatmapPage() {
         <Text c="red">Some alerts did not load, so alarm marks may be missing.</Text>
       ) : null}
       {loading ? <TableSkeleton label="Loading heatmap" rows={3} columns={12} /> : null}
+      {notice !== null && !loading ? (
+        <p className="aim-notice" role="status" data-testid="snapshot-notice">
+          {notice}
+        </p>
+      ) : null}
       {!loading && invertersQuery.isSuccess && inverters.length === 0 ? <Text>No inverters</Text> : null}
       {gridReady ? (
         <div className="aim-heatmap-body" style={{ gridTemplateColumns: 'minmax(0, 1fr) 320px' }}>
@@ -263,7 +276,16 @@ export function HeatmapPage() {
                   label="Voltage"
                   value={inspected.voltageV == null ? '—' : formatElectrical(inspected.voltageV, 'V')}
                 />
-                <ReadingLine label="Irradiance" value={irradiance === null ? '—' : formatIrradiance(irradiance)} />
+                <ReadingLine
+                  label="Irradiance"
+                  value={
+                    latest.data?.state === 'last_daylight'
+                      ? 'See string page'
+                      : irradiance === null
+                        ? '—'
+                        : formatIrradiance(irradiance)
+                  }
+                />
                 <ReadingLine
                   label="Observed"
                   value={inspected.observedAt == null ? '—' : formatInTimeZone(inspected.observedAt, timeZone)}

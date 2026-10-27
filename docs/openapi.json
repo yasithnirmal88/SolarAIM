@@ -708,6 +708,55 @@
         }
       }
     },
+    "/api/v1/plants/{plant_id}/string-snapshot": {
+      "get": {
+        "tags": [
+          "readings"
+        ],
+        "summary": "String values for the heatmap",
+        "description": "Return the latest reading per string when at least one can be judged against a baseline (state live). At night, below the baseline irradiance floor (EVAL_MIN_IRRADIANCE_W_M2), or when no baseline cell covers the hour, return the most recent daylight cycle within seven days that had baseline coverage (state last_daylight, as_of is its time), or no items (state none).",
+        "operationId": "string_snapshot_api_v1_plants__plant_id__string_snapshot_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plant Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StringSnapshotResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/plants/{plant_id}/plant-reading": {
       "get": {
         "tags": [
@@ -2903,6 +2952,14 @@
             },
             "type": "array",
             "title": "Strings Insufficient"
+          },
+          "strings_without_samples": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Strings Without Samples",
+            "default": []
           }
         },
         "type": "object",
@@ -5009,6 +5066,87 @@
           "active"
         ],
         "title": "StringResponse"
+      },
+      "StringSnapshotResponse": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "live",
+              "last_daylight",
+              "none"
+            ],
+            "title": "State"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "outside_daylight",
+                  "no_baseline_for_hour"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "latest_observed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Observed At"
+          },
+          "latest_irradiance_w_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Irradiance W M2"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LatestStringReading"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "reason",
+          "as_of",
+          "latest_observed_at",
+          "latest_irradiance_w_m2",
+          "items"
+        ],
+        "title": "StringSnapshotResponse",
+        "description": "Per-string values for the heatmap and the Overview string matrix.\n\n``live``: the latest reading per string (at least one has a ratio).\n``last_daylight``: no latest reading can be judged (night, low\nirradiance, or no baseline cell for the hour); ``items`` are the most\nrecent daylight cycle within seven days that had baseline coverage and\n``as_of`` is its time. ``none``: nothing to show."
       },
       "SyncAssetsResponse": {
         "properties": {
