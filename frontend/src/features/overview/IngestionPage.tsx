@@ -228,7 +228,9 @@ function RunReport({ result, timeZone }: { readonly result: RunCycleResponse; re
         Window: {formatInTimeZone(result.window_start, timeZone)} – {formatInTimeZone(result.window_end, timeZone)}
       </Text>
       {result.error_summary !== null ? <Text>Error: {result.error_summary}</Text> : null}
-      {result.evaluation != null ? (
+      {result.evaluation?.status === 'skipped' ? (
+        <Text>Evaluation skipped: {result.evaluation.skip_reason}</Text>
+      ) : result.evaluation != null ? (
         <Text>
           Evaluation normal {result.evaluation.normal}, abnormal {result.evaluation.abnormal}, flags{' '}
           {result.evaluation.flags}, confirmations {result.evaluation.confirmations}

@@ -220,6 +220,46 @@ describe('overview and ingestion', () => {
     expect(windowStart).toBe('2026-10-22T12:00:00+05:30')
   })
 
+  it('shows a skipped evaluation instead of zero counts', async () => {
+    setSession('token', '2026-10-23T00:00:00Z')
+    server.use(
+      http.post(`${origin}/api/v1/operations/run-cycle`, () =>
+        HttpResponse.json({
+          ...ingestion.runResult,
+          status: 'succeeded',
+          error_summary: null,
+          evaluation: {
+            cycle_id: ingestion.runResult.cycle_id,
+            status: 'skipped',
+            skip_reason: 'window_out_of_order',
+            normal: 0,
+            abnormal: 0,
+            ineligible: 0,
+            flags: 0,
+            confirmations: 0,
+            refreshes: 0,
+            recoveries: 0,
+          },
+        }),
+      ),
+    )
+
+    renderPage(<IngestionPage />)
+    expect(
+      await screen.findByText('Read in Asia/Colombo and sent with that offset.'),
+    ).toBeInTheDocument()
+    const input = document.querySelector('input[type="datetime-local"]')
+    if (!(input instanceof HTMLInputElement) || input.form === null) {
+      throw new Error('Run cycle form is missing')
+    }
+    fireEvent.change(input, { target: { value: '2026-10-22T12:00' } })
+    fireEvent.submit(input.form)
+
+    const report = await screen.findByRole('region', { name: 'Last run' })
+    expect(report).toHaveTextContent('Evaluation skipped: window_out_of_order')
+    expect(report).not.toHaveTextContent('Evaluation normal')
+  })
+
   it('stores the chosen plant when several plants are returned', async () => {
     const second = {
       ...overview.plants[0],
