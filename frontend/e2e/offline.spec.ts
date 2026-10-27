@@ -67,8 +67,12 @@ test('a warm session opens offline with cached pages and no writes', async ({ pa
   await page.getByLabel('Asset id').fill('string-1')
   const createTask = page.getByRole('button', { name: 'Create task' })
   await expect(createTask).toBeDisabled()
-  await createTask.click({ force: true })
+  // A disabled submit must not send anything: try a click and an Enter in the form.
+  await createTask.dispatchEvent('click')
+  await page.getByLabel('Title').press('Enter')
   await page.screenshot({ path: `${evidenceDir}/offline-maintenance.png`, fullPage: true })
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 
   await openSystem(page)
   await page.getByRole('link', { name: 'Settings' }).click()

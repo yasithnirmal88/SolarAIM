@@ -113,12 +113,16 @@ describe('app shell', () => {
     await waitFor(() => {
       expect(window.location.pathname).toBe('/maintenance')
     })
-    expect(screen.queryByRole('dialog', { name: 'Command palette' })).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Command palette' })).not.toBeInTheDocument()
+    })
 
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
     expect(await screen.findByRole('dialog', { name: 'Command palette' })).toBeInTheDocument()
     fireEvent.keyDown(screen.getByRole('combobox', { name: /Search pages/ }), { key: 'Escape' })
-    expect(screen.queryByRole('dialog', { name: 'Command palette' })).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Command palette' })).not.toBeInTheDocument()
+    })
   })
 
   it('sends a stored token from the login page to the overview', async () => {

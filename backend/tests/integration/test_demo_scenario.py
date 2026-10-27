@@ -139,3 +139,76 @@ def test_committed_openapi_omits_demo_scenario() -> None:
     ).read_text(encoding="utf-8")
 
     assert "demo-scenario" not in document
+
+
+_RESET = "/api/v1/operations/e2e-reset"
+
+
+def test_e2e_reset_requires_a_token(client: TestClient) -> None:
+    response = client.post(_RESET)
+
+    assert response.status_code == 401
+
+
+def test_e2e_reset_reopens_the_alert_and_restores_monitoring(
+    client: TestClient, headers: dict[str, str], application_session: Session
+) -> None:
+    seeded = client.post(_PATH, headers=headers).json()
+    alert_id = seeded["alert_id"]
+    toggle_id = seeded["toggle_string_id"]
+    acknowledged = client.post(
+        f"/api/v1/alerts/{alert_id}/acknowledge", headers=headers, json={}
+    )
+    assert acknowledged.status_code == 200
+    toggled = client.patch(
+        f"/api/v1/strings/{toggle_id}", headers=headers, json={"monitored": False}
+    )
+    assert toggled.status_code == 200
+    UserRepository(application_session).add(
+        User(
+            id=user_id("e2e-extra"),
+            username="e2e-extra",
+            email=None,
+            password_hash=hash_password("unused-password-1"),
+            active=True,
+        )
+    )
+    application_session.commit()
+
+    reset = client.post(_RESET, headers=headers)
+
+    assert reset.status_code == 200
+    body = reset.json()
+    alert = client.get(f"/api/v1/alerts/{body['alert_id']}", headers=headers)
+    assert alert.json()["status"] == "open"
+    toggle = client.get(
+        f"/api/v1/strings/{body['toggle_string_id']}", headers=headers
+    )
+    assert toggle.json()["monitored"] is True
+    alerts = client.get(f"/api/v1/plants/{body['plant_id']}/alerts", headers=headers)
+    assert alerts.json()["total"] == 1
+    application_session.expire_all()
+    assert UserRepository(application_session).get_by_username("e2e-extra") is None
+    assert (
+        UserRepository(application_session).get_by_username(MASTER_USERNAME)
+        is not None
+    )
+    # The same token still works: the master user row was kept.
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 200
+
+
+def test_development_env_does_not_register_e2e_reset() -> None:
+    app = create_app(settings=_settings("development"))
+
+    assert _RESET not in app.openapi()["paths"]
+
+
+def test_e2e_reset_refuses_a_non_test_database(
+    application_session: Session, telemetry_session: Session
+) -> None:
+    from app.services.operations.e2e_reset import ResetRefused, reset_for_e2e
+
+    with pytest.raises(ResetRefused):
+        reset_for_e2e(
+            application_session, telemetry_session, _settings("development")
+        )

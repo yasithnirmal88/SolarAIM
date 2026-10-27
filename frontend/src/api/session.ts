@@ -19,6 +19,7 @@ function postToServiceWorker(message: 'pause-api-cache' | 'resume-api-cache'): v
 
 const ACCESS_TOKEN_KEY = 'solaraim.access_token'
 const EXPIRES_AT_KEY = 'solaraim.expires_at'
+const CURRENT_USER_KEY = 'solaraim.current_user'
 
 let accessToken: string | null = null
 let expiresAt: string | null = null
@@ -53,9 +54,44 @@ export function getExpiresAt(): string | null {
   return expiresAt
 }
 
+/**
+ * Last `/auth/me` body for this tab's session, so permission checks still work
+ * offline. It lives in sessionStorage next to the token and is only returned
+ * while the token subject matches the user it was stored for.
+ */
+export function getCachedCurrentUser<T extends { id: string }>(): T | undefined {
+  const subject = tokenSubject(accessToken)
+  if (subject === null) {
+    return undefined
+  }
+  const raw = sessionStorage.getItem(CURRENT_USER_KEY)
+  if (raw === null) {
+    return undefined
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (typeof parsed !== 'object' || parsed === null || !('id' in parsed) || parsed.id !== subject) {
+      return undefined
+    }
+    return parsed as T
+  } catch {
+    return undefined
+  }
+}
+
+export function setCachedCurrentUser(user: { id: string }): void {
+  if (tokenSubject(accessToken) !== user.id) {
+    return
+  }
+  sessionStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user))
+}
+
 export function setSession(token: string, expiresAtValue: string): void {
   const previous = tokenSubject(accessToken)
   const next = tokenSubject(token)
+  if (previous !== next) {
+    sessionStorage.removeItem(CURRENT_USER_KEY)
+  }
   if (previous !== null && previous !== next) {
     postToServiceWorker('pause-api-cache')
     pauseQueryPersist()
@@ -86,6 +122,7 @@ export function clearSession(): void {
   expiresAt = null
   sessionStorage.removeItem(ACCESS_TOKEN_KEY)
   sessionStorage.removeItem(EXPIRES_AT_KEY)
+  sessionStorage.removeItem(CURRENT_USER_KEY)
   clearLastFetch()
   resetRecentViews()
   if (previous !== null) {

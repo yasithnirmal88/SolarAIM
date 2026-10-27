@@ -9,8 +9,10 @@ import { defineConfig, devices } from '@playwright/test'
 //   the preview build calls the test API. Give that API CORS_ORIGINS that
 //   include http://127.0.0.1:4173.
 // The operator spec reads the master password from SEED_MASTER_PASSWORD.
+// global-setup.ts resets the e2e databases through the test API before each run.
 export default defineConfig({
   testDir: './e2e',
+  globalSetup: './e2e/global-setup.ts',
   fullyParallel: true,
   forbidOnly: true,
   retries: 0,

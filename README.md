@@ -285,7 +285,7 @@ npm run build                        # tsc -b && vite build
 
 ### End-to-end (Playwright)
 
-The e2e suite drives a browser against a backend in **test mode**, which adds the `POST /api/v1/operations/demo-scenario` route. Give it its own databases so it does not touch your data or the pytest databases.
+The e2e suite drives a browser against a backend in **test mode**, which adds the `POST /api/v1/operations/demo-scenario` and `POST /api/v1/operations/e2e-reset` routes. Before every run, `e2e/global-setup.ts` calls `e2e-reset`: it empties every table except roles and the master user, seeds the catalog again and reruns the demo scenario, so each run starts with one open alert and a monitored toggle string. It refuses databases whose name does not end in `_e2e` or `_test`. Set `E2E_SKIP_RESET=1` to keep the current state. Give it its own databases so it does not touch your data or the pytest databases.
 
 1. Install the browser once: `cd frontend` then `npx playwright install chromium`.
 2. Create, migrate and seed the e2e databases (the TimescaleDB image adds the extension to new databases):

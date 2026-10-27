@@ -38,3 +38,27 @@ samples there are no cells. The builder report now separates this case:
 Baseline hours are 6–18 because the replayed day has irradiance only then.
 Fix for a real deployment: add inverter-02's reports (or the northbound
 source), or mark those strings unmonitored if they are not wired.
+
+## Task 2: e2e green and repeatable
+
+- **Deterministic state.** New test-mode route `POST /api/v1/operations/e2e-reset`
+  (`app/services/operations/e2e_reset.py`, registered only when `APP_ENV=test`,
+  requires `run_operations`). It truncates all application tables except
+  `roles`/`users`/`user_roles`, deletes every user but `master`, truncates all
+  telemetry tables, reruns the catalog seed and the demo scenario. It refuses
+  unless both database names end in `_e2e` or `_test`. Playwright calls it once
+  per run from `e2e/global-setup.ts`, so the operator spec always starts with
+  an **open** alert and a **monitored** toggle string (previous runs left them
+  acknowledged / unmonitored).
+- **Offline "New task".** `/auth/me` is excluded from the query persister and
+  the service-worker cache, so offline the permission check had no user and
+  hid every role-gated button. The last `/auth/me` body is now kept in
+  `sessionStorage` next to the token (`solaraim.current_user`), returned only
+  while the token subject matches its `id`, dropped when the user changes and
+  on logout, and used as `initialData` for the `['auth','me']` query. Online the
+  server stays the authority.
+- **Spec fixes.** The offline spec now checks the disabled submit with a
+  dispatched click and an Enter (the forced click reported "outside of the
+  viewport" during the drawer slide-in), then closes the drawer before opening
+  the System menu (the open drawer's overlay blocked it until the 180 s timeout).
+- Result on the box: `8 passed` twice in a row.
