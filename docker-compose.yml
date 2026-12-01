@@ -1,0 +1,89 @@
+# Full SolarAIM stack: db + mock FusionSolar + backend + frontend (nginx).
+#   cp .env.docker.example .env      # then set JWT_SECRET and SEED_MASTER_PASSWORD
+#   docker compose up --build
+# This file is separate from infra/docker-compose.yml (database + mock only, used by
+# the non-Docker local run). The project name below keeps this stack's containers and
+# volume apart from the `infra` project (infra-db-1, infra_db_data).
+name: solaraim-stack
+
+services:
+  db:
+    image: timescale/timescaledb:2.17.2-pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-solaraim}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-solaraim}
+    ports:
+      # Optional host access for psql or a GUI. Loopback only. 5433 is the port the
+      # local (non-Docker) run uses; set POSTGRES_PORT=5433 when infra-db-1 is stopped.
+      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U $${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  mock-fusionsolar:
+    build: ./mock-fusionsolar
+    environment:
+      REPORTS_DIR: /app/reports
+      PLANT_TIMEZONE: ${PLANT_TIMEZONE:-Asia/Colombo}
+      DEFAULT_CLOCK_SPEED: ${MOCK_CLOCK_SPEED:-1}
+      REPLAY_START: ${MOCK_REPLAY_START:-}
+    ports:
+      - "127.0.0.1:${MOCK_PORT:-8011}:8001"
+    volumes:
+      # The image has no reports (.dockerignore). Point MOCK_REPORTS_DIR at a bigger set
+      # of FusionSolar exports to replay them instead.
+      - ${MOCK_REPORTS_DIR:-./mock-fusionsolar/reports}:/app/reports:ro
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+      mock-fusionsolar:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      APPLICATION_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-solaraim}:${POSTGRES_PASSWORD:-solaraim}@db:5432/solaraim_app
+      TELEMETRY_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-solaraim}:${POSTGRES_PASSWORD:-solaraim}@db:5432/solaraim_telemetry
+      SOURCE_ADAPTER: mock
+      SOURCE_BASE_URL: http://mock-fusionsolar:8001
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (openssl rand -hex 32)}
+      SEED_MASTER_PASSWORD: ${SEED_MASTER_PASSWORD:-}
+      SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-false}
+      ALERTS_ENABLED: ${ALERTS_ENABLED:-true}
+      FRONTEND_BASE_URL: http://localhost:${WEB_PORT:-8080}
+      CORS_ORIGINS: http://localhost:${WEB_PORT:-8080},http://127.0.0.1:${WEB_PORT:-8080}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    ports:
+      # Optional direct API access (/docs, curl). The browser uses the frontend's /api proxy.
+      - "127.0.0.1:${API_PORT:-8010}:8000"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/}
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      BACKEND_UPSTREAM: backend:8000
+    ports:
+      - "${WEB_PORT:-8080}:8080"
+    restart: unless-stopped
+
+volumes:
+  db_data:
