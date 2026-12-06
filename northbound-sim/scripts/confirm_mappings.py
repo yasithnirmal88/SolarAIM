@@ -10,6 +10,10 @@ Run inside the backend container, which already has the seeded password:
 
 Env: API (default http://127.0.0.1:8000), SOLARAIM_USER (default master),
 SEED_MASTER_PASSWORD. The password and the access token are never printed.
+
+Each GET lists assets from the source (stations, getDevList, getDevRealKpi).
+Real-Time Device Data is budgeted per 5 minutes (section 4.2), so after a few
+GETs the backend's own limiter makes the next one wait; the timeout is long.
 """
 
 import json
@@ -25,7 +29,7 @@ def request(method: str, path: str, body: dict | None = None, token: str | None 
         headers["Authorization"] = f"Bearer {token}"
     data = None if body is None else json.dumps(body).encode()
     req = urllib.request.Request(f"{API}{path}", data=data, method=method, headers=headers)
-    with urllib.request.urlopen(req, timeout=120) as resp:
+    with urllib.request.urlopen(req, timeout=900) as resp:
         return json.loads(resp.read())
 
 

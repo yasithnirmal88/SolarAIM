@@ -74,3 +74,13 @@ def test_trim_rewrites_row_one(sample_reports, tmp_path):
     sheet = load_workbook(target, read_only=True)["5 minutes"]
     first = " ".join(str(v) for v in next(sheet.iter_rows(values_only=True)) if v is not None)
     assert "2026-09-28 00:00:00 - 2026-09-28 23:59:59" in first
+
+
+def test_trim_clips_the_original_range(sample_reports, tmp_path):
+    from datetime import date
+
+    src = next((sample_reports / "SmartLogger").glob("*.xlsx"))
+    target, count = trim_file(src, tmp_path, date(2026, 9, 1), date(2026, 10, 1))
+    assert count > 0
+    # Original range is one day inside September: the name keeps that day.
+    assert target.name.endswith("_20260928000000_20260928235959.xlsx")

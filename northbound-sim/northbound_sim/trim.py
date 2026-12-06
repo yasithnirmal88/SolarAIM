@@ -3,8 +3,8 @@
     python -m northbound_sim.trim SRC_DIR DST_DIR --from 2025-12-01 --to 2026-01-01
 
 ``--from`` is inclusive and ``--to`` exclusive (plant-local dates). Rows 1-4
-(title, time range, blank, headers) are kept, row 1's time range is rewritten
-to the trimmed range, and the file name's start/end stamps are updated, so the
+(title, time range, blank, headers) are kept; row 1's time range and the file
+name's start/end stamps become the original range clipped to the dates, so the
 copy is still a valid report for the mock and the simulator. Workbooks are
 streamed, so a full-year export does not have to fit in memory. Files with no
 rows in range are skipped. Nothing in SRC_DIR is modified.
@@ -56,10 +56,19 @@ def trim_file(src: Path, dst_dir: Path, start: date, end: date) -> tuple[Path | 
     if not kept:
         return None, 0
 
-    last_day = end - timedelta(days=1)
-    new_range = f"{start:%Y-%m-%d} 00:00:00 - {last_day:%Y-%m-%d} 23:59:59"
+    # The new range is the original range clipped to [start, end), so two
+    # date-split exports of one device keep distinct names and ranges.
+    lo_dt = datetime.combine(start, datetime.min.time())
+    hi_dt = datetime.combine(end, datetime.min.time()) - timedelta(seconds=1)
+    text = " ".join(str(v) for v in head[0] if v is not None)
+    found = _RANGE.search(text)
+    if found is not None:
+        first_text, last_text = found.group(0).split(" - ")
+        lo_dt = max(lo_dt, datetime.strptime(first_text, _TIME_FORMAT))
+        hi_dt = min(hi_dt, datetime.strptime(last_text, _TIME_FORMAT))
+    new_range = f"{lo_dt:{_TIME_FORMAT}} - {hi_dt:{_TIME_FORMAT}}"
     head[0] = [_RANGE.sub(new_range, v) if isinstance(v, str) else v for v in head[0]]
-    stem = _STAMP.sub(f"_{start:%Y%m%d}000000_{last_day:%Y%m%d}235959", src.stem)
+    stem = _STAMP.sub(f"_{lo_dt:%Y%m%d%H%M%S}_{hi_dt:%Y%m%d%H%M%S}", src.stem)
     out = Workbook(write_only=True)
     sheet = out.create_sheet(SHEET_NAME)
     for line in head:
