@@ -8,7 +8,8 @@ No database is touched. Run inside the backend environment, for example:
 Reads NORTHBOUND_BASE_URL, NORTHBOUND_USER_NAME, NORTHBOUND_SYSTEM_CODE from the
 environment. Optional: CHECK_DAY=YYYY-MM-DD (plant-local day for history;
 default the source day), CHECK_FAULTS=1 to also inject 305/407 through the
-simulator's /sim/faults (simulator only, never a real host).
+simulator's /sim/faults (simulator only, never a real host), CHECK_BUDGET=1 to
+count the history calls one process may make per day before its limiter waits.
 Prints counts only, never the token or the credentials.
 """
 
@@ -140,6 +141,36 @@ if os.environ.get("CHECK_FAULTS") == "1":
         print(f"   SourceUnavailableError: {exc}  (retryable; a cycle would be marked failed, nothing stored)")
     done(t)
 
+if os.environ.get("CHECK_BUDGET") == "1":
+    # How many Historical Device Data calls the adapter's own limiter lets one
+    # process make before it wants to sleep. A scheduled cycle makes one call per
+    # device type with KPI data (inverters, EMI), so 2 per cycle.
+    class WouldSleep(Exception):
+        pass
+
+    def no_long_sleep(seconds: float) -> None:
+        if seconds > 5:
+            raise WouldSleep(seconds)
+        time.sleep(seconds)
+
+    t = step("history call budget of one process (fresh NorthboundClient)")
+    budget_client = NorthboundClient(settings, sleep=no_long_sleep)
+    budget_client.fetch_assets()  # device list -> per-type device counts
+    calls_made = 0
+    slot_end = window_end
+    try:
+        while calls_made < 200:
+            slot_start = slot_end - timedelta(minutes=10)
+            batches = list(budget_client.fetch_history(slot_start, slot_end))
+            calls_made += 2 * len(batches)
+            slot_end = slot_start
+    except WouldSleep as exc:
+        print(f"   limiter allowed {calls_made} getDevHistoryKpi calls in whole cycles (the next one hit the budget), then asked to sleep {float(str(exc)):.0f}s (~{float(str(exc)) / 3600:.1f} h)")
+        print(f"   = {calls_made // 2} ten-minute cycles per 24 h; the scheduler needs 144")
+    budget_client.close()
+    done(t)
+
+if os.environ.get("CHECK_FAULTS") == "1" or os.environ.get("CHECK_BUDGET") == "1":
     calls = sim("/sim/calls?last=1", method="GET")["counts"]
     print("\n== simulator call counts by path and failCode")
     for path, codes in sorted(calls.items()):
