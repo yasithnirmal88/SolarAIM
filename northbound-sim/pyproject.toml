@@ -1,0 +1,22 @@
+[project]
+name = "northbound-sim"
+version = "0.1.0"
+description = "FusionSolar Northbound API simulator for SolarAIM demos (serves xlsx reports)"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.141.1",
+    "openpyxl==3.1.5",
+    "pydantic-settings==2.15.0",
+    "tzdata==2026.4",
+    "uvicorn==0.54.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx==0.28.1",
+    "pytest==9.1.1",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

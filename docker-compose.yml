@@ -41,6 +41,29 @@ services:
       - ${MOCK_REPORTS_DIR:-./mock-fusionsolar/reports}:/app/reports:ro
     restart: unless-stopped
 
+  # Optional: a FusionSolar Northbound API simulator fed from the same xlsx reports.
+  # Only starts with `--profile northbound`; plain `docker compose up` is unchanged.
+  # docker-compose.northbound.yml points the backend at it (SOURCE_ADAPTER=northbound).
+  northbound-sim:
+    build: ./northbound-sim
+    profiles: ["northbound"]
+    environment:
+      NB_SIM_REPORTS_DIR: /app/reports
+      NB_SIM_PLANT_TIMEZONE: ${PLANT_TIMEZONE:-Asia/Colombo}
+      # Fake demo account for the simulator only. Never a real Huawei account.
+      NB_SIM_USER_NAME: ${NORTHBOUND_SIM_USER_NAME:-solaraim-nb-demo}
+      NB_SIM_SYSTEM_CODE: ${NORTHBOUND_SIM_SYSTEM_CODE:-demo-system-code}
+      NB_SIM_PLANT_CODE: ${NORTHBOUND_SIM_PLANT_CODE:-NE=33000001}
+      NB_SIM_CLOCK_START: ${NORTHBOUND_SIM_CLOCK_START:-}
+      NB_SIM_CLOCK_SPEED: ${NORTHBOUND_SIM_CLOCK_SPEED:-1}
+      NB_SIM_ENFORCE_LIMITS: ${NORTHBOUND_SIM_ENFORCE_LIMITS:-false}
+      NB_SIM_DATA_DELAY_SECONDS: ${NORTHBOUND_SIM_DATA_DELAY_SECONDS:-0}
+    ports:
+      - "127.0.0.1:${NORTHBOUND_SIM_PORT:-8012}:8001"
+    volumes:
+      - ${NORTHBOUND_REPORTS_DIR:-./mock-fusionsolar/reports}:/app/reports:ro
+    restart: unless-stopped
+
   backend:
     build: ./backend
     depends_on:

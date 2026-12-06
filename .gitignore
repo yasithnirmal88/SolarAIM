@@ -12,6 +12,7 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .env
+.env.northbound
 
 node_modules/
 dist/
