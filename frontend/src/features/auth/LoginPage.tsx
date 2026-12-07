@@ -5,6 +5,7 @@ import { Navigate, useNavigate } from 'react-router'
 import { ApiError, api } from '../../api/client.ts'
 import { getAccessToken, setSession } from '../../api/session.ts'
 import type { components } from '../../api/schema.d.ts'
+import { SolarLogo } from '../../app/icons.tsx'
 
 type LoginRequest = components['schemas']['LoginRequest']
 type TokenResponse = components['schemas']['TokenResponse']
@@ -42,13 +43,21 @@ export function LoginPage() {
   return (
     <div className="aim-login">
       <div className="aim-login-card">
-        <form onSubmit={(event) => void handleSubmit(event)}>
-          <Stack gap={10}>
-            <div>
-              <div className="aim-login-brand">SolarAIM</div>
-              <p className="aim-login-sub">Plant monitoring console</p>
+        <div className="aim-login-head">
+          <span className="aim-login-logo">
+            <SolarLogo size={36} />
+          </span>
+          <div>
+            <div className="aim-login-brand">SolarAIM</div>
+            <p className="aim-login-sub">Plant monitoring console</p>
+          </div>
+        </div>
+        <form className="aim-login-form" onSubmit={(event) => void handleSubmit(event)}>
+          <Stack gap={12}>
+            <div className="aim-login-heading">
+              <h1>Sign in</h1>
+              <p className="aim-login-hint">Use your SolarAIM account to continue to the console.</p>
             </div>
-            <h1>Sign in</h1>
             <TextInput
               label="Username"
               name="username"

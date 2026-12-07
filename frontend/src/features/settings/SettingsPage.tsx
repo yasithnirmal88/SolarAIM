@@ -9,7 +9,7 @@ import { OfflineWrite } from '../../components/OfflineWrite.tsx'
 import { apiErrorMessage, showApiError } from '../../lib/apiError.ts'
 import { canEditConfiguration } from '../auth/permissions.ts'
 import { useCurrentUser } from '../auth/useCurrentUser.ts'
-import { categoryTitle, settingHelp } from './catalog.ts'
+import { categoryDescription, categoryTitle, settingHelp, settingLabel, settingUnit } from './catalog.ts'
 import {
   useConfigurationCategories,
   type ConfigurationCategory,
@@ -72,8 +72,14 @@ export function SettingsPage() {
   return (
     <Stack className="aim-page-stack" gap={8}>
       <PageTitle>Settings</PageTitle>
+      <div className="aim-page-intro">
+        <p className="aim-page-subtitle">
+          Review and update the plant-wide configuration used by monitoring, ingestion, and notifications.
+        </p>
+      </div>
       <div className="aim-settings">
         <nav className="aim-settings-nav" aria-label="Settings sections">
+          <p className="aim-settings-nav-title">Sections</p>
           {categories.map(({ category, query }) => (
             <a
               key={category}
@@ -86,10 +92,14 @@ export function SettingsPage() {
               }}
             >
               <span>{categoryTitle(category)}</span>
-              <span className="aim-meta">{query?.data?.items.length ?? ''}</span>
+              <span className="aim-settings-count">{query?.data?.items.length ?? ''}</span>
             </a>
           ))}
-          {!editable ? <p className="aim-meta">Read only: your role cannot edit configuration.</p> : null}
+          {!editable ? (
+            <p className="aim-settings-readonly">
+              Read only: your role cannot edit configuration.
+            </p>
+          ) : null}
         </nav>
         <div className="aim-settings-body">
           {categories.map(({ category, query }) =>
@@ -112,28 +122,49 @@ function CategorySection({
   readonly query: UseQueryResult<ConfigurationCategory>
   readonly editable: boolean
 }) {
+  const description = categoryDescription(category)
+  const count = query.data?.items.length
   return (
     <section
-      className="aim-card aim-panel-flush"
+      className="aim-card aim-panel-flush aim-settings-section"
       id={`settings-${category}`}
       data-category={category}
+      data-editable={editable}
       aria-label={categoryTitle(category)}
     >
       <div className="aim-panel-head">
-        <h2 className="aim-card-title">{categoryTitle(category)}</h2>
-        {editable && category === 'notifications' ? <TestNotificationButton /> : null}
+        <div className="aim-panel-head-main">
+          <p className="aim-eyebrow">Configuration</p>
+          <h2 className="aim-card-title">{categoryTitle(category)}</h2>
+          {description !== undefined ? <p className="aim-panel-desc">{description}</p> : null}
+        </div>
+        <div className="aim-panel-head-actions">
+          {count !== undefined ? (
+            <span className="aim-count-pill">
+              {count} {count === 1 ? 'setting' : 'settings'}
+            </span>
+          ) : null}
+          {editable && category === 'notifications' ? <TestNotificationButton /> : null}
+        </div>
       </div>
       {query.error != null ? (
-        <Text c="red" m={8}>
+        <Text c="red" m={8} className="aim-inline-error">
           {apiErrorMessage(query.error, `Could not load ${category} settings`)}
         </Text>
       ) : null}
       {query.isPending ? <LinesSkeleton label={`Loading ${categoryTitle(category).toLowerCase()}`} lines={4} /> : null}
       {query.data ? (
         query.data.items.length === 0 ? (
-          <Text m={8}>No values</Text>
+          <Text m={8} className="aim-empty-state">
+            No values
+          </Text>
         ) : (
           <div className="aim-setting-list">
+            <div className="aim-setting-columns" aria-hidden="true">
+              <span>Setting</span>
+              <span>{editable ? 'Value' : 'Current value'}</span>
+              {editable ? <span>Status</span> : null}
+            </div>
             {query.data.items.map((item) =>
               editable ? (
                 <SettingEditor
@@ -184,23 +215,43 @@ function TestNotificationButton() {
   )
 }
 
+function SettingMeta({ itemKey, htmlFor }: { readonly itemKey: string; readonly htmlFor?: string }) {
+  const label = settingLabel(itemKey)
+  const unit = settingUnit(itemKey)
+  const help = settingHelp(itemKey)
+  return (
+    <div className="aim-setting-label">
+      <div className="aim-setting-name">
+        {htmlFor === undefined ? (
+          <Text fw={600} size="sm">
+            {label}
+          </Text>
+        ) : (
+          <Text fw={600} size="sm" component="label" htmlFor={htmlFor}>
+            {label}
+          </Text>
+        )}
+        {unit !== undefined ? <span className="aim-setting-unit">{unit}</span> : null}
+      </div>
+      {label !== itemKey ? <code className="aim-setting-key">{itemKey}</code> : null}
+      {help !== undefined ? (
+        <Text size="xs" c="dimmed" className="aim-setting-help">
+          {help}
+        </Text>
+      ) : null}
+    </div>
+  )
+}
+
 function SettingReadout({ item }: { readonly item: ConfigurationItem }) {
-  const help = settingHelp(item.key)
   return (
     <div className="aim-setting-row" role="group" aria-label={item.key}>
-      <div className="aim-setting-label">
-        <Text fw={600} size="sm">
-          {item.key}
+      <SettingMeta itemKey={item.key} />
+      <div className="aim-setting-value">
+        <Text className="aim-mono" size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+          {item.value === null && nullableSettingKeys.has(item.key) ? 'Not set' : formatSettingValue(item.value)}
         </Text>
-        {help !== undefined ? (
-          <Text size="xs" c="dimmed">
-            {help}
-          </Text>
-        ) : null}
       </div>
-      <Text className="aim-mono" size="sm" style={{ whiteSpace: 'pre-wrap' }}>
-        {item.value === null && nullableSettingKeys.has(item.key) ? 'Not set' : formatSettingValue(item.value)}
-      </Text>
     </div>
   )
 }
@@ -215,7 +266,6 @@ function SettingEditor({
   const saved = formatSettingValue(item.value)
   const [draft, setDraft] = useState(saved)
   const queryClient = useQueryClient()
-  const help = settingHelp(item.key)
   const jsonField = isJsonSetting(item.key, saved)
   const save = useMutation({
     mutationFn: (value: unknown) => {
@@ -260,49 +310,52 @@ function SettingEditor({
 
   const dirty = draft !== saved
   return (
-    <form className="aim-setting-row" aria-label={item.key} onSubmit={handleSubmit}>
-      <div className="aim-setting-label">
-        <Text fw={600} size="sm" component="label" htmlFor={`setting-${category}-${item.key}`}>
-          {item.key}
-        </Text>
-        {help !== undefined ? (
-          <Text size="xs" c="dimmed">
-            {help}
-          </Text>
-        ) : null}
+    <form className="aim-setting-row aim-setting-editor" aria-label={item.key} onSubmit={handleSubmit}>
+      <SettingMeta itemKey={item.key} htmlFor={`setting-${category}-${item.key}`} />
+      <div className="aim-setting-control">
+        {jsonField ? (
+          <Textarea
+            id={`setting-${category}-${item.key}`}
+            aria-label={item.key}
+            value={draft}
+            onChange={(event) => {
+              setDraft(event.currentTarget.value)
+            }}
+            minRows={4}
+            autosize
+            maxRows={10}
+            required
+            classNames={{ input: 'aim-mono' }}
+          />
+        ) : (
+          <TextInput
+            id={`setting-${category}-${item.key}`}
+            aria-label={item.key}
+            value={draft}
+            onChange={(event) => {
+              setDraft(event.currentTarget.value)
+            }}
+            required={!nullableSettingKeys.has(item.key)}
+            placeholder={nullableSettingKeys.has(item.key) ? 'Not set' : undefined}
+            classNames={{ input: 'aim-mono' }}
+          />
+        )}
       </div>
-      {jsonField ? (
-        <Textarea
-          id={`setting-${category}-${item.key}`}
-          aria-label={item.key}
-          value={draft}
-          onChange={(event) => {
-            setDraft(event.currentTarget.value)
-          }}
-          minRows={4}
-          autosize
-          maxRows={10}
-          required
-          classNames={{ input: 'aim-mono' }}
-        />
-      ) : (
-        <TextInput
-          id={`setting-${category}-${item.key}`}
-          aria-label={item.key}
-          value={draft}
-          onChange={(event) => {
-            setDraft(event.currentTarget.value)
-          }}
-          required={!nullableSettingKeys.has(item.key)}
-          placeholder={nullableSettingKeys.has(item.key) ? 'Not set' : undefined}
-          classNames={{ input: 'aim-mono' }}
-        />
-      )}
-      <OfflineWrite>
-        <Button type="submit" size="xs" variant={dirty ? 'filled' : 'default'} loading={save.isPending}>
-          Save
-        </Button>
-      </OfflineWrite>
+      <div className="aim-setting-action">
+        <span
+          className="aim-setting-state"
+          data-dirty={dirty}
+          data-pending={save.isPending}
+          aria-live="polite"
+        >
+          {save.isPending ? 'Saving…' : dirty ? 'Unsaved changes' : 'Up to date'}
+        </span>
+        <OfflineWrite>
+          <Button type="submit" size="xs" variant={dirty ? 'filled' : 'default'} loading={save.isPending}>
+            Save
+          </Button>
+        </OfflineWrite>
+      </div>
     </form>
   )
 }
