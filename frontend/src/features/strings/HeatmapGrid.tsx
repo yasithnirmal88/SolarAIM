@@ -184,9 +184,21 @@ export function HeatmapGrid({
               .filter((string) => string.monitored && string.deviationRatio !== null)
               .map((string) => string.deviationRatio ?? 0)
             const groupMedian = median(ratios)
+            const groupIds = new Set(group.strings.map((string) => string.id))
+            const groupAlertCount = alerts.filter(
+              (alert) =>
+                groupIds.has(alert.stringId) && (alert.status === 'open' || alert.status === 'acknowledged'),
+            ).length
+            const groupFlagCount = flags.filter((flag) => groupIds.has(flag.stringId)).length
+            const rowState =
+              tally.low > 0 || tally.high > 0 || groupAlertCount > 0
+                ? 'attention'
+                : tally.noData > 0 || tally.noBaseline > 0 || groupFlagCount > 0
+                  ? 'unavailable'
+                  : 'normal'
             return (
               <div key={group.id} aria-label={`${group.name} ${group.code}`} style={{ display: 'contents' }}>
-                <span className="aim-matrix-rowhead" title={group.name}>
+                <span className="aim-matrix-rowhead" data-row-state={rowState} title={group.name}>
                   {group.code}
                 </span>
                 {group.strings.length === 0 ? (
@@ -217,10 +229,13 @@ export function HeatmapGrid({
                 ))}
                 <span
                   className="aim-matrix-summary"
+                  data-row-state={rowState}
                   title={formatTally(tally)}
                   aria-label={`${group.code} median ${groupMedian === null ? 'none' : groupMedian.toFixed(2)}, low ${tally.low}, high ${tally.high}`}
                 >
-                  {groupMedian === null ? '—' : groupMedian.toFixed(2)} · {tally.low}/{tally.high}
+                  {groupMedian === null ? '—' : groupMedian.toFixed(2)} ·{' '}
+                  <span className={tally.low > 0 ? 'aim-summary-low' : undefined}>{tally.low}</span>/
+                  <span className={tally.high > 0 ? 'aim-summary-high' : undefined}>{tally.high}</span>
                 </span>
               </div>
             )

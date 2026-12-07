@@ -3,6 +3,7 @@ import { notifications } from '@mantine/notifications'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { api } from '../../api/client.ts'
+import { SolarLogo } from '../../app/icons.tsx'
 import { OfflineWrite } from '../../components/OfflineWrite.tsx'
 import { apiErrorMessage } from '../../lib/apiError.ts'
 
@@ -35,9 +36,17 @@ export function ChangePasswordPage() {
   }
 
   return (
-    <Stack className="aim-card" gap="md" maw={420}>
-      <Title className="aim-page-title" order={1}>Change password</Title>
-      <Text>
+    <Stack className="aim-card aim-change-password" gap="md" maw={520}>
+      <div className="aim-change-head">
+        <span className="aim-change-logo">
+          <SolarLogo size={32} />
+        </span>
+        <div>
+          <p className="aim-eyebrow">Account security</p>
+          <Title className="aim-page-title" order={1}>Change password</Title>
+        </div>
+      </div>
+      <Text className="aim-change-note">
         This account has a temporary password. Choose a new one before using SolarAIM. A wrong
         current password does not sign you out.
       </Text>

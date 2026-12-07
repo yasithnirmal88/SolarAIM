@@ -74,7 +74,12 @@ export function UsersPage() {
   return (
     <Stack className="aim-page-stack" gap={8}>
       <PageTitle>Users</PageTitle>
-      <div className="aim-toolbar">
+      <div className="aim-page-intro">
+        <p className="aim-page-subtitle">
+          Manage who can access the console, what each account can do, and who receives alert email.
+        </p>
+      </div>
+      <div className="aim-toolbar aim-users-toolbar">
         <TextInput
           label="Filter"
           placeholder="Username, email or role"
@@ -82,7 +87,7 @@ export function UsersPage() {
           w={240}
           onChange={(event) => setFilter(event.currentTarget.value)}
         />
-        <Text className="aim-meta" style={{ alignSelf: 'flex-end' }}>
+        <Text className="aim-meta aim-toolbar-meta">
           {users.data ? `${visible.length} of ${rows.length} accounts` : null}
         </Text>
         <Button className="aim-toolbar-end" onClick={() => setDrawer({ kind: 'create' })}>
@@ -93,7 +98,8 @@ export function UsersPage() {
         Each account has one role. A role change applies the next time that person signs in. A token already issued
         keeps its previous role until it expires. {ownAccountHint}
       </p>
-      <section className="aim-card aim-panel-flush" aria-label="Accounts">
+      <RoleGuide />
+      <section className="aim-card aim-panel-flush aim-users-panel" aria-label="Accounts">
         {users.error != null ? (
           <Text c="red" m={8}>
             {apiErrorMessage(users.error, 'Could not load users')}
@@ -102,7 +108,7 @@ export function UsersPage() {
         {users.isPending ? <TableSkeleton label="Loading users" /> : null}
         {users.data ? (
           <div className="aim-table-wrap">
-            <Table>
+            <Table className="aim-users-table">
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Username</Table.Th>
@@ -135,24 +141,33 @@ export function UsersPage() {
                             : 'aim-row-muted'
                       }
                     >
-                      <Table.Td className="aim-id">{account.username}</Table.Td>
-                      <Table.Td>{account.email ?? '—'}</Table.Td>
+                      <Table.Td className="aim-id">
+                        <span className="aim-user-name">{account.username}</span>
+                        {own ? (
+                          <span className="aim-own-pill" aria-hidden="true">
+                            You
+                          </span>
+                        ) : null}
+                      </Table.Td>
+                      <Table.Td className="aim-user-email">{account.email ?? '—'}</Table.Td>
                       <Table.Td>
                         <OfflineWrite>
-                          <NativeSelect
-                            size="xs"
-                            aria-label={`${account.username} role`}
-                            value={account.role}
-                            data={[...roleNames]}
-                            disabled={own}
-                            title={own ? ownAccountHint : undefined}
-                            onChange={(event) => {
-                              const value = event.currentTarget.value
-                              if (isRoleName(value) && value !== account.role) {
-                                updateUser.mutate({ id: account.id, body: { role: value } })
-                              }
-                            }}
-                          />
+                          <div className="aim-role-select">
+                            <NativeSelect
+                              size="xs"
+                              aria-label={`${account.username} role`}
+                              value={account.role}
+                              data={[...roleNames]}
+                              disabled={own}
+                              title={own ? ownAccountHint : undefined}
+                              onChange={(event) => {
+                                const value = event.currentTarget.value
+                                if (isRoleName(value) && value !== account.role) {
+                                  updateUser.mutate({ id: account.id, body: { role: value } })
+                                }
+                              }}
+                            />
+                          </div>
                         </OfflineWrite>
                       </Table.Td>
                       <Table.Td>
@@ -184,7 +199,14 @@ export function UsersPage() {
                           />
                         </OfflineWrite>
                       </Table.Td>
-                      <Table.Td>{account.must_change_password ? 'Must change' : 'Set'}</Table.Td>
+                      <Table.Td>
+                        <span
+                          className="aim-password-state"
+                          data-warning={account.must_change_password}
+                        >
+                          {account.must_change_password ? 'Must change' : 'Set'}
+                        </span>
+                      </Table.Td>
                       <Table.Td>
                         <Button
                           size="compact-xs"
@@ -223,6 +245,38 @@ export function UsersPage() {
   )
 }
 
+function permissionLabel(permission: string): string {
+  return permission.replace(/_/g, ' ')
+}
+
+function RoleGuide() {
+  return (
+    <section className="aim-role-guide" aria-label="Role permissions">
+      <div className="aim-role-guide-head">
+        <h2 className="aim-role-guide-title">Role permissions</h2>
+        <p className="aim-meta">Roles are fixed bundles of permissions. The API enforces the same matrix.</p>
+      </div>
+      <div className="aim-role-grid">
+        {roleNames.map((role) => (
+          <article className="aim-role-card" key={role}>
+            <div className="aim-role-title">
+              <span className="aim-role-name">{role}</span>
+              <span className="aim-role-count">{rolePermissions[role].length} permissions</span>
+            </div>
+            <div className="aim-role-chips">
+              {rolePermissions[role].map((permission) => (
+                <span className="aim-role-chip" key={permission}>
+                  {permissionLabel(permission)}
+                </span>
+              ))}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 function CreateUserForm({ onDone, onCreated }: { readonly onDone: () => void; readonly onCreated: () => Promise<void> }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -258,8 +312,11 @@ function CreateUserForm({ onDone, onCreated }: { readonly onDone: () => void; re
   }
 
   return (
-    <form aria-label="Create user" onSubmit={handleCreate}>
+    <form className="aim-form-panel" aria-label="Create user" onSubmit={handleCreate}>
       <Stack gap={8}>
+        <p className="aim-form-intro">
+          Set up a new account. The temporary password is shown only once and must be changed at the first sign-in.
+        </p>
         <p className="aim-form-section">Account</p>
         <TextInput label="Username" required value={username} onChange={(event) => setUsername(event.currentTarget.value)} />
         <PasswordInput
@@ -306,9 +363,18 @@ function CreateUserForm({ onDone, onCreated }: { readonly onDone: () => void; re
 function RoleSummary({ role }: { readonly role: RoleName }) {
   const permissions: readonly string[] = rolePermissions[role]
   return (
-    <Text className="aim-meta" size="xs">
-      Can: {permissions.map((permission) => permission.replace(/_/g, ' ')).join(', ')}
-    </Text>
+    <div className="aim-role-summary">
+      <Text className="aim-meta" size="xs">
+        Permissions included with {role}
+      </Text>
+      <div className="aim-role-chips">
+        {permissions.map((permission) => (
+          <span className="aim-role-chip" key={permission}>
+            {permissionLabel(permission)}
+          </span>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -342,19 +408,21 @@ function EditUserPanel({
   const role = isRoleName(account.role) ? account.role : null
 
   return (
-    <Stack gap={8}>
+    <Stack gap={8} className="aim-form-panel">
       <p className="aim-form-section">Account</p>
-      <div className="aim-kv">
-        <span>Username</span>
-        <strong>{account.username}</strong>
-      </div>
-      <div className="aim-kv">
-        <span>Password</span>
-        <strong>{account.must_change_password ? 'Must change at next sign-in' : 'Set by the user'}</strong>
-      </div>
-      <div className="aim-kv">
-        <span>Email</span>
-        <strong>{account.email ?? '—'}</strong>
+      <div className="aim-kv-card">
+        <div className="aim-kv">
+          <span>Username</span>
+          <strong>{account.username}</strong>
+        </div>
+        <div className="aim-kv">
+          <span>Password</span>
+          <strong>{account.must_change_password ? 'Must change at next sign-in' : 'Set by the user'}</strong>
+        </div>
+        <div className="aim-kv">
+          <span>Email</span>
+          <strong>{account.email ?? '—'}</strong>
+        </div>
       </div>
       <p className="aim-form-section">Access</p>
       {own ? <Text size="xs">{ownAccountHint}</Text> : null}

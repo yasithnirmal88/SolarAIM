@@ -18,6 +18,8 @@ import {
   formatElectrical,
   hasReading,
   heatmapStyle,
+  heatmapTally,
+  median,
   snapshotNotice,
   type HeatmapGroupModel,
   type HeatmapStringModel,
@@ -153,6 +155,31 @@ export function HeatmapPage() {
           alert.stringId === inspected.id && (alert.status === 'open' || alert.status === 'acknowledged'),
       )
   const inspectedGroup = inspected === null ? undefined : groups.find((group) => group.strings.some((s) => s.id === inspected.id))
+  const inverterSummaries = groups.map((group) => {
+    const meta = inverters.find((inv) => inv.id === group.id)
+    const tally = heatmapTally(group.strings, thresholds.low, thresholds.high)
+    const ratios = group.strings
+      .filter((string) => string.monitored && string.deviationRatio !== null)
+      .map((string) => string.deviationRatio ?? 0)
+    const groupMedian = median(ratios)
+    const stringIds = new Set(group.strings.map((string) => string.id))
+    const openAlertsCount = alertModels.filter(
+      (alert) => stringIds.has(alert.stringId) && (alert.status === 'open' || alert.status === 'acknowledged'),
+    ).length
+    const flagsCount = flagModels.filter((flag) => stringIds.has(flag.stringId)).length
+    return {
+      group,
+      meta,
+      tally,
+      groupMedian,
+      openAlertsCount,
+      flagsCount,
+      needsAttention: tally.low > 0 || tally.high > 0 || openAlertsCount > 0,
+      hasUnavailable: tally.noData > 0 || tally.noBaseline > 0 || tally.notMonitored > 0 || flagsCount > 0,
+    }
+  })
+  const activeInverterSummary =
+    inverterFilter === 'all' ? null : inverterSummaries.find((entry) => entry.group.id === inverterFilter) ?? null
 
   return (
     <Stack className="aim-page-stack aim-heatmap-stack" gap={12}>
@@ -242,12 +269,67 @@ export function HeatmapPage() {
           <section className="aim-card aim-heatmap-grid-card" aria-label="String matrix panel">
             <div className="aim-card-head">
               <div className="aim-card-head-main">
-                <h2 className="aim-card-title">Strings by inverter</h2>
+                <h2 className="aim-card-title">
+                  {activeInverterSummary
+                    ? `${activeInverterSummary.group.name} (${activeInverterSummary.group.code})`
+                    : 'Strings by inverter'}
+                </h2>
               </div>
-              <span className="aim-meta" style={{ margin: 0 }}>
-                {visibleGroups.reduce((total, group) => total + group.strings.length, 0)} strings
-              </span>
+              <div className="aim-card-head-actions">
+                {activeInverterSummary ? (
+                  <button
+                    type="button"
+                    className="aim-panel-link aim-inline-btn"
+                    onClick={() => setInverterFilter('all')}
+                  >
+                    All inverters
+                  </button>
+                ) : null}
+                <span className="aim-meta" style={{ margin: 0 }}>
+                  {visibleGroups.reduce((total, group) => total + group.strings.length, 0)} strings
+                </span>
+              </div>
             </div>
+            {activeInverterSummary ? (
+              <div className="aim-inv-focus-strip" aria-label="Selected inverter summary">
+                <span>
+                  Status:{' '}
+                  <strong>{activeInverterSummary.meta?.active === false ? 'Inactive' : 'Active'}</strong>
+                </span>
+                {activeInverterSummary.meta?.logger_code ? (
+                  <span>
+                    Logger: <strong className="aim-mono">{activeInverterSummary.meta.logger_code}</strong>
+                  </span>
+                ) : null}
+                <span>
+                  Median ratio:{' '}
+                  <strong className="aim-mono">
+                    {activeInverterSummary.groupMedian === null ? '—' : activeInverterSummary.groupMedian.toFixed(2)}
+                  </strong>
+                </span>
+                <span>
+                  In range: <strong>{activeInverterSummary.tally.inRange}</strong>
+                </span>
+                {activeInverterSummary.tally.low > 0 ? (
+                  <span className="aim-inv-chip-low">Low: {activeInverterSummary.tally.low}</span>
+                ) : null}
+                {activeInverterSummary.tally.high > 0 ? (
+                  <span className="aim-inv-chip-high">High: {activeInverterSummary.tally.high}</span>
+                ) : null}
+                {activeInverterSummary.tally.noData > 0 ? (
+                  <span>No data: {activeInverterSummary.tally.noData}</span>
+                ) : null}
+                {activeInverterSummary.tally.noBaseline > 0 ? (
+                  <span>No baseline: {activeInverterSummary.tally.noBaseline}</span>
+                ) : null}
+                {activeInverterSummary.openAlertsCount > 0 ? (
+                  <span className="aim-inv-chip-low">Alerts: {activeInverterSummary.openAlertsCount}</span>
+                ) : null}
+                {activeInverterSummary.flagsCount > 0 ? (
+                  <span>Flags: {activeInverterSummary.flagsCount}</span>
+                ) : null}
+              </div>
+            ) : null}
             <HeatmapGrid
               groups={visibleGroups}
               flags={flagModels}
@@ -263,18 +345,82 @@ export function HeatmapPage() {
           </section>
           <aside className="aim-card aim-reading" aria-label="Latest reading">
             <div className="aim-card-head">
-              <h2 className="aim-card-title">Selection</h2>
-              {inspected === null ? null : (
-                <Link className="aim-panel-link" to={`/strings/${inspected.id}`}>
-                  Open string
-                </Link>
+              <h2 className="aim-card-title">{inspected === null ? 'Inverters & selection' : 'Selection'}</h2>
+              {inspected === null ? (
+                <span className="aim-meta" style={{ margin: 0 }}>
+                  {inverterSummaries.length} inverters
+                </span>
+              ) : (
+                <div className="aim-card-head-actions">
+                  <button
+                    type="button"
+                    className="aim-panel-link aim-inline-btn"
+                    onClick={() => setInspected(null)}
+                  >
+                    Inverters
+                  </button>
+                  <Link className="aim-panel-link" to={`/strings/${inspected.id}`}>
+                    Open string
+                  </Link>
+                </div>
               )}
             </div>
             {inspected === null || inspectedStyle === null ? (
-              <div className="aim-selection-empty">
-                <p className="aim-card-note" style={{ margin: 0 }}>
-                  Click a cell (or press Space) to inspect its live current, baseline ratio, and alerts. Use arrow keys to move across the grid, or Ctrl-click to open the string page.
+              <div className="aim-inv-aside">
+                <p className="aim-selection-hint">
+                  Click a cell (or Space) to inspect a string. Click an inverter to filter.
                 </p>
+                <div className="aim-inv-list" role="region" aria-label="Inverter comparison">
+                  {inverterSummaries.map((item) => {
+                    const selectedInv = inverterFilter === item.group.id
+                    const stateKind = item.needsAttention
+                      ? 'attention'
+                      : item.hasUnavailable
+                        ? 'unavailable'
+                        : 'normal'
+                    return (
+                      <button
+                        key={item.group.id}
+                        type="button"
+                        className={selectedInv ? 'aim-inv-row is-active' : 'aim-inv-row'}
+                        data-inv-state={stateKind}
+                        title={`${item.group.name} (${item.group.code}) · ${item.group.strings.length} strings`}
+                        onClick={() => setInverterFilter(selectedInv ? 'all' : item.group.id)}
+                      >
+                        <span className="aim-inv-row-name">
+                          <strong>{item.group.code}</strong>
+                          <span className="aim-inv-row-count">{item.group.strings.length}</span>
+                          {item.meta?.active === false ? (
+                            <span className="aim-inv-badge is-muted">Inactive</span>
+                          ) : null}
+                        </span>
+                        <span className="aim-inv-row-badges">
+                          {item.tally.low > 0 ? (
+                            <span className="aim-inv-badge is-low">{item.tally.low}L</span>
+                          ) : null}
+                          {item.tally.high > 0 ? (
+                            <span className="aim-inv-badge is-high">{item.tally.high}H</span>
+                          ) : null}
+                          {item.openAlertsCount > 0 ? (
+                            <span className="aim-inv-badge is-alert">{item.openAlertsCount}A</span>
+                          ) : null}
+                          {item.tally.noData > 0 ? (
+                            <span className="aim-inv-badge is-muted">{item.tally.noData}ND</span>
+                          ) : null}
+                          {item.tally.noBaseline > 0 ? (
+                            <span className="aim-inv-badge is-muted">{item.tally.noBaseline}NB</span>
+                          ) : null}
+                          {!item.needsAttention && item.tally.noData === 0 && item.tally.noBaseline === 0 ? (
+                            <span className="aim-inv-badge is-ok">OK</span>
+                          ) : null}
+                        </span>
+                        <span className="aim-mono aim-inv-row-median">
+                          {item.groupMedian === null ? '—' : item.groupMedian.toFixed(2)}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
             ) : (
               <>

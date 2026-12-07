@@ -108,12 +108,19 @@ export function IngestionPage() {
   const rejected = items.reduce((total, cycle) => total + cycle.readings_rejected, 0)
   const zone = timeZone ?? 'UTC'
 
+  const sourceState = sourceHealth.error != null ? 'error' : sourceHealth.data?.ok === false ? 'alarm' : 'normal'
+  const cycleState = latest === undefined ? 'idle' : latest.status
   return (
     <Stack className="aim-page-stack" gap={8}>
       <PageTitle>Ingestion health</PageTitle>
+      <div className="aim-page-intro">
+        <p className="aim-page-subtitle">
+          Track source reachability, recent ingestion cycles, rejected readings, and evaluation runs.
+        </p>
+      </div>
       <PlantStatus />
-      <div className="aim-kpis aim-kpis-4">
-        <section className="aim-kpi" aria-label="Source health">
+      <div className="aim-kpis aim-kpis-4 aim-ingestion-kpis">
+        <section className="aim-kpi" aria-label="Source health" data-state={sourceState}>
           <p className="aim-kpi-label">Source</p>
           {sourceHealth.error != null ? (
             <p className="aim-kpi-sub">{apiErrorMessage(sourceHealth.error, 'Could not load source health')}</p>
@@ -132,67 +139,78 @@ export function IngestionPage() {
             <LinesSkeleton label="Loading source health" lines={1} />
           ) : null}
         </section>
-        <div className="aim-kpi">
+        <div className="aim-kpi" data-status={cycleState}>
           <p className="aim-kpi-label">Last cycle</p>
           <p className="aim-kpi-value is-text">{latest === undefined ? '—' : latest.status}</p>
           <p className="aim-kpi-sub">
             {latest === undefined ? 'No cycles yet' : `Window ${formatInTimeZone(latest.window_start, zone)}`}
           </p>
         </div>
-        <div className="aim-kpi">
+        <div className="aim-kpi" data-state={items.length > 0 && succeeded < items.length ? 'warning' : 'normal'}>
           <p className="aim-kpi-label">Succeeded</p>
           <p className="aim-kpi-value">
             {items.length === 0 ? '—' : `${succeeded}/${items.length}`}
           </p>
           <p className="aim-kpi-sub">Of the cycles listed below</p>
         </div>
-        <div className="aim-kpi">
+        <div className="aim-kpi" data-state={rejected > 0 ? 'warning' : 'normal'}>
           <p className="aim-kpi-label">Rejected readings</p>
           <p className="aim-kpi-value">{items.length === 0 ? '—' : rejected}</p>
           <p className="aim-kpi-sub">Of the cycles listed below</p>
         </div>
       </div>
       {canRun ? (
-        <section className="aim-card aim-ops-bar" aria-label="Operations">
-          <form className="aim-ops-form" aria-label="Run cycle" onSubmit={handleRun}>
-            <TextInput
-              type="datetime-local"
-              label="Window start"
-              description={
-                timeZone === null ? 'Waiting for the plant timezone.' : `Read in ${timeZone} and sent with that offset.`
-              }
-              value={windowStart}
-              onChange={(event) => {
-                setWindowStart(event.currentTarget.value)
-              }}
-              required
-              disabled={timeZone === null}
-              w={240}
-            />
+        <section className="aim-card aim-ops-panel" aria-label="Operations">
+          <div className="aim-panel-head">
+            <div className="aim-panel-head-main">
+              <h2 className="aim-card-title">Operations</h2>
+              <p className="aim-panel-desc">Process a specific window immediately or rebuild the stored baselines.</p>
+            </div>
+          </div>
+          <div className="aim-ops-bar">
+            <form className="aim-ops-form" aria-label="Run cycle" onSubmit={handleRun}>
+              <TextInput
+                type="datetime-local"
+                label="Window start"
+                description={
+                  timeZone === null ? 'Waiting for the plant timezone.' : `Read in ${timeZone} and sent with that offset.`
+                }
+                value={windowStart}
+                onChange={(event) => {
+                  setWindowStart(event.currentTarget.value)
+                }}
+                required
+                disabled={timeZone === null}
+                w={240}
+              />
+              <OfflineWrite>
+                <Button type="submit" loading={runCycle.isPending} disabled={timeZone === null}>
+                  Run cycle
+                </Button>
+              </OfflineWrite>
+            </form>
             <OfflineWrite>
-              <Button type="submit" loading={runCycle.isPending} disabled={timeZone === null}>
-                Run cycle
+              <Button variant="default" loading={rebuild.isPending} onClick={() => rebuild.mutate()}>
+                Rebuild baselines
               </Button>
             </OfflineWrite>
-          </form>
-          <OfflineWrite>
-            <Button variant="default" loading={rebuild.isPending} onClick={() => rebuild.mutate()}>
-              Rebuild baselines
-            </Button>
-          </OfflineWrite>
+          </div>
         </section>
       ) : null}
       {runCycle.data ? <RunReport result={runCycle.data} timeZone={zone} /> : null}
       {rebuild.data ? <RebuildReport result={rebuild.data} /> : null}
-      <section className="aim-card aim-panel-flush" aria-label="Recent cycles">
+      <section className="aim-card aim-panel-flush aim-ingestion-log" aria-label="Recent cycles">
         <div className="aim-panel-head">
-          <h2 className="aim-card-title">Recent cycles</h2>
+          <div className="aim-panel-head-main">
+            <h2 className="aim-card-title">Recent cycles</h2>
+            <p className="aim-panel-desc">Cycle logs with stored counts, duration, and any source error.</p>
+          </div>
           {cycles.data && cycles.data.total > items.length ? (
             <span className="aim-meta">Showing the latest {items.length} cycles.</span>
           ) : null}
         </div>
         {cycles.error != null ? (
-          <Text c="red" m={8}>
+          <Text c="red" m={8} className="aim-inline-error">
             {apiErrorMessage(cycles.error, 'Could not load cycles')}
           </Text>
         ) : null}
@@ -217,28 +235,42 @@ function durationText(cycle: CycleItem): string {
 function CycleTable({ cycles, timeZone }: { readonly cycles: readonly CycleItem[]; readonly timeZone: string }) {
   const [openId, setOpenId] = useState<string | null>(null)
   if (cycles.length === 0) {
-    return <Text m={8}>No cycles</Text>
+    return (
+      <Text m={8} className="aim-empty-state">
+        No cycles
+      </Text>
+    )
   }
   const open = cycles.find((cycle) => cycle.id === openId)
+  const failedCount = cycles.filter((cycle) => cycle.status === 'failed').length
+  const partialCount = cycles.filter((cycle) => cycle.status === 'partial').length
+  const succeededCount = cycles.filter((cycle) => cycle.status === 'succeeded').length
   return (
-    <div className="aim-table-wrap">
-      <Table>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>Status</Table.Th>
-            <Table.Th>Window</Table.Th>
-            <Table.Th className="aim-num">Received</Table.Th>
-            <Table.Th className="aim-num">Stored</Table.Th>
-            <Table.Th className="aim-num">Rejected</Table.Th>
-            <Table.Th>Stored of received</Table.Th>
-            <Table.Th>Duration</Table.Th>
-            <Table.Th>Error</Table.Th>
-            <Table.Th w={64}>
-              <span className="aim-sr-only">Details</span>
-            </Table.Th>
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
+    <div>
+      <div className="aim-cycle-summary" aria-label="Cycle summary">
+        <span className="aim-summary-chip is-ok">Succeeded {succeededCount}</span>
+        {partialCount > 0 ? <span className="aim-summary-chip is-warning">Partial {partialCount}</span> : null}
+        {failedCount > 0 ? <span className="aim-summary-chip is-failed">Failed {failedCount}</span> : null}
+        <span className="aim-summary-chip is-muted">{cycles.length} listed</span>
+      </div>
+      <div className="aim-table-wrap">
+        <Table className="aim-ingestion-table">
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Status</Table.Th>
+              <Table.Th>Window</Table.Th>
+              <Table.Th className="aim-num">Received</Table.Th>
+              <Table.Th className="aim-num">Stored</Table.Th>
+              <Table.Th className="aim-num">Rejected</Table.Th>
+              <Table.Th>Stored of received</Table.Th>
+              <Table.Th>Duration</Table.Th>
+              <Table.Th>Error</Table.Th>
+              <Table.Th w={64}>
+                <span className="aim-sr-only">Details</span>
+              </Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
           {cycles.map((cycle) => (
             <Table.Tr
               key={cycle.id}
@@ -280,7 +312,8 @@ function CycleTable({ cycles, timeZone }: { readonly cycles: readonly CycleItem[
             </Table.Tr>
           ))}
         </Table.Tbody>
-      </Table>
+        </Table>
+      </div>
       <Drawer opened={open !== undefined} onClose={() => setOpenId(null)} position="right" title="Cycle detail">
         {open ? <CycleDetail cycle={open} timeZone={timeZone} /> : null}
       </Drawer>
@@ -325,41 +358,56 @@ function CycleDetail({ cycle, timeZone }: { readonly cycle: CycleItem; readonly 
 
 function RunReport({ result, timeZone }: { readonly result: RunCycleResponse; readonly timeZone: string }) {
   return (
-    <section className="aim-card" aria-label="Last run" aria-live="polite">
-      <h2 className="aim-card-title">Last run</h2>
-      <Text>Status: {result.status}</Text>
-      <Text>Received: {result.readings_received}</Text>
-      <Text>Stored: {result.readings_stored}</Text>
-      <Text>Rejected: {result.readings_rejected}</Text>
-      <Text>
-        Window: {formatInTimeZone(result.window_start, timeZone)} – {formatInTimeZone(result.window_end, timeZone)}
-      </Text>
-      {result.error_summary !== null ? <Text>Error: {result.error_summary}</Text> : null}
-      {result.evaluation?.status === 'skipped' ? (
-        <Text>Evaluation skipped: {result.evaluation.skip_reason}</Text>
-      ) : result.evaluation != null ? (
+    <section className="aim-card aim-report-card" aria-label="Last run" aria-live="polite">
+      <div className="aim-report-head">
+        <div>
+          <h2 className="aim-card-title">Last run</h2>
+          <p className="aim-panel-desc">Result of the most recently requested cycle.</p>
+        </div>
+        <StatusMark kind={cycleMark(result.status)}>{result.status}</StatusMark>
+      </div>
+      <div className="aim-report-grid">
+        <Text>Status: {result.status}</Text>
+        <Text>Received: {result.readings_received}</Text>
+        <Text>Stored: {result.readings_stored}</Text>
+        <Text>Rejected: {result.readings_rejected}</Text>
         <Text>
-          Evaluation normal {result.evaluation.normal}, abnormal {result.evaluation.abnormal}, flags{' '}
-          {result.evaluation.flags}, confirmations {result.evaluation.confirmations}
+          Window: {formatInTimeZone(result.window_start, timeZone)} – {formatInTimeZone(result.window_end, timeZone)}
         </Text>
-      ) : null}
+        {result.error_summary !== null ? <Text className="aim-inline-error">Error: {result.error_summary}</Text> : null}
+        {result.evaluation?.status === 'skipped' ? (
+          <Text>Evaluation skipped: {result.evaluation.skip_reason}</Text>
+        ) : result.evaluation != null ? (
+          <Text>
+            Evaluation normal {result.evaluation.normal}, abnormal {result.evaluation.abnormal}, flags{' '}
+            {result.evaluation.flags}, confirmations {result.evaluation.confirmations}
+          </Text>
+        ) : null}
+      </div>
     </section>
   )
 }
 
 function RebuildReport({ result }: { readonly result: RebuildBaselinesResponse }) {
   return (
-    <section className="aim-card" aria-label="Rebuild result">
-      <h2 className="aim-card-title">Rebuild result</h2>
-      {result.reports.length === 0 ? (
-        <Text>No baseline reports</Text>
-      ) : (
-        result.reports.map((report) => (
-          <Text key={report.plant_id}>
-            Samples used {report.samples_used}. Cells written {report.cells_written}.
-          </Text>
-        ))
-      )}
+    <section className="aim-card aim-report-card" aria-label="Rebuild result">
+      <div className="aim-report-head">
+        <div>
+          <h2 className="aim-card-title">Rebuild result</h2>
+          <p className="aim-panel-desc">Baseline samples used and cells written during the rebuild.</p>
+        </div>
+      </div>
+      <div className="aim-report-grid">
+        {result.reports.length === 0 ? (
+          <Text>No baseline reports</Text>
+        ) : (
+          result.reports.map((report) => (
+            <Text key={report.plant_id}>
+              Samples used {report.samples_used}. Cells written {report.cells_written}.
+            </Text>
+          ))
+        )}
+      </div>
     </section>
   )
 }
