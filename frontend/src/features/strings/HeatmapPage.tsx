@@ -14,6 +14,7 @@ import { latestIrradiance } from '../overview/overviewStats.ts'
 import { useRecentEnvironment } from '../overview/queries.ts'
 import { HeatmapGrid, HeatmapLegend, type HeatmapMode } from './HeatmapGrid.tsx'
 import {
+  FLAG_EXPLANATION,
   formatElectrical,
   hasReading,
   heatmapStyle,
@@ -154,49 +155,63 @@ export function HeatmapPage() {
   const inspectedGroup = inspected === null ? undefined : groups.find((group) => group.strings.some((s) => s.id === inspected.id))
 
   return (
-    <Stack className="aim-page-stack" gap={8}>
+    <Stack className="aim-page-stack aim-heatmap-stack" gap={12}>
       <PageTitle>Heatmap</PageTitle>
       <PlantStatus />
-      <div className="aim-toolbar">
-        <NativeSelect
-          label="Inverter"
-          value={inverterFilter}
-          onChange={(event) => setInverterFilter(event.currentTarget.value)}
-          data={[
-            { value: 'all', label: 'All inverters' },
-            ...inverters.map((inverter) => ({ value: inverter.id, label: inverter.code })),
-          ]}
-          w={160}
-        />
-        <SegmentedControl
-          aria-label="Colour mode"
-          value={mode}
-          onChange={(value) => setMode(value === 'ratio' ? 'ratio' : 'category')}
-          data={[
-            { value: 'category', label: 'Status' },
-            { value: 'ratio', label: 'Ratio' },
-          ]}
-        />
-        <Checkbox
-          label="Deviations only"
-          checked={deviationsOnly}
-          onChange={(event) => setDeviationsOnly(event.currentTarget.checked)}
-          style={{ alignSelf: 'center' }}
-        />
-        <span className="aim-toolbar-end aim-meta" style={{ alignSelf: 'center', margin: 0 }}>
-          Low below <span className="aim-mono">{thresholds.low.toFixed(2)}</span>, high above{' '}
-          <span className="aim-mono">{thresholds.high.toFixed(2)}</span> · Irradiance{' '}
-          <span className="aim-mono">{irradiance === null ? '—' : formatIrradiance(irradiance)}</span> · Ambient{' '}
-          <span className="aim-mono">
-            {latestPoint?.ambient_temp_c == null ? '—' : `${formatNumber(latestPoint.ambient_temp_c)} °C`}
-          </span>{' '}
-          · Wind{' '}
-          <span className="aim-mono">
-            {latestPoint?.wind_speed_ms == null ? '—' : `${formatNumber(latestPoint.wind_speed_ms)} m/s`}
-          </span>
-        </span>
-      </div>
-      <HeatmapLegend mode={mode} />
+      <section className="aim-card aim-heatmap-controls" aria-label="Heatmap controls">
+        <div className="aim-toolbar aim-heatmap-toolbar">
+          <NativeSelect
+            label="Inverter"
+            value={inverterFilter}
+            onChange={(event) => setInverterFilter(event.currentTarget.value)}
+            data={[
+              { value: 'all', label: 'All inverters' },
+              ...inverters.map((inverter) => ({ value: inverter.id, label: inverter.code })),
+            ]}
+            w={160}
+          />
+          <div className="aim-control-group">
+            <span className="aim-control-label">View mode</span>
+            <SegmentedControl
+              aria-label="Colour mode"
+              value={mode}
+              onChange={(value) => setMode(value === 'ratio' ? 'ratio' : 'category')}
+              data={[
+                { value: 'category', label: 'Status' },
+                { value: 'ratio', label: 'Ratio' },
+              ]}
+            />
+          </div>
+          <Checkbox
+            label="Deviations only"
+            checked={deviationsOnly}
+            onChange={(event) => setDeviationsOnly(event.currentTarget.checked)}
+            className="aim-heatmap-check"
+          />
+          <div className="aim-toolbar-end aim-heatmap-env">
+            <span className="aim-env-chip">
+              Low &lt; <span className="aim-mono">{thresholds.low.toFixed(2)}</span> · High &gt;{' '}
+              <span className="aim-mono">{thresholds.high.toFixed(2)}</span>
+            </span>
+            <span className="aim-env-chip">
+              Irradiance <span className="aim-mono">{irradiance === null ? '—' : formatIrradiance(irradiance)}</span>
+            </span>
+            <span className="aim-env-chip">
+              Ambient{' '}
+              <span className="aim-mono">
+                {latestPoint?.ambient_temp_c == null ? '—' : `${formatNumber(latestPoint.ambient_temp_c)} °C`}
+              </span>
+            </span>
+            <span className="aim-env-chip">
+              Wind{' '}
+              <span className="aim-mono">
+                {latestPoint?.wind_speed_ms == null ? '—' : `${formatNumber(latestPoint.wind_speed_ms)} m/s`}
+              </span>
+            </span>
+          </div>
+        </div>
+        <HeatmapLegend mode={mode} />
+      </section>
       {thresholds.error != null ? (
         <Text c="red">
           {apiErrorMessage(thresholds.error, 'Could not load detection thresholds. Showing 0.60 and 1.40.')}
@@ -223,10 +238,12 @@ export function HeatmapPage() {
       ) : null}
       {!loading && invertersQuery.isSuccess && inverters.length === 0 ? <Text>No inverters</Text> : null}
       {gridReady ? (
-        <div className="aim-heatmap-body" style={{ gridTemplateColumns: 'minmax(0, 1fr) 320px' }}>
-          <section className="aim-card" aria-label="String matrix panel">
+        <div className="aim-heatmap-body">
+          <section className="aim-card aim-heatmap-grid-card" aria-label="String matrix panel">
             <div className="aim-card-head">
-              <h2 className="aim-card-title">Strings by inverter</h2>
+              <div className="aim-card-head-main">
+                <h2 className="aim-card-title">Strings by inverter</h2>
+              </div>
               <span className="aim-meta" style={{ margin: 0 }}>
                 {visibleGroups.reduce((total, group) => total + group.strings.length, 0)} strings
               </span>
@@ -254,9 +271,24 @@ export function HeatmapPage() {
               )}
             </div>
             {inspected === null || inspectedStyle === null ? (
-              <p className="aim-card-note">Click a cell to select a string. Ctrl-click opens it.</p>
+              <div className="aim-selection-empty">
+                <p className="aim-card-note" style={{ margin: 0 }}>
+                  Click a cell (or press Space) to inspect its live current, baseline ratio, and alerts. Use arrow keys to move across the grid, or Ctrl-click to open the string page.
+                </p>
+              </div>
             ) : (
               <>
+                <div className="aim-selection-summary">
+                  <div>
+                    <p className="aim-selection-code">{inspected.code}</p>
+                    <p className="aim-meta" style={{ margin: 0 }}>
+                      Inverter {inspectedGroup?.code ?? '—'}
+                    </p>
+                  </div>
+                  <span className="aim-outcome-pill" data-tone={inspectedStyle.tone}>
+                    {inspectedStyle.label}
+                  </span>
+                </div>
                 <ReadingLine label="Selected string" value={inspected.code} />
                 <ReadingLine label="Inverter" value={inspectedGroup?.code ?? '—'} />
                 <ReadingLine label="Outcome" value={inspectedStyle.label} tone={inspectedStyle.tone} />
@@ -291,8 +323,12 @@ export function HeatmapPage() {
                   value={inspected.observedAt == null ? '—' : formatInTimeZone(inspected.observedAt, timeZone)}
                 />
                 <ReadingLine label="Quality" value={inspected.quality ?? '—'} />
+                <p className="aim-meta" style={{ marginTop: 8, marginBottom: 4 }}>
+                  Ratio = actual ÷ expected current. Low below {thresholds.low.toFixed(2)}, high above{' '}
+                  {thresholds.high.toFixed(2)}.
+                </p>
                 {inspectedFlags.map((flag) => (
-                  <div key={flag.fingerprint} className="aim-reading-line">
+                  <div key={flag.fingerprint} className="aim-reading-line" title={FLAG_EXPLANATION}>
                     <StatusMark kind="diag">Flag</StatusMark>
                     <strong>{flag.fingerprint}</strong>
                   </div>
@@ -306,7 +342,7 @@ export function HeatmapPage() {
                   </div>
                 ))}
                 {canMaintain ? (
-                  <Group justify="flex-end" mt={8}>
+                  <Group justify="flex-end" mt={10}>
                     <Button
                       component={Link}
                       to={`/maintenance?asset_type=string&asset_id=${inspected.id}`}

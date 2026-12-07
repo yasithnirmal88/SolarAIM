@@ -3011,3 +3011,626 @@ h1.aim-page-title {
     font-size: 12px;
   }
 }
+
+/* ==========================================================================
+   Phase 2 - Overview + Heatmap redesign
+   Clear monitoring hierarchy, accessible non-colour status cues, and
+   responsive reflow without horizontal overflow.
+   ========================================================================== */
+
+/* ---------- Overview: Plant summary & health ---------- */
+.aim-overview-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  border-left: 3px solid var(--aim-accent);
+}
+
+.aim-hero-main {
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.aim-hero-eyebrow {
+  margin: 0 0 2px;
+  color: var(--aim-accent);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.aim-hero-title {
+  margin: 0;
+  color: var(--aim-ink);
+  font-size: 21px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.aim-hero-desc {
+  margin: 4px 0 0;
+  color: var(--aim-ink-2);
+  font-size: 13px;
+  line-height: 1.45;
+  max-width: 64ch;
+}
+
+.aim-hero-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.aim-hero-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.aim-hero-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border: 1px solid var(--aim-border);
+  border-radius: 999px;
+  background: var(--aim-surface-2);
+  color: var(--aim-ink);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.aim-hero-pill[data-state='ok'] {
+  border-color: color-mix(in srgb, var(--aim-success) 35%, var(--aim-border));
+  background: var(--aim-success-bg);
+}
+
+.aim-hero-pill[data-state='alert'] {
+  border-color: color-mix(in srgb, var(--aim-critical) 40%, var(--aim-border));
+  background: var(--aim-critical-bg);
+}
+
+.aim-hero-pill-link {
+  transition: border-color var(--aim-ease), background-color var(--aim-ease);
+}
+
+.aim-hero-pill-link:hover {
+  border-color: var(--aim-accent);
+  background: var(--aim-hover);
+}
+
+.aim-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 14px;
+}
+
+.aim-hero-stamp {
+  margin: 0;
+}
+
+/* ---------- Overview: KPI 4x2 grid ---------- */
+.aim-kpis.aim-kpis-overview {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.aim-kpis.aim-kpis-overview .aim-kpi {
+  justify-content: space-between;
+  gap: 6px;
+  padding: 14px 16px;
+}
+
+.aim-kpis.aim-kpis-overview .aim-kpi:nth-child(5) {
+  border-left: 0;
+}
+
+.aim-kpis.aim-kpis-overview .aim-kpi:nth-child(n + 5) {
+  border-top: 1px solid var(--aim-border-subtle);
+}
+
+.aim-kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 20px;
+}
+
+.aim-kpis.aim-kpis-overview .aim-kpi-spark {
+  position: static;
+  flex: 0 0 auto;
+  opacity: 0.95;
+}
+
+.aim-kpi-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin-top: auto;
+}
+
+.aim-kpi-delta[data-direction='up'] .aim-kpi-delta-value {
+  color: var(--aim-success);
+}
+
+.aim-kpi-delta[data-direction='down'] .aim-kpi-delta-value {
+  color: var(--aim-warning);
+}
+
+.aim-kpi-alarms-card .aim-kpi-alarms {
+  height: auto;
+  min-height: 28px;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+/* ---------- Overview: card headers, charts, alerts, attention ---------- */
+.aim-card-head {
+  flex-wrap: wrap;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.aim-card-head-main {
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.aim-card-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.aim-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.aim-charts-grid .aim-chart {
+  height: 236px;
+}
+
+.aim-chart-swatch-bar {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+}
+
+.aim-row-unack td {
+  background: color-mix(in srgb, var(--aim-critical-bg) 45%, transparent);
+}
+
+.aim-row-unack td:first-child {
+  box-shadow: inset 3px 0 0 var(--aim-p1);
+}
+
+.aim-attention-grid {
+  display: grid;
+  grid-template-columns: minmax(300px, 1fr) minmax(0, 1.45fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.aim-rank-row {
+  min-height: 40px;
+  padding: 4px 0;
+}
+
+.aim-rank-label {
+  color: var(--aim-ink);
+  font-weight: 500;
+}
+
+.aim-rank-metrics {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.aim-rank-ratio {
+  min-width: 42px;
+  text-align: right;
+  font-weight: 600;
+}
+
+.aim-rank-ratio.is-low {
+  color: var(--aim-dev-low);
+}
+
+.aim-matrix-compact {
+  row-gap: 4px;
+}
+
+.aim-matrix-legend {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--aim-border-subtle);
+}
+
+.aim-perf-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--aim-border-subtle);
+  background: var(--aim-surface-2);
+}
+
+.aim-perf-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.aim-perf-stat-label {
+  color: var(--aim-ink-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.aim-perf-stat-value {
+  color: var(--aim-ink);
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.aim-perf-stat-hint {
+  font-size: 12px;
+}
+
+/* ---------- Heatmap: controls, non-colour cues, inspector ---------- */
+.aim-heatmap-stack {
+  gap: 12px !important;
+}
+
+.aim-heatmap-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+}
+
+.aim-heatmap-toolbar {
+  gap: 10px 14px;
+  align-items: flex-end;
+}
+
+.aim-control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.aim-control-label {
+  color: var(--aim-ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.aim-heatmap-check {
+  align-self: flex-end;
+  padding-bottom: 7px;
+}
+
+.aim-heatmap-env {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-end;
+}
+
+.aim-env-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border: 1px solid var(--aim-border-subtle);
+  border-radius: var(--aim-radius-sm);
+  background: var(--aim-surface-2);
+  color: var(--aim-ink-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.aim-legend-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--aim-border-subtle);
+}
+
+.aim-legend-explain {
+  margin: 0;
+  color: var(--aim-ink-3);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.aim-legend-swatch {
+  position: relative;
+  width: 13px;
+  height: 13px;
+  border-radius: 2px;
+}
+
+.aim-legend-swatch[data-tone='normal'] {
+  background: var(--aim-dev-ok);
+}
+
+.aim-legend-swatch[data-tone='low'] {
+  background: var(--aim-dev-low);
+}
+
+.aim-legend-swatch[data-tone='high'] {
+  background: var(--aim-dev-high);
+}
+
+.aim-legend-swatch[data-tone='no-baseline'] {
+  background: repeating-linear-gradient(45deg, var(--aim-hatch-a) 0 2px, var(--aim-hatch-b) 2px 4px);
+}
+
+.aim-legend-swatch[data-tone='no-data'] {
+  background: transparent;
+  border: 1px solid var(--aim-border-strong);
+}
+
+.aim-legend-swatch[data-tone='unmonitored'] {
+  background: transparent;
+  border: 1px dashed var(--aim-ink-3);
+}
+
+.aim-legend-swatch.aim-legend-gradient {
+  height: 10px;
+}
+
+/* Non-colour cues shared by heatmap cells and legend swatches */
+.aim-cell[data-tone='low']::before,
+.aim-legend-swatch[data-tone='low']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 7px;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  clip-path: polygon(10% 20%, 90% 20%, 50% 88%);
+  pointer-events: none;
+}
+
+.aim-cell[data-tone='high']::before,
+.aim-legend-swatch[data-tone='high']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 7px;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  clip-path: polygon(50% 12%, 10% 80%, 90% 80%);
+  pointer-events: none;
+}
+
+.aim-cell[data-tone='no-data']::before,
+.aim-legend-swatch[data-tone='no-data']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--aim-ink-3);
+  pointer-events: none;
+}
+
+.aim-heatmap-body {
+  grid-template-columns: minmax(0, 1fr) 310px;
+}
+
+.aim-heatmap-grid-card {
+  padding-bottom: 12px;
+}
+
+.aim-heatmap-grid-card .aim-card-head {
+  min-height: 42px;
+  margin-bottom: 10px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.aim-matrix-scroll {
+  width: 100%;
+  overflow-x: visible;
+}
+
+.aim-cell {
+  height: 18px;
+}
+
+.aim-hover-line {
+  min-height: 28px;
+  margin: 0 0 8px;
+  padding: 5px 10px;
+  border: 1px solid var(--aim-border-subtle);
+  border-radius: var(--aim-radius-sm);
+  background: var(--aim-surface-2);
+  color: var(--aim-ink);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.aim-matrix-tally {
+  margin: 8px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--aim-border-subtle);
+}
+
+.aim-reading {
+  top: calc(var(--aim-header-h) + var(--aim-context-h) + 12px);
+}
+
+.aim-reading .aim-reading-line {
+  min-height: 27px;
+}
+
+.aim-selection-empty {
+  padding: 12px;
+  border: 1px dashed var(--aim-border-strong);
+  border-radius: var(--aim-radius-sm);
+  background: var(--aim-surface-2);
+}
+
+.aim-selection-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--aim-border);
+  border-radius: var(--aim-radius-sm);
+  background: var(--aim-surface-2);
+}
+
+.aim-selection-code {
+  margin: 0;
+  color: var(--aim-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.aim-outcome-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--aim-border);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.aim-outcome-pill[data-tone='low'] {
+  border-color: color-mix(in srgb, var(--aim-dev-low) 50%, transparent);
+  background: var(--aim-warning-bg);
+  color: var(--aim-warning);
+}
+
+.aim-outcome-pill[data-tone='high'] {
+  border-color: color-mix(in srgb, var(--aim-dev-high) 50%, transparent);
+  background: var(--aim-info-bg);
+  color: var(--aim-info);
+}
+
+.aim-outcome-pill[data-tone='normal'] {
+  border-color: color-mix(in srgb, var(--aim-success) 40%, transparent);
+  background: var(--aim-success-bg);
+  color: var(--aim-success);
+}
+
+.aim-outcome-pill[data-tone='no-baseline'],
+.aim-outcome-pill[data-tone='no-data'],
+.aim-outcome-pill[data-tone='unmonitored'] {
+  background: var(--aim-unavailable-bg);
+  color: var(--aim-ink-2);
+}
+
+/* ---------- Phase 2 responsive rules ---------- */
+@media (max-width: 1100px) {
+  .aim-kpis.aim-kpis-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .aim-kpis.aim-kpis-overview .aim-kpi:nth-child(odd) {
+    border-left: 0;
+  }
+  .aim-kpis.aim-kpis-overview .aim-kpi:nth-child(even) {
+    border-left: 1px solid var(--aim-border-subtle);
+  }
+  .aim-kpis.aim-kpis-overview .aim-kpi:nth-child(n + 3) {
+    border-top: 1px solid var(--aim-border-subtle);
+  }
+}
+
+@media (max-width: 1024px) {
+  .aim-heatmap-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .aim-reading {
+    position: static;
+  }
+}
+
+@media (max-width: 980px) {
+  .aim-charts-grid,
+  .aim-attention-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .aim-hero-status,
+  .aim-hero-pills,
+  .aim-hero-meta {
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 900px) {
+  .aim-matrix-scroll {
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+}
+
+@media (max-width: 720px) {
+  .aim-kpis.aim-kpis-overview .aim-kpi-value {
+    font-size: 19px;
+    line-height: 24px;
+  }
+  .aim-matrix-scroll .aim-matrix {
+    min-width: 560px;
+  }
+  .aim-matrix-scroll .aim-matrix-compact {
+    min-width: 440px;
+  }
+  .aim-heatmap-check {
+    align-self: center;
+    padding-bottom: 0;
+  }
+  .aim-heatmap-env {
+    margin-left: 0;
+    align-self: flex-start;
+  }
+  .aim-hover-line {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .aim-charts-grid .aim-chart {
+    height: 210px;
+  }
+}
+
+@media (max-width: 440px) {
+  .aim-kpis.aim-kpis-overview .aim-kpi {
+    padding: 10px 12px;
+  }
+}
