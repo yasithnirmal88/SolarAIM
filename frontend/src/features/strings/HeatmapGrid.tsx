@@ -7,10 +7,7 @@ import {
   heatmapStyle,
   hasReading,
   heatmapTally,
-  HIGH_COLOUR,
-  LOW_COLOUR,
   median,
-  NORMAL_COLOUR,
   ratioColour,
   type HeatmapAlertModel,
   type HeatmapFlagModel,
@@ -34,52 +31,55 @@ interface HeatmapGridProps {
 }
 
 const legendItems = [
-  { label: 'In range', className: '', style: { background: NORMAL_COLOUR } },
-  { label: 'Low', className: '', style: { background: LOW_COLOUR } },
-  { label: 'High', className: '', style: { background: HIGH_COLOUR } },
-  {
-    label: 'No baseline',
-    className: '',
-    style: { background: 'repeating-linear-gradient(45deg, var(--aim-hatch-a) 0 2px, var(--aim-hatch-b) 2px 4px)' },
-  },
-  { label: 'No data', className: '', style: { border: '1px solid var(--aim-border-strong)' } },
-  { label: 'Not monitored', className: '', style: { border: '1px dashed var(--aim-ink-3)' } },
+  { label: 'In range', tone: 'normal' },
+  { label: 'Low', tone: 'low' },
+  { label: 'High', tone: 'high' },
+  { label: 'No baseline', tone: 'no-baseline' },
+  { label: 'No data', tone: 'no-data' },
+  { label: 'Not monitored', tone: 'unmonitored' },
 ] as const
 
 export function HeatmapLegend({ mode = 'category' }: { readonly mode?: HeatmapMode }) {
   return (
-    <div className="aim-legend-row" aria-label="Heatmap legend">
-      {mode === 'ratio' ? (
+    <div className="aim-legend-wrap">
+      <div className="aim-legend-row" aria-label="Heatmap legend">
+        {mode === 'ratio' ? (
+          <span className="aim-legend-item aim-legend-scale">
+            <span className="aim-mono">0.30</span>
+            <span
+              className="aim-legend-swatch aim-legend-gradient"
+              style={{
+                width: 112,
+                background: `linear-gradient(90deg, ${ratioColour(0.3)}, ${ratioColour(1)}, ${ratioColour(1.5)})`,
+              }}
+            />
+            <span className="aim-mono">1.50</span>
+          </span>
+        ) : null}
+        {legendItems.map((item) => (
+          <span key={item.label} className="aim-legend-item">
+            <span className="aim-legend-swatch" data-tone={item.tone} />
+            {item.label}
+          </span>
+        ))}
         <span className="aim-legend-item">
-          <span className="aim-mono">0.30</span>
-          <span
-            className="aim-legend-swatch"
-            style={{
-              width: 120,
-              background: `linear-gradient(90deg, ${ratioColour(0.3)}, ${ratioColour(1)}, ${ratioColour(1.5)})`,
-            }}
-          />
-          <span className="aim-mono">1.50</span>
+          <span className="aim-legend-swatch" data-tone="normal">
+            <span className="aim-cell-alarm" />
+          </span>
+          Open alarm
         </span>
-      ) : null}
-      {legendItems.map((item) => (
-        <span key={item.label} className="aim-legend-item">
-          <span className="aim-legend-swatch" style={item.style} />
-          {item.label}
+        <span className="aim-legend-item">
+          <span className="aim-legend-swatch" data-tone="normal">
+            <span className="aim-cell-flag" />
+          </span>
+          Flag
         </span>
-      ))}
-      <span className="aim-legend-item">
-        <span className="aim-legend-swatch" style={{ position: 'relative', background: NORMAL_COLOUR }}>
-          <span className="aim-cell-alarm" />
-        </span>
-        Open alarm
-      </span>
-      <span className="aim-legend-item">
-        <span className="aim-legend-swatch" style={{ position: 'relative', background: NORMAL_COLOUR }}>
-          <span className="aim-cell-flag" />
-        </span>
-        Flag
-      </span>
+      </div>
+      <p className="aim-legend-explain">
+        {mode === 'ratio'
+          ? 'Ratio mode: continuous colour scale of actual ÷ expected current (0.30 low to 1.50 high).'
+          : 'Status mode: classifies each monitored string as Low, In range, or High from its actual ÷ expected current ratio.'}
+      </p>
     </div>
   )
 }
@@ -156,76 +156,78 @@ export function HeatmapGrid({
     <div>
       <p className="aim-hover-line" aria-live="polite">
         {hoveredString === undefined || hoveredStyle === null
-          ? 'Hover or focus a cell to read it. Click to select; Ctrl-click opens the string.'
+          ? 'Hover or focus a cell to read it. Click or press Space to select; Ctrl-click opens the string.'
           : `${readingText(hoveredString, hoveredStyle.label)}${hoverFlags.map((flag) => ` · Flag ${flag.fingerprint}`).join('')}${hoveredString.observedAt == null ? '' : ` · ${formatInTimeZone(hoveredString.observedAt, timeZone)}`}`}
       </p>
-      <div
-        className="aim-matrix"
-        role="group"
-        aria-label="String matrix"
-        onKeyDown={moveFocus}
-        style={{ gridTemplateColumns: `minmax(64px, 120px) repeat(${columns}, minmax(12px, 22px)) 104px` }}
-      >
-        <span className="aim-matrix-colhead" style={{ textAlign: 'left' }}>
-          Inverter
-        </span>
-        {Array.from({ length: columns }, (_, index) => (
-          <span key={index} className="aim-matrix-colhead">
-            {columns <= 32 || index % 2 === 0 ? index + 1 : ''}
+      <div className="aim-matrix-scroll">
+        <div
+          className="aim-matrix"
+          role="group"
+          aria-label="String matrix"
+          onKeyDown={moveFocus}
+          style={{ gridTemplateColumns: `minmax(64px, 112px) repeat(${columns}, minmax(12px, 22px)) 104px` }}
+        >
+          <span className="aim-matrix-colhead" style={{ textAlign: 'left' }}>
+            Inverter
           </span>
-        ))}
-        <span className="aim-matrix-colhead" style={{ textAlign: 'right' }}>
-          Median · L/H
-        </span>
-        {groups.map((group, rowIndex) => {
-          const tally = heatmapTally(group.strings, lowRatio, highRatio)
-          const ratios = group.strings
-            .filter((string) => string.monitored && string.deviationRatio !== null)
-            .map((string) => string.deviationRatio ?? 0)
-          const groupMedian = median(ratios)
-          return (
-            <div key={group.id} aria-label={`${group.name} ${group.code}`} style={{ display: 'contents' }}>
-              <span className="aim-matrix-rowhead" title={group.name}>
-                {group.code}
-              </span>
-              {group.strings.length === 0 ? (
-                <span className="aim-meta" style={{ gridColumn: `span ${columns}` }}>
-                  No strings
+          {Array.from({ length: columns }, (_, index) => (
+            <span key={index} className="aim-matrix-colhead">
+              {columns <= 32 || index % 2 === 0 ? index + 1 : ''}
+            </span>
+          ))}
+          <span className="aim-matrix-colhead" style={{ textAlign: 'right' }} title="Median ratio · Low / High count">
+            Median · L/H
+          </span>
+          {groups.map((group, rowIndex) => {
+            const tally = heatmapTally(group.strings, lowRatio, highRatio)
+            const ratios = group.strings
+              .filter((string) => string.monitored && string.deviationRatio !== null)
+              .map((string) => string.deviationRatio ?? 0)
+            const groupMedian = median(ratios)
+            return (
+              <div key={group.id} aria-label={`${group.name} ${group.code}`} style={{ display: 'contents' }}>
+                <span className="aim-matrix-rowhead" title={group.name}>
+                  {group.code}
                 </span>
-              ) : (
-                group.strings.map((string, colIndex) => (
-                  <StringCell
-                    key={string.id}
-                    string={string}
-                    row={rowIndex}
-                    col={colIndex}
-                    flags={flags}
-                    alerts={alerts}
-                    lowRatio={lowRatio}
-                    highRatio={highRatio}
-                    selected={inspectedId === string.id}
-                    mode={mode}
-                    deviationsOnly={deviationsOnly}
-                    onHover={setHovered}
-                    onInspect={onInspect}
-                  />
-                ))
-              )}
-              {Array.from({ length: Math.max(0, columns - Math.max(1, group.strings.length)) }, (_, index) => (
-                <span key={`pad-${index}`} />
-              ))}
-              <span
-                className="aim-matrix-summary"
-                title={formatTally(tally)}
-                aria-label={`${group.code} median ${groupMedian === null ? 'none' : groupMedian.toFixed(2)}, low ${tally.low}, high ${tally.high}`}
-              >
-                {groupMedian === null ? '—' : groupMedian.toFixed(2)} · {tally.low}/{tally.high}
-              </span>
-            </div>
-          )
-        })}
+                {group.strings.length === 0 ? (
+                  <span className="aim-meta" style={{ gridColumn: `span ${columns}` }}>
+                    No strings
+                  </span>
+                ) : (
+                  group.strings.map((string, colIndex) => (
+                    <StringCell
+                      key={string.id}
+                      string={string}
+                      row={rowIndex}
+                      col={colIndex}
+                      flags={flags}
+                      alerts={alerts}
+                      lowRatio={lowRatio}
+                      highRatio={highRatio}
+                      selected={inspectedId === string.id}
+                      mode={mode}
+                      deviationsOnly={deviationsOnly}
+                      onHover={setHovered}
+                      onInspect={onInspect}
+                    />
+                  ))
+                )}
+                {Array.from({ length: Math.max(0, columns - Math.max(1, group.strings.length)) }, (_, index) => (
+                  <span key={`pad-${index}`} />
+                ))}
+                <span
+                  className="aim-matrix-summary"
+                  title={formatTally(tally)}
+                  aria-label={`${group.code} median ${groupMedian === null ? 'none' : groupMedian.toFixed(2)}, low ${tally.low}, high ${tally.high}`}
+                >
+                  {groupMedian === null ? '—' : groupMedian.toFixed(2)} · {tally.low}/{tally.high}
+                </span>
+              </div>
+            )
+          })}
+        </div>
       </div>
-      <p className="aim-meta" style={{ marginTop: 6 }}>
+      <p className="aim-meta aim-matrix-tally">
         {formatTally(heatmapTally(all, lowRatio, highRatio))}
       </p>
     </div>

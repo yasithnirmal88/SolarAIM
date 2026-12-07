@@ -262,8 +262,24 @@ export function OverviewPage() {
     wind: daySeries(environmentItems, (item) => item.wind_speed_ms, dayAnchor, timeZone),
   }
 
+  const hasNumericPower = reading.data?.active_power_kw != null && reading.error == null
+  const alarmStatusKind =
+    openAlertTotal === null || openAlertTotal === 0
+      ? 'ok'
+      : severity && severity.high > 0
+        ? 'p1'
+        : severity && severity.medium > 0
+          ? 'p2'
+          : 'p3'
+  const alarmStatusLabel =
+    openAlertTotal === null
+      ? 'Checking alerts'
+      : openAlertTotal === 0
+        ? 'No open alarms'
+        : `${String(openAlertTotal)} open alarm${openAlertTotal === 1 ? '' : 's'}`
+
   return (
-    <Stack className="aim-page-stack" gap={8}>
+    <Stack className="aim-page-stack aim-overview-stack" gap={16}>
       <PageTitle>Overview</PageTitle>
       <PlantStatus />
       {detail.error != null ? <Text c="red">{apiErrorMessage(detail.error, 'Could not load the plant')}</Text> : null}
@@ -271,27 +287,98 @@ export function OverviewPage() {
       {environment.error != null ? (
         <Text c="red">{apiErrorMessage(environment.error, 'Could not load environment')}</Text>
       ) : null}
-      <div className="aim-toolbar" style={{ alignItems: 'baseline' }}>
-        {detail.data ? (
-          <h2 className="aim-card-title" style={{ margin: 0 }}>{detail.data.name}</h2>
-        ) : detail.isPending && plantId !== null ? (
-          <SkeletonBar width={180} height={14} />
-        ) : null}
-        {readingsAsOf !== null ? (
-          <p className="aim-meta" style={{ margin: 0 }}>Readings as of {formatInTimeZone(readingsAsOf, timeZone)}</p>
-        ) : null}
-        <CycleStrip plant={detail.data} timeZone={timeZone} />
-      </div>
-      <div className="aim-kpis" aria-label="Key figures">
-        <Kpi label="Power" region="Power" value={powerValue} delta={deltas.power} spark={<Sparkline values={sparks.power} />} />
+
+      {/* 1. Plant summary and health */}
+      <section className="aim-card aim-overview-hero" aria-label="Plant summary">
+        <div className="aim-hero-main">
+          <p className="aim-hero-eyebrow">Plant summary &amp; health</p>
+          {detail.data ? (
+            <h2 className="aim-hero-title">{detail.data.name}</h2>
+          ) : detail.isPending && plantId !== null ? (
+            <SkeletonBar width={200} height={22} />
+          ) : null}
+          <p className="aim-hero-desc">
+            Live generation, weather conditions, confirmed fault alerts, and per-string current health.
+          </p>
+        </div>
+        <div className="aim-hero-status">
+          <div className="aim-hero-pills">
+            <span className="aim-hero-pill" data-state={openAlertTotal === 0 ? 'ok' : openAlertTotal ? 'alert' : 'muted'}>
+              <StatusMark kind={alarmStatusKind} size={12}>
+                {alarmStatusLabel}
+              </StatusMark>
+            </span>
+            {detail.data && latest.isSuccess ? (
+              <Link className="aim-hero-pill aim-hero-pill-link" to="/inverters">
+                <StatusMark kind={inRange === detail.data.monitored_count ? 'ok' : 'diag'} size={12}>
+                  {`${String(inRange)} / ${String(detail.data.monitored_count)} monitored strings in range`}
+                </StatusMark>
+              </Link>
+            ) : null}
+          </div>
+          <div className="aim-hero-meta">
+            <CycleStrip plant={detail.data} timeZone={timeZone} />
+            {readingsAsOf !== null ? (
+              <p className="aim-meta aim-hero-stamp">Readings as of {formatInTimeZone(readingsAsOf, timeZone)}</p>
+            ) : null}
+          </div>
+        </div>
+      </section>
+
+      {/* 2. Key performance indicators */}
+      <div className="aim-kpis aim-kpis-overview" aria-label="Key figures">
+        <Kpi
+          label="Power"
+          region="Power"
+          value={powerValue}
+          sub={hasNumericPower ? 'Instantaneous plant AC output' : undefined}
+          delta={deltas.power}
+          spark={<Sparkline values={sparks.power} />}
+        />
         <section aria-label="Energy" style={{ display: 'contents' }}>
-          <Kpi label="Yield today" value={yieldToday} delta={deltas.yieldToday} spark={<Sparkline values={sparks.yieldToday} />} />
-          <Kpi label="Total yield" value={totalYield} delta={deltas.totalYield} />
+          <Kpi
+            label="Yield today"
+            value={yieldToday}
+            sub="Energy generated today"
+            delta={deltas.yieldToday}
+            spark={<Sparkline values={sparks.yieldToday} />}
+          />
+          <Kpi label="Total yield" value={totalYield} sub="Cumulative plant energy" delta={deltas.totalYield} />
         </section>
+        <div className="aim-kpi aim-kpi-alarms-card">
+          <div className="aim-kpi-top">
+            <p className="aim-kpi-label">
+              Open alarms {openAlertTotal === null ? '' : `(${openAlertTotal})`}
+            </p>
+          </div>
+          <div className="aim-kpi-alarms" aria-label="Open alarms by priority">
+            <StatusMark kind="p1" title="High">{`High: ${severity?.high ?? '–'}`}</StatusMark>
+            <StatusMark kind="p2" title="Medium">{`Medium: ${severity?.medium ?? '–'}`}</StatusMark>
+            <StatusMark kind="p3" title="Low">{`Low: ${severity?.low ?? '–'}`}</StatusMark>
+          </div>
+          <div className="aim-kpi-foot">
+            <section aria-label="Flags" className="aim-kpi-sub">
+              <StatusMark kind="diag" size={10}>{`Flags ${flags.data?.total ?? '–'}`}</StatusMark>
+              {severity?.other ? ` · Other: ${severity.other}` : null}
+            </section>
+            <KpiDelta value="—" title="No alarm-count history is stored for yesterday" />
+          </div>
+          {severityIncomplete ? <p className="aim-kpi-sub">Severity counts are incomplete.</p> : null}
+          {flags.error != null ? <p className="aim-kpi-sub">{apiErrorMessage(flags.error, 'Could not load flags')}</p> : null}
+        </div>
+        <Kpi
+          label="Strings in range"
+          region="Strings"
+          value={latest.isSuccess ? String(inRange) : '—'}
+          sub={`Monitored ${detail.data?.monitored_count ?? '—'} / ${detail.data?.string_count ?? '—'}`}
+          delta="—"
+          deltaTitle="No string-range history is stored for yesterday"
+          to="/inverters"
+        />
         <Kpi
           label="Irradiance"
           value={irradianceValue}
-          sub={site?.irradiance != null ? skyLabel(site.irradiance) : undefined}
+          sub={site?.irradiance != null ? skyLabel(site.irradiance) : 'Solar intensity'}
           delta={deltas.irradiance}
           spark={<Sparkline values={sparks.irradiance} />}
         />
@@ -305,45 +392,34 @@ export function OverviewPage() {
         <Kpi
           label="Wind"
           value={site?.wind == null ? '—' : `${formatNumber(site.wind)} m/s`}
+          sub="Site wind speed"
           delta={deltas.wind}
           spark={<Sparkline values={sparks.wind} />}
         />
-        <Kpi
-          label="Strings in range"
-          region="Strings"
-          value={latest.isSuccess ? String(inRange) : '—'}
-          sub={`Monitored ${detail.data?.monitored_count ?? '—'} / ${detail.data?.string_count ?? '—'}`}
-          delta="—"
-          deltaTitle="No string-range history is stored for yesterday"
-          to="/inverters"
-        />
-        <div className="aim-kpi">
-          <p className="aim-kpi-label">
-            Open alarms {openAlertTotal === null ? '' : `(${openAlertTotal})`}
-          </p>
-          <div className="aim-kpi-alarms" aria-label="Open alarms by priority">
-            <StatusMark kind="p1" title="High">{`High: ${severity?.high ?? '–'}`}</StatusMark>
-            <StatusMark kind="p2" title="Medium">{`Medium: ${severity?.medium ?? '–'}`}</StatusMark>
-            <StatusMark kind="p3" title="Low">{`Low: ${severity?.low ?? '–'}`}</StatusMark>
-          </div>
-          <section aria-label="Flags" className="aim-kpi-sub">
-            <StatusMark kind="diag" size={10}>{`Flags ${flags.data?.total ?? '–'}`}</StatusMark>
-            {severity?.other ? ` · Other: ${severity.other}` : null}
-          </section>
-          <KpiDelta value="—" title="No alarm-count history is stored for yesterday" />
-          {severityIncomplete ? <p className="aim-kpi-sub">Severity counts are incomplete.</p> : null}
-          {flags.error != null ? <p className="aim-kpi-sub">{apiErrorMessage(flags.error, 'Could not load flags')}</p> : null}
-        </div>
       </div>
-      <div className="aim-split">
+
+      {/* 3. Energy and performance charts */}
+      <div className="aim-charts-grid">
         <EnergyTrendChart
           points={powerPoints}
           pending={plantReadingsToday.isPending && plantId !== null}
           error={plantReadingsToday.error}
         />
-        <section className="aim-card" aria-label="Active alarms">
-          <div className="aim-card-head">
+        <YieldChart view={yieldView} period={yieldPeriod} onPeriod={setYieldPeriod} />
+      </div>
+
+      {/* 4. Confirmed alerts requiring attention */}
+      <section className="aim-card aim-section-alerts" aria-label="Active alarms">
+        <div className="aim-card-head">
+          <div className="aim-card-head-main">
             <h2 className="aim-card-title">Active alarms</h2>
+            <p className="aim-card-note" style={{ margin: '2px 0 0' }}>
+              {alarmView === 'active'
+                ? 'Unacknowledged and acknowledged, not yet resolved. Same set as Open alarms.'
+                : 'Confirmed in the last 24 hours, any status.'}
+            </p>
+          </div>
+          <div className="aim-card-head-actions">
             <div className="aim-tabs" role="tablist" aria-label="Alarm list">
               <button
                 type="button"
@@ -366,53 +442,56 @@ export function OverviewPage() {
             </div>
             <Link className="aim-panel-link" to="/alerts">All alerts</Link>
           </div>
-          {alarmView === 'active' ? (
-            <>
-              <p className="aim-card-note">Unacknowledged and acknowledged, not yet resolved. Same set as Open alarms.</p>
-              {openAlerts.error != null || acknowledgedAlerts.error != null ? (
-                <Text c="red">{apiErrorMessage(openAlerts.error ?? acknowledgedAlerts.error, 'Could not load alerts')}</Text>
-              ) : null}
-              {active === null ? (
-                plantId !== null && (openAlerts.isPending || acknowledgedAlerts.isPending) ? (
-                  <TableSkeleton label="Loading alerts" rows={4} columns={4} />
-                ) : null
-              ) : (
-                <AlertTimeline
-                  alerts={active}
-                  truncated={severityIncomplete}
-                  truncatedText="Only the first 200 open and 200 acknowledged alarms are listed."
-                  empty="No active alarms"
-                  timeZone={timeZone}
-                  stringLabels={stringLabels}
-                />
-              )}
-            </>
-          ) : (
-            <section aria-label="Alert timeline">
-              <p className="aim-card-note">Confirmed in the last 24 hours, any status</p>
-              {timeline.error != null ? <Text c="red">{apiErrorMessage(timeline.error, 'Could not load alerts')}</Text> : null}
-              {timeline.data === undefined ? (
-                timeline.isPending && plantId !== null ? <TableSkeleton label="Loading alerts" rows={4} columns={4} /> : null
-              ) : (
-                <AlertTimeline
-                  alerts={timeline.data.alerts}
-                  truncated={timeline.data.truncated}
-                  truncatedText="The timeline is truncated. More alerts were confirmed in this window than this page shows."
-                  empty="No alerts in the last 24 hours"
-                  timeZone={timeZone}
-                  stringLabels={stringLabels}
-                />
-              )}
-            </section>
-          )}
-        </section>
-      </div>
-      <div className="aim-row3">
-        <YieldChart view={yieldView} period={yieldPeriod} onPeriod={setYieldPeriod} />
+        </div>
+        {alarmView === 'active' ? (
+          <>
+            {openAlerts.error != null || acknowledgedAlerts.error != null ? (
+              <Text c="red">{apiErrorMessage(openAlerts.error ?? acknowledgedAlerts.error, 'Could not load alerts')}</Text>
+            ) : null}
+            {active === null ? (
+              plantId !== null && (openAlerts.isPending || acknowledgedAlerts.isPending) ? (
+                <TableSkeleton label="Loading alerts" rows={4} columns={4} />
+              ) : null
+            ) : (
+              <AlertTimeline
+                alerts={active}
+                truncated={severityIncomplete}
+                truncatedText="Only the first 200 open and 200 acknowledged alarms are listed."
+                empty="No active alarms"
+                timeZone={timeZone}
+                stringLabels={stringLabels}
+              />
+            )}
+          </>
+        ) : (
+          <section aria-label="Alert timeline">
+            {timeline.error != null ? <Text c="red">{apiErrorMessage(timeline.error, 'Could not load alerts')}</Text> : null}
+            {timeline.data === undefined ? (
+              timeline.isPending && plantId !== null ? <TableSkeleton label="Loading alerts" rows={4} columns={4} /> : null
+            ) : (
+              <AlertTimeline
+                alerts={timeline.data.alerts}
+                truncated={timeline.data.truncated}
+                truncatedText="The timeline is truncated. More alerts were confirmed in this window than this page shows."
+                empty="No alerts in the last 24 hours"
+                timeZone={timeZone}
+                stringLabels={stringLabels}
+              />
+            )}
+          </section>
+        )}
+      </section>
+
+      {/* 5. Strings requiring attention */}
+      <div className="aim-attention-grid">
         <section className="aim-card" aria-label="String ranking">
           <div className="aim-card-head">
-            <h2 className="aim-card-title">Lowest strings</h2>
-            <span className="aim-meta" style={{ margin: 0 }}>Actual ÷ expected, latest cycle</span>
+            <div className="aim-card-head-main">
+              <h2 className="aim-card-title">Lowest strings</h2>
+              <p className="aim-card-note" style={{ margin: '2px 0 0' }}>
+                Actual ÷ expected current, latest daylight cycle (low below {thresholds.low.toFixed(2)})
+              </p>
+            </div>
           </div>
           {latest.error != null ? (
             <Text c="red">{apiErrorMessage(latest.error, 'Could not load latest readings')}</Text>
@@ -422,7 +501,12 @@ export function OverviewPage() {
         </section>
         <section className="aim-card" aria-label="String matrix">
           <div className="aim-card-head">
-            <h2 className="aim-card-title">String matrix</h2>
+            <div className="aim-card-head-main">
+              <h2 className="aim-card-title">String matrix</h2>
+              <p className="aim-card-note" style={{ margin: '2px 0 0' }}>
+                Per-string status by inverter ({detail.data?.string_count ?? '—'} strings total).
+              </p>
+            </div>
             <Link className="aim-panel-link" to="/inverters">Open heatmap</Link>
           </div>
           {matrixNotice === null ? null : (
@@ -430,30 +514,41 @@ export function OverviewPage() {
               {matrixNotice}
             </p>
           )}
-          <div className="aim-matrix" style={{ gridTemplateColumns: `72px repeat(${Math.max(1, ...matrixGroups.map((group) => group.strings.length))}, minmax(4px, 10px))` }}>
-            {matrixGroups.map((group) => (
-              <div key={group.inverter.id} style={{ display: 'contents' }}>
-                <span className="aim-matrix-rowhead" style={{ fontSize: 11 }} title={group.inverter.name}>{group.inverter.code}</span>
-                {[...group.strings]
-                  .sort((left, right) => left.input_index - right.input_index || left.code.localeCompare(right.code))
-                  .map((string) => {
-                    const item = matrixByString.get(string.id)
-                    const ratio = item?.deviation_ratio ?? null
-                    const tone = heatmapStyle(
-                      string.monitored,
-                      ratio,
-                      thresholds.low,
-                      thresholds.high,
-                      snapshot.data === undefined || item !== undefined,
-                    ).tone
-                    return <span key={string.id} className="aim-cell" data-tone={tone} style={{ height: 10, cursor: 'default' }} title={string.code} />
-                  })}
-              </div>
-            ))}
+          <div className="aim-matrix-scroll">
+            <div className="aim-matrix aim-matrix-compact" style={{ gridTemplateColumns: `80px repeat(${Math.max(1, ...matrixGroups.map((group) => group.strings.length))}, minmax(6px, 12px))` }}>
+              {matrixGroups.map((group) => (
+                <div key={group.inverter.id} style={{ display: 'contents' }}>
+                  <span className="aim-matrix-rowhead" style={{ fontSize: 12 }} title={group.inverter.name}>{group.inverter.code}</span>
+                  {[...group.strings]
+                    .sort((left, right) => left.input_index - right.input_index || left.code.localeCompare(right.code))
+                    .map((string) => {
+                      const item = matrixByString.get(string.id)
+                      const ratio = item?.deviation_ratio ?? null
+                      const tone = heatmapStyle(
+                        string.monitored,
+                        ratio,
+                        thresholds.low,
+                        thresholds.high,
+                        snapshot.data === undefined || item !== undefined,
+                      ).tone
+                      return <span key={string.id} className="aim-cell" data-tone={tone} style={{ height: 12, cursor: 'default' }} title={string.code} />
+                    })}
+                </div>
+              ))}
+            </div>
           </div>
-          <p className="aim-meta" style={{ marginTop: 6 }}>Grey in range · orange low · blue high · hatched no baseline · outlined no data</p>
+          <div className="aim-legend-row aim-matrix-legend" aria-label="Matrix legend">
+            <span className="aim-legend-item"><span className="aim-legend-swatch" data-tone="normal" />In range</span>
+            <span className="aim-legend-item"><span className="aim-legend-swatch" data-tone="low" />Low</span>
+            <span className="aim-legend-item"><span className="aim-legend-swatch" data-tone="high" />High</span>
+            <span className="aim-legend-item"><span className="aim-legend-swatch" data-tone="no-baseline" />No baseline</span>
+            <span className="aim-legend-item"><span className="aim-legend-swatch" data-tone="no-data" />No data</span>
+            <span className="aim-legend-item"><span className="aim-legend-swatch" data-tone="unmonitored" />Not monitored</span>
+          </div>
         </section>
       </div>
+
+      {/* 6. Additional engineering information */}
       <PerformanceCard plantId={plantId} timeZone={timeZone} />
     </Stack>
   )
@@ -481,18 +576,22 @@ function Kpi({
   const numeric = /^[-\d.,]+\s?\S*$/.test(value) || value === '—'
   const body = (
     <>
-      <p className="aim-kpi-label">{label}</p>
+      <div className="aim-kpi-top">
+        <p className="aim-kpi-label">{label}</p>
+        {spark}
+      </div>
       {value.startsWith('Loading') ? (
         <p className="aim-kpi-value" aria-busy="true">
           <span className="aim-sr-only">{value}</span>
-          <SkeletonBar width="70%" height={16} />
+          <SkeletonBar width="70%" height={18} />
         </p>
       ) : (
         <p className={numeric ? 'aim-kpi-value' : 'aim-kpi-value is-text'}>{value}</p>
       )}
-      {sub === undefined ? null : <p className="aim-kpi-sub">{sub}</p>}
-      {delta === undefined ? null : <KpiDelta value={delta} title={deltaTitle} />}
-      {spark}
+      <div className="aim-kpi-foot">
+        {sub === undefined ? null : <p className="aim-kpi-sub">{sub}</p>}
+        {delta === undefined ? null : <KpiDelta value={delta} title={deltaTitle} />}
+      </div>
     </>
   )
   if (to !== undefined) {
@@ -578,15 +677,18 @@ function RankBar({
 }) {
   const scale = 1.5
   const width = (Math.max(0, Math.min(ratio, scale)) / scale) * 100
+  const isLow = ratio < lowRatio
   return (
-    <div className="aim-kv">
-      <span title={code}>{label}</span>
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+    <div className="aim-kv aim-rank-row">
+      <span className="aim-rank-label" title={code}>{label}</span>
+      <span className="aim-rank-metrics">
         <span className="aim-ratio-bar" aria-hidden>
-          <span className={ratio < lowRatio ? 'is-low' : ''} style={{ width: `${width}%` }} />
-          <i style={{ left: `${(lowRatio / scale) * 100}%` }} />
+          <span className={isLow ? 'is-low' : ''} style={{ width: `${width}%` }} />
+          <i style={{ left: `${(lowRatio / scale) * 100}%` }} title={`Low threshold ${lowRatio.toFixed(2)}`} />
         </span>
-        <span className="aim-mono">{ratio.toFixed(2)}</span>
+        <span className={isLow ? 'aim-mono aim-rank-ratio is-low' : 'aim-mono aim-rank-ratio'}>
+          {ratio.toFixed(2)}
+        </span>
       </span>
     </div>
   )
@@ -702,26 +804,33 @@ function YieldChart({
   return (
     <section className="aim-card" aria-label="Yield today">
       <div className="aim-card-head">
-        <h2 className="aim-card-title">{view.title}</h2>
-        <div className="aim-tabs" role="tablist" aria-label="Yield period">
-          {YIELD_PERIODS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              className={option.value === period ? 'aim-tab is-active' : 'aim-tab'}
-              role="tab"
-              aria-selected={option.value === period}
-              onClick={() => onPeriod(option.value)}
-            >
-              {option.label}
-            </button>
-          ))}
+        <div className="aim-card-head-main">
+          <h2 className="aim-card-title">{view.title}</h2>
+          <p className="aim-card-note" style={{ margin: '2px 0 0' }}>
+            Energy generated per interval (kWh).
+          </p>
+        </div>
+        <div className="aim-card-head-actions">
+          <p className="aim-chart-key" style={{ margin: 0 }}>
+            <span className="aim-chart-swatch aim-chart-swatch-bar" style={{ background: yieldBarFill }} />
+            Yield (kWh)
+          </p>
+          <div className="aim-tabs" role="tablist" aria-label="Yield period">
+            {YIELD_PERIODS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className={option.value === period ? 'aim-tab is-active' : 'aim-tab'}
+                role="tab"
+                aria-selected={option.value === period}
+                onClick={() => onPeriod(option.value)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
-      <p className="aim-chart-key">
-        <span className="aim-chart-swatch" style={{ background: yieldBarFill }} />
-        Yield (kWh)
-      </p>
       {view.error !== null ? <Text c="red">{view.error}</Text> : null}
       {view.pending ? <ChartSkeleton label="Loading yield history" /> : null}
       {!view.pending && view.error === null ? (
@@ -755,7 +864,12 @@ function EnergyTrendChart({
   return (
     <section className="aim-card" aria-label="Energy trend">
       <div className="aim-card-head">
-        <h2 className="aim-card-title">Power today</h2>
+        <div className="aim-card-head-main">
+          <h2 className="aim-card-title">Power today</h2>
+          <p className="aim-card-note" style={{ margin: '2px 0 0' }}>
+            Instantaneous active AC power (kW) across the plant day.
+          </p>
+        </div>
         <p className="aim-chart-key" style={{ margin: 0 }}>
           <span className="aim-chart-swatch" style={{ background: palette.line }} />
           Active power (kW)
