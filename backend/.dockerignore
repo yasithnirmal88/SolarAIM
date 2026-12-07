@@ -1,0 +1,16 @@
+.venv/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+*.log
+.env
+.env.*
+!.env.example
+.git
+# Tests stay out of the image, except the JSON schemas the mock adapter validates against.
+tests/*
+!tests/fixtures
+tests/fixtures/*
+!tests/fixtures/contract
+scripts/
+README.md

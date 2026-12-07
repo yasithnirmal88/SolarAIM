@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-ssr/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+e2e/
+*.log
+.env
+.env.*
+.git
+*.mjs
+!*.config.mjs

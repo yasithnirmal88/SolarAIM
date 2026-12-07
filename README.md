@@ -57,8 +57,54 @@ Dev data at 1366×768. More shots per change are in [docs/evidence/ops-polish/](
 | `backend/` | API, CLI, scheduler, detection | [backend/README.md](backend/README.md), [docs/api.md](docs/api.md) |
 | `mock-fusionsolar/` | Replay data source and control page | [mock-fusionsolar/README.md](mock-fusionsolar/README.md) |
 | `frontend/` | Operator dashboard | [frontend/README.md](frontend/README.md), [docs/user-guide/dashboard.md](docs/user-guide/dashboard.md) |
-| `infra/` | Docker Compose for TimescaleDB and the mock | `infra/docker-compose.yml` |
+| `infra/` | Docker Compose for TimescaleDB and the mock (local run) | `infra/docker-compose.yml` |
+| `docker-compose.yml` | Full stack in Docker: database, mock, backend, frontend | [Run with Docker](#run-with-docker) |
 | `docs/` | API reference, user guides, decisions, evidence | see [Further reading](#further-reading) |
+
+## Run with Docker
+
+This starts the whole system (TimescaleDB, the mock source, the backend and the dashboard) with Docker only. You do not need Python, uv, Node or a local PostgreSQL. It is an addition: the local run described in sections 1 to 11 is unchanged and keeps using `infra/docker-compose.yml`, `localhost` database URLs, ports 5433, 8000, 8001 and 5173.
+
+You need Docker Desktop (Windows/macOS) or Docker Engine with Compose v2 (Linux), and about 2 GB of free memory.
+
+```bash
+# Linux / macOS
+cp .env.docker.example .env
+# edit .env: set JWT_SECRET (openssl rand -hex 32) and SEED_MASTER_PASSWORD
+docker compose up --build
+```
+
+```powershell
+# Windows PowerShell
+Copy-Item .env.docker.example .env
+# edit .env: set JWT_SECRET (any long random string) and SEED_MASTER_PASSWORD
+docker compose up --build
+```
+
+Open <http://localhost:8080> and sign in as `master` with `SEED_MASTER_PASSWORD`. The first start takes a few minutes while the images build. The backend waits for the database, runs the migrations, and seeds the plant and the `master` user when `SEED_MASTER_PASSWORD` is set (repeating this is safe). `JWT_SECRET` is required; Compose refuses to start without it, and it is never stored in an image.
+
+| Service | Host address | Notes |
+|---|---|---|
+| Dashboard | `http://localhost:8080` (`WEB_PORT`) | nginx serves the built app and forwards `/api` and `/health` to the backend, so the browser uses one origin |
+| API (optional) | `http://127.0.0.1:8010` (`API_PORT`) | `/docs`, `curl` |
+| Mock source (optional) | `http://127.0.0.1:8011` (`MOCK_PORT`) | replay control page |
+| Database (optional) | `127.0.0.1:5434` (`POSTGRES_PORT`) | user and password `solaraim`; the port avoids 5432 (native PostgreSQL) and the default of the local run. Set `POSTGRES_PORT=5433` only when `infra-db-1` is stopped |
+
+The database lives in the named volume `solaraim-stack_db_data`. `docker compose down` keeps it. `docker compose down -v` deletes all plant data, users and baselines. The stack uses its own project name, so it never touches `infra-db-1` or the `infra_db_data` volume.
+
+### Load the first data
+
+The dashboard is empty until data is ingested. With the stack running:
+
+```bash
+docker compose exec backend python -m app.cli sync-assets
+docker compose exec backend python -m app.cli backfill --days 7
+docker compose exec backend python -m app.cli rebuild-baselines
+```
+
+The mock replays the reports in `mock-fusionsolar/reports` (bind-mounted read-only; the image itself has none). To replay a larger export, set `MOCK_REPORTS_DIR` in `.env` to that folder. `SCHEDULER_ENABLED=true` in `.env` turns on the backend's scheduled cycles and the nightly baseline rebuild; it is off by default, as in the local run.
+
+Useful commands: `docker compose logs -f backend`, `docker compose ps`, `docker compose down`. After a `git pull`, run `docker compose up --build -d` again. The compose file is meant for running and demonstrating; keep using `npm run dev` and `uv run uvicorn --reload` for day-to-day coding. Do not expose it on a network as it is: there is no TLS, and login attempts are not rate limited.
 
 ## 1. Prerequisites
 
