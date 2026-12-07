@@ -34,19 +34,39 @@ export function FlagsPage() {
   const codes = useStringCodes(stringIds)
 
   return (
-    <Stack className="aim-page-stack" gap={8}>
+    <Stack className="aim-page-stack" gap={16}>
       <PageTitle>Flags</PageTitle>
       <PlantStatus />
-      <p className="aim-meta">{FLAG_EXPLANATION}</p>
+      <section className="aim-card aim-flags-banner" aria-label="Flag confirmation rule">
+        <div className="aim-flags-banner-head">
+          <StatusMark kind="diag" size={14}>
+            <strong>Preliminary flags (unconfirmed)</strong>
+          </StatusMark>
+        </div>
+        <p className="aim-meta" style={{ margin: '6px 0 0' }}>
+          {FLAG_EXPLANATION}
+        </p>
+      </section>
       {flags.error != null ? (
         <Text c="red">{apiErrorMessage(flags.error, 'Could not load flags')}</Text>
       ) : null}
       {flags.data === undefined ? (
         flags.isPending && plantId !== null ? <TableSkeleton label="Loading flags" /> : null
       ) : (
-        <section className="aim-card" aria-label="Flag list">
+        <section className="aim-card aim-panel-flush" aria-label="Flag list">
+          <div className="aim-panel-head">
+            <div>
+              <h2 className="aim-card-title">Active preliminary flags</h2>
+              <p className="aim-card-note" style={{ margin: '2px 0 0' }}>
+                Strings currently showing an abnormal reading on a single cycle.
+              </p>
+            </div>
+            <span className="aim-meta" style={{ margin: 0 }}>
+              {flags.data.items.length}
+            </span>
+          </div>
           {flags.data.total > flags.data.items.length ? (
-            <Text mb="sm">The flag list is truncated.</Text>
+            <Text m={12}>The flag list is truncated.</Text>
           ) : null}
           <FlagTable items={flags.data.items} timeZone={timeZone} codes={codes} />
         </section>
@@ -65,37 +85,45 @@ function FlagTable({
   readonly codes: ReadonlyMap<string, string>
 }) {
   if (items.length === 0) {
-    return <Text>No flags</Text>
+    return (
+      <div className="aim-empty-panel">
+        <Text size="sm" c="dimmed">
+          No flags
+        </Text>
+      </div>
+    )
   }
   return (
-    <Table>
-      <Table.Thead>
-        <Table.Tr>
-          <Table.Th>String</Table.Th>
-          <Table.Th>Fingerprint</Table.Th>
-          <Table.Th>Cycle window</Table.Th>
-          <Table.Th>Consecutive count</Table.Th>
-        </Table.Tr>
-      </Table.Thead>
-      <Table.Tbody>
-        {items.map((flag) => (
-          <Table.Tr key={`${flag.string_id}-${flag.fingerprint}`}>
-            <Table.Td>
-              <Anchor component={Link} to={`/strings/${flag.string_id}`}>
-                {codes.get(flag.string_id) ?? flag.string_id}
-              </Anchor>
-            </Table.Td>
-            <Table.Td>
-              <StatusMark kind="diag" title={FLAG_EXPLANATION}>
-                {FLAG_BADGE_LABEL}
-              </StatusMark>{' '}
-              <span className="aim-id">{flag.fingerprint}</span>
-            </Table.Td>
-            <Table.Td>{formatCycleWindow(flag.window_start, flag.window_end, timeZone)}</Table.Td>
-            <Table.Td>{flag.consecutive_count}</Table.Td>
+    <div className="aim-table-wrap">
+      <Table>
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>String</Table.Th>
+            <Table.Th>Fingerprint</Table.Th>
+            <Table.Th>Cycle window</Table.Th>
+            <Table.Th className="aim-num">Consecutive count</Table.Th>
           </Table.Tr>
-        ))}
-      </Table.Tbody>
-    </Table>
+        </Table.Thead>
+        <Table.Tbody>
+          {items.map((flag) => (
+            <Table.Tr key={`${flag.string_id}-${flag.fingerprint}`}>
+              <Table.Td>
+                <Anchor className="aim-id" component={Link} to={`/strings/${flag.string_id}`}>
+                  {codes.get(flag.string_id) ?? flag.string_id}
+                </Anchor>
+              </Table.Td>
+              <Table.Td>
+                <StatusMark kind="diag" title={FLAG_EXPLANATION}>
+                  {FLAG_BADGE_LABEL}
+                </StatusMark>{' '}
+                <span className="aim-id">{flag.fingerprint}</span>
+              </Table.Td>
+              <Table.Td className="aim-time">{formatCycleWindow(flag.window_start, flag.window_end, timeZone)}</Table.Td>
+              <Table.Td className="aim-num">{flag.consecutive_count}</Table.Td>
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+    </div>
   )
 }

@@ -62,31 +62,46 @@ export function MaintenancePage() {
   const canManage = useCan('manage_maintenance')
 
   return (
-    <Stack className="aim-page-stack" gap={8}>
+    <Stack className="aim-page-stack" gap={16}>
       <PageTitle>Maintenance</PageTitle>
       <PlantStatus />
-      <div className="aim-toolbar">
-        <NativeSelect
-          label="Status"
-          value={status}
-          data={[...statusOptions]}
-          w={160}
-          onChange={(event) => {
-            const value = event.currentTarget.value
-            if (isStatusFilter(value)) {
-              setStatus(value)
-            }
-          }}
-        />
-        {canManage ? (
-          <Button className="aim-toolbar-end" onClick={() => setDrawerOpen(true)}>
-            New task
-          </Button>
-        ) : null}
-      </div>
+      <section className="aim-card aim-page-controls" aria-label="Maintenance filters">
+        <div className="aim-toolbar">
+          <NativeSelect
+            label="Status"
+            value={status}
+            data={[...statusOptions]}
+            w={160}
+            onChange={(event) => {
+              const value = event.currentTarget.value
+              if (isStatusFilter(value)) {
+                setStatus(value)
+              }
+            }}
+          />
+          {canManage ? (
+            <Button className="aim-toolbar-end" onClick={() => setDrawerOpen(true)}>
+              New task
+            </Button>
+          ) : null}
+        </div>
+      </section>
       <section className="aim-card aim-panel-flush" aria-label="Maintenance tasks">
+        <div className="aim-panel-head">
+          <div>
+            <h2 className="aim-card-title">Maintenance tasks</h2>
+            <p className="aim-card-note" style={{ margin: '2px 0 0' }}>
+              Field inspection and repair tasks linked to alerts, strings, inverters, or plant equipment.
+            </p>
+          </div>
+          {tasks.data ? (
+            <span className="aim-meta" style={{ margin: 0 }}>
+              {tasks.data.items.length} shown
+            </span>
+          ) : null}
+        </div>
         {tasks.error != null ? (
-          <Text c="red">{apiErrorMessage(tasks.error, 'Could not load maintenance')}</Text>
+          <Text c="red" m={12}>{apiErrorMessage(tasks.error, 'Could not load maintenance')}</Text>
         ) : null}
         {tasks.data === undefined ? (
           tasks.isPending && plantId !== null ? <TableSkeleton label="Loading maintenance" columns={6} /> : null

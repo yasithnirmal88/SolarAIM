@@ -103,79 +103,81 @@ export function AlertsPage() {
   )
 
   return (
-    <Stack className="aim-page-stack" gap={8}>
+    <Stack className="aim-page-stack" gap={16}>
       <PageTitle>Alerts</PageTitle>
       <PlantStatus />
-      <div className="aim-toolbar">
-        {counted.data ? (
-          <div className="aim-marker-counts" role="group" aria-label="Severity counts" style={{ alignSelf: 'flex-end' }}>
-            <SeverityCount label="High" value="high" count={severityCounts.high} selected={severity === 'high'} onSelect={setSeverity} />
-            <SeverityCount label="Medium" value="medium" count={severityCounts.medium} selected={severity === 'medium'} onSelect={setSeverity} />
-            <SeverityCount label="Low" value="low" count={severityCounts.low} selected={severity === 'low'} onSelect={setSeverity} />
-          </div>
-        ) : null}
-        <NativeSelect
-          label="Status"
-          value={status}
-          data={[...statusOptions]}
-          w={140}
-          onChange={(event) => {
-            const value = event.currentTarget.value
-            if (isStatusFilter(value)) {
-              setStatus(value)
-            }
-          }}
-        />
-        <NativeSelect
-          label="Severity"
-          value={severity}
-          data={[...severityOptions]}
-          w={120}
-          onChange={(event) => {
-            const value = event.currentTarget.value
-            if (isSeverityFilter(value)) {
-              setSeverity(value)
-            }
-          }}
-        />
-        <SegmentedControl
-          aria-label="View"
-          size="xs"
-          value={grouped ? 'grouped' : 'list'}
-          onChange={setView}
-          data={[
-            { value: 'list', label: 'List' },
-            { value: 'grouped', label: 'Grouped by string + type' },
-          ]}
-          style={{ alignSelf: 'flex-end' }}
-        />
-        {grouped ? null : (
-          <Checkbox
-            label="Show shelved"
-            checked={showShelved}
+      <section className="aim-card aim-page-controls" aria-label="Alert filters">
+        <div className="aim-toolbar">
+          {counted.data ? (
+            <div className="aim-marker-counts" role="group" aria-label="Severity counts" style={{ alignSelf: 'flex-end' }}>
+              <SeverityCount label="High" value="high" count={severityCounts.high} selected={severity === 'high'} onSelect={setSeverity} />
+              <SeverityCount label="Medium" value="medium" count={severityCounts.medium} selected={severity === 'medium'} onSelect={setSeverity} />
+              <SeverityCount label="Low" value="low" count={severityCounts.low} selected={severity === 'low'} onSelect={setSeverity} />
+            </div>
+          ) : null}
+          <NativeSelect
+            label="Status"
+            value={status}
+            data={[...statusOptions]}
+            w={140}
             onChange={(event) => {
-              setShowShelved(event.currentTarget.checked)
+              const value = event.currentTarget.value
+              if (isStatusFilter(value)) {
+                setStatus(value)
+              }
             }}
-            style={{ alignSelf: 'flex-end', marginBottom: 6 }}
           />
-        )}
-        {canAcknowledge && !grouped ? (
-          <Button
-            className="aim-toolbar-end"
-            variant="default"
-            disabled={openSelected.length === 0}
-            loading={bulk.isPending}
-            onClick={() => {
-              bulk.mutate(
-                openSelected.map((alert) => alert.id),
-                { onSettled: () => setSelected(new Set()) },
-              )
+          <NativeSelect
+            label="Severity"
+            value={severity}
+            data={[...severityOptions]}
+            w={120}
+            onChange={(event) => {
+              const value = event.currentTarget.value
+              if (isSeverityFilter(value)) {
+                setSeverity(value)
+              }
             }}
-          >
-            Acknowledge selected ({openSelected.length})
-          </Button>
-        ) : null}
-      </div>
+          />
+          <SegmentedControl
+            aria-label="View"
+            size="xs"
+            value={grouped ? 'grouped' : 'list'}
+            onChange={setView}
+            data={[
+              { value: 'list', label: 'List' },
+              { value: 'grouped', label: 'Grouped by string + type' },
+            ]}
+            style={{ alignSelf: 'flex-end' }}
+          />
+          {grouped ? null : (
+            <Checkbox
+              label="Show shelved"
+              checked={showShelved}
+              onChange={(event) => {
+                setShowShelved(event.currentTarget.checked)
+              }}
+              style={{ alignSelf: 'flex-end', marginBottom: 6 }}
+            />
+          )}
+          {canAcknowledge && !grouped ? (
+            <Button
+              className="aim-toolbar-end"
+              variant="default"
+              disabled={openSelected.length === 0}
+              loading={bulk.isPending}
+              onClick={() => {
+                bulk.mutate(
+                  openSelected.map((alert) => alert.id),
+                  { onSettled: () => setSelected(new Set()) },
+                )
+              }}
+            >
+              Acknowledge selected ({openSelected.length})
+            </Button>
+          ) : null}
+        </div>
+      </section>
       {grouped ? (
         <GroupedAlerts query={groups} timeZone={timeZone} codes={codes} openId={drawerAlertId} plantReady={plantId !== null} />
       ) : null}
@@ -186,8 +188,19 @@ export function AlertsPage() {
         alerts.isPending && plantId !== null ? <TableSkeleton label="Loading alerts" rows={6} columns={6} /> : null
       ) : (
         <section className="aim-card aim-panel-flush" aria-label="Alert list">
+          <div className="aim-panel-head">
+            <div>
+              <h2 className="aim-card-title">Confirmed alerts</h2>
+              <p className="aim-card-note" style={{ margin: '2px 0 0' }}>
+                Alerts confirmed after two consecutive abnormal cycles. Click an alarm fingerprint to inspect or act.
+              </p>
+            </div>
+            <span className="aim-meta" style={{ margin: 0 }}>
+              {alerts.data.items.length} shown
+            </span>
+          </div>
           {alerts.data.total > alerts.data.items.length ? (
-            <Text m={8}>The alert list is truncated.</Text>
+            <Text m={12}>The alert list is truncated.</Text>
           ) : null}
           <AlertTable
             items={alerts.data.items}

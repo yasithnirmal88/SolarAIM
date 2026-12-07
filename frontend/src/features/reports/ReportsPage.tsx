@@ -56,43 +56,45 @@ export function ReportsPage() {
   }
 
   return (
-    <Stack className="aim-page-stack" gap={8}>
+    <Stack className="aim-page-stack" gap={16}>
       <PageTitle>Reports</PageTitle>
-      <div className="aim-toolbar" role="toolbar" aria-label="Report week">
-        <Button size="xs" variant="default" onClick={() => goTo(addDaysIso(week, -7))}>
-          Previous week
-        </Button>
-        <TextInput
-          type="date"
-          size="xs"
-          label="Week starting"
-          value={week}
-          max={today}
-          onChange={(event) => {
-            const value = event.currentTarget.value
-            if (isIsoDay(value)) {
-              goTo(value)
-            }
-          }}
-        />
-        <Button size="xs" variant="default" onClick={() => goTo(addDaysIso(week, 7))} disabled={week >= thisWeek}>
-          Next week
-        </Button>
-        <Button size="xs" variant="subtle" onClick={() => goTo(today)} disabled={week === thisWeek}>
-          This week
-        </Button>
-        <span className="aim-meta" style={{ alignSelf: 'center' }}>
-          {from} to {addDaysIso(to, -1)} · plant time
-        </span>
-        <div className="aim-toolbar-end" style={{ display: 'flex', gap: 8 }}>
-          <Button size="xs" variant="default" loading={downloading === 'csv'} disabled={plantId === null} onClick={() => void download('csv')}>
-            Download CSV
+      <section className="aim-card aim-page-controls" aria-label="Report controls">
+        <div className="aim-toolbar" role="toolbar" aria-label="Report week">
+          <Button size="xs" variant="default" onClick={() => goTo(addDaysIso(week, -7))}>
+            Previous week
           </Button>
-          <Button size="xs" variant="default" loading={downloading === 'pdf'} disabled={plantId === null} onClick={() => void download('pdf')}>
-            Download PDF
+          <TextInput
+            type="date"
+            size="xs"
+            label="Week starting"
+            value={week}
+            max={today}
+            onChange={(event) => {
+              const value = event.currentTarget.value
+              if (isIsoDay(value)) {
+                goTo(value)
+              }
+            }}
+          />
+          <Button size="xs" variant="default" onClick={() => goTo(addDaysIso(week, 7))} disabled={week >= thisWeek}>
+            Next week
           </Button>
+          <Button size="xs" variant="subtle" onClick={() => goTo(today)} disabled={week === thisWeek}>
+            This week
+          </Button>
+          <span className="aim-env-chip" style={{ alignSelf: 'flex-end' }}>
+            {from} to {addDaysIso(to, -1)} · plant time
+          </span>
+          <div className="aim-toolbar-end" style={{ display: 'flex', gap: 8 }}>
+            <Button size="xs" variant="default" loading={downloading === 'csv'} disabled={plantId === null} onClick={() => void download('csv')}>
+              Download CSV
+            </Button>
+            <Button size="xs" variant="default" loading={downloading === 'pdf'} disabled={plantId === null} onClick={() => void download('pdf')}>
+              Download PDF
+            </Button>
+          </div>
         </div>
-      </div>
+      </section>
       {report.error != null ? (
         <Text c="red">{apiErrorMessage(report.error, 'Could not load the performance report')}</Text>
       ) : null}

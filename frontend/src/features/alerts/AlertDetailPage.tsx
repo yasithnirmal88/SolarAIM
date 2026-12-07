@@ -31,8 +31,13 @@ export function AlertDetailPage() {
   const { alertId } = useParams()
   const id = alertId ?? null
   return (
-    <Stack className="aim-page-stack" gap={8}>
+    <Stack className="aim-page-stack" gap={16}>
       <PageTitle>Alert</PageTitle>
+      <div className="aim-breadcrumb">
+        <Link className="aim-panel-link" to="/alerts">
+          ← Back to alerts
+        </Link>
+      </div>
       <PlantStatus />
       {id === null ? <Text>Missing alert</Text> : <AlertDetail id={id} />}
     </Stack>
@@ -101,34 +106,41 @@ export function AlertDetail({ id }: { readonly id: string }) {
   const shelved = isShelved(alert)
   const canShelve = canAcknowledge && active
   return (
-    <Stack gap={8}>
+    <Stack gap={14}>
       <section className="aim-card" aria-label="Alert summary">
         <div className="aim-alert-head">
           <AlertMark severity={alert.severity} status={alert.status} recoveredAt={alert.recovered_at} withLabel={false} />
           <span className="aim-id aim-alert-fingerprint">{alert.fingerprint}</span>
-          <span className="aim-meta">{alertBadgeText(alert.recovered_at)}</span>
+          <span className="aim-inv-badge" data-badge-tone={alert.recovered_at === null ? 'muted' : 'ok'}>
+            {alertBadgeText(alert.recovered_at)}
+          </span>
         </div>
-        <Kv label="String">
-          <Anchor component={Link} to={`/strings/${alert.string_id}`} className="aim-id">
-            {codes.get(alert.string_id) ?? alert.string_id}
-          </Anchor>
-        </Kv>
-        <Kv label="Severity">{alert.severity}</Kv>
-        <Kv label="Status" valueLabel="Alert status">
-          {alert.status}
-        </Kv>
-        <Kv label="First detected">{formatInTimeZone(alert.first_detected_at, timeZone)}</Kv>
-        <Kv label="Confirmed">{formatInTimeZone(alert.confirmed_at, timeZone)}</Kv>
-        <Kv label="Last seen">{formatInTimeZone(alert.last_seen_at, timeZone)}</Kv>
-        <Kv label="Recovered">
-          {alert.recovered_at === null ? 'Not recovered' : formatInTimeZone(alert.recovered_at, timeZone)}
-        </Kv>
-        {shelved && alert.shelved_until != null ? (
-          <Kv label="Shelved until">{formatInTimeZone(alert.shelved_until, timeZone)}</Kv>
-        ) : null}
-        {alert.resolution_note !== null && alert.resolution_note !== '' ? (
-          <Kv label="Resolution">{alert.resolution_note}</Kv>
-        ) : null}
+        <p className="aim-card-note" style={{ marginBottom: 10 }}>
+          Confirmed after two consecutive abnormal cycles. Acknowledge to assign review, or resolve once the underlying issue is cleared.
+        </p>
+        <div className="aim-kv-grid">
+          <Kv label="String">
+            <Anchor component={Link} to={`/strings/${alert.string_id}`} className="aim-id">
+              {codes.get(alert.string_id) ?? alert.string_id}
+            </Anchor>
+          </Kv>
+          <Kv label="Severity">{alert.severity}</Kv>
+          <Kv label="Status" valueLabel="Alert status">
+            {alert.status}
+          </Kv>
+          <Kv label="First detected">{formatInTimeZone(alert.first_detected_at, timeZone)}</Kv>
+          <Kv label="Confirmed">{formatInTimeZone(alert.confirmed_at, timeZone)}</Kv>
+          <Kv label="Last seen">{formatInTimeZone(alert.last_seen_at, timeZone)}</Kv>
+          <Kv label="Recovered">
+            {alert.recovered_at === null ? 'Not recovered' : formatInTimeZone(alert.recovered_at, timeZone)}
+          </Kv>
+          {shelved && alert.shelved_until != null ? (
+            <Kv label="Shelved until">{formatInTimeZone(alert.shelved_until, timeZone)}</Kv>
+          ) : null}
+          {alert.resolution_note !== null && alert.resolution_note !== '' ? (
+            <Kv label="Resolution">{alert.resolution_note}</Kv>
+          ) : null}
+        </div>
       </section>
       {canAck || canRes || canShelve || canManageMaintenance ? (
         <section className="aim-card" aria-label="Alert actions">
